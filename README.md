@@ -1,8 +1,8 @@
 # The Lord of the Rings LCG
 
-**Play:** https://kbiben29-hue.github.io/lotr-/ ·
-**Mac app:** [LotR-LCG-Mac.dmg](https://github.com/kbiben29-hue/lotr-/releases/latest/download/LotR-LCG-Mac.dmg) ·
-**Windows app:** [LotR-LCG-Windows-Setup.exe](https://github.com/kbiben29-hue/lotr-/releases/latest/download/LotR-LCG-Windows-Setup.exe)
+**Play:** https://kbiben29-hue.github.io/lotr/ ·
+**Mac app:** [LotR-LCG-Mac.dmg](https://github.com/kbiben29-hue/lotr/releases/latest/download/LotR-LCG-Mac.dmg) ·
+**Windows app:** [LotR-LCG-Windows-Setup.exe](https://github.com/kbiben29-hue/lotr/releases/latest/download/LotR-LCG-Windows-Setup.exe)
 
 Every push to `main` rebuilds all three (`.github/workflows/release.yml`); the links always point at the newest build.
 

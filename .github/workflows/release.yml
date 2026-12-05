@@ -1,9 +1,9 @@
 # Every push to main (and manual runs) publishes:
-#  • the play site → GitHub Pages of this repo: https://kbiben29-hue.github.io/lotr-/
+#  • the play site → GitHub Pages of this repo: https://kbiben29-hue.github.io/lotr/
 #    (Settings → Pages → Source: GitHub Actions)
 #  • Mac (.dmg, universal) and Windows (.exe) apps → a new release on this repo, always at
-#      https://github.com/kbiben29-hue/lotr-/releases/latest/download/LotR-LCG-Mac.dmg
-#      https://github.com/kbiben29-hue/lotr-/releases/latest/download/LotR-LCG-Windows-Setup.exe
+#      https://github.com/kbiben29-hue/lotr/releases/latest/download/LotR-LCG-Mac.dmg
+#      https://github.com/kbiben29-hue/lotr/releases/latest/download/LotR-LCG-Windows-Setup.exe
 # Card pictures aren't bundled: the game loads them from DragnCards' public image storage.
 # Only GITHUB_TOKEN is used; no extra secrets.
 
@@ -38,7 +38,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: https://kbiben29-hue.github.io/lotr-/
+      url: https://kbiben29-hue.github.io/lotr/
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -120,7 +120,7 @@ jobs:
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "LotR LCG (build ${{ github.run_number }})" \
-            --notes "Mac: LotR-LCG-Mac.dmg (Apple silicon and Intel). Windows: LotR-LCG-Windows-Setup.exe. Play in a browser instead: https://kbiben29-hue.github.io/lotr-/ — The apps load card pictures from DragnCards (internet needed). They are not code-signed: on a Mac, right-click the app and choose Open (or System Settings → Privacy & Security → Open Anyway); on Windows, click More info → Run anyway." \
+            --notes "Mac: LotR-LCG-Mac.dmg (Apple silicon and Intel). Windows: LotR-LCG-Windows-Setup.exe. Play in a browser instead: https://kbiben29-hue.github.io/lotr/ — The apps load card pictures from DragnCards (internet needed). They are not code-signed: on a Mac, right-click the app and choose Open (or System Settings → Privacy & Security → Open Anyway); on Windows, click More info → Run anyway." \
             --latest
           # keep only the 3 newest builds
           gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,createdAt \
