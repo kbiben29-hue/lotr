@@ -92,7 +92,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				}
 			}
 			if (kind === 'action' || kind === 'response') {
-				const cm = /^((?:Exhaust|Spend|Pay|Discard|Raise your threat|Return|Remove|Deal|Sacrifice|Place|Reduce your threat)\b[^.]*?)\s+to\s+(.*)$/i.exec(a.body)
+				const cm = /^((?:Exhaust|Spend|Pay|Discard|Raise your threat|Return|Remove|Deal|Sacrifice|Place|Reduce your threat)\b[^.]*?)\s+to\s+(?!(?:your|his|their|its owner's|the) (?:hand|deck|staging area|discard pile)\b)(.*)$/i.exec(a.body)
 				if (cm && !/^Deal \d+ damage to (a|an|each|the|target)\b/i.test(a.body) && !/^Place \d+ progress/i.test(a.body)) {
 					a.cost = cm[1]
 					a.body = cm[2].replace(/^./, (c) => c.toUpperCase())

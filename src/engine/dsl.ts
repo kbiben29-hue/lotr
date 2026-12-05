@@ -121,6 +121,10 @@ function filterOf(t: string, ctx: Ctx): Filter | null {
 		f.ctl = 'you'
 	})
 	strip(/\bengaged with a player\b/, () => (f.zone = 'engaged'))
+	strip(/\bengaged with that player\b/, () => {
+		f.zone = 'engaged'
+		f.ctl = 'you'
+	})
 	strip(/\bcurrently committed to (a|the) quest\b|\bcommitted to (a|the|that) quest\b|\bquesting\b/, () => (f.committed = true))
 	strip(/\bexhausted\b/, () => (f.exhausted = true))
 	strip(/\bready\b/, () => (f.ready = true))
@@ -190,6 +194,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 		return { s: 'pick', to: { r: 'choose', f: by === 'each' && f.type !== 'enemy' && f.type !== 'location' ? { ...f, ctl: f.ctl ?? 'you' } : f, n: 1, by } }
 	}],
 	[/^choose a player$/i, () => ({ s: 'pickPlayer', who: 'choose' })],
+	[/^any player may trigger this (?:action|ability|response)$/i, () => ({ s: 'note', text: '' })],
+	[/^(?:discard|remove) this (?:card )?(?:from play|from the game)$/i, () => ({ s: 'discard', to: { r: 'self' } })],
 	[/^(?:then,? )?shuffle (?:your deck|the (?:other|remaining|rest of the) (?:searched )?cards back into (?:your|his|their owners'?) decks?)$/i, () => ({ s: 'shuffleDeck', who: 'you' })],
 	[/^the players must (?:find and )?defeat .+ to win(?: this game)?$/i, (m) => ({ s: 'note', text: `Remember: ${m[0]}.` })],
 	[/^discarded objective cards are returned to the staging area$/i, () => ({ s: 'note', text: '' })],
