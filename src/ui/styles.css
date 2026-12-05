@@ -69,12 +69,14 @@ small,
 button,
 select,
 input,
-a.btn {
+a.btn,
+label.btn {
 	font: inherit;
 	color: inherit;
 }
 button,
-a.btn {
+a.btn,
+label.btn {
 	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
@@ -1337,5 +1339,89 @@ select {
 	.chip-btn {
 		min-height: 28px;
 		font-size: 0.85rem;
+	}
+}
+
+/* play styles, online */
+.style-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 8px;
+}
+.style-card {
+	display: grid;
+	gap: 2px;
+	text-align: left;
+	padding: 10px;
+}
+.style-card b {
+	font-family: 'Cinzel', Georgia, serif;
+}
+.style-card.on {
+	background: #f3e3b3;
+	border-color: var(--gold);
+	box-shadow: 0 0 0 2px var(--gold);
+}
+.file-btn {
+	position: relative;
+	overflow: hidden;
+}
+.file-btn input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.msg {
+	font-weight: 600;
+}
+.deck-list.browse {
+	max-height: 50vh;
+	overflow: auto;
+	margin-top: 8px;
+}
+.invite-link {
+	font-family: ui-monospace, Menlo, monospace;
+	font-size: 0.85rem;
+	background: var(--paper2);
+	border: 1px dashed var(--line);
+	border-radius: 8px;
+	padding: 8px;
+	word-break: break-all;
+	user-select: all;
+	-webkit-user-select: all;
+}
+.status {
+	font-weight: 700;
+	color: var(--deep2);
+}
+.join input {
+	width: 100%;
+}
+.net-pill {
+	font-size: 0.8rem;
+	border-radius: 999px;
+	padding: 2px 10px;
+	background: rgba(0, 0, 0, 0.4);
+	white-space: nowrap;
+}
+.net-pill.on {
+	color: #7ee08f;
+}
+.net-pill.off {
+	color: #ff9a8a;
+}
+.prompt.waiting {
+	border: 2px dashed var(--line);
+}
+.waiting-note {
+	color: rgba(240, 230, 205, 0.75);
+	align-self: center;
+	margin: 0 0 0 12px;
+}
+
+@media (max-width: 440px) {
+	.topbar .title {
+		display: none;
 	}
 }

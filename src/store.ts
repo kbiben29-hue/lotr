@@ -9,6 +9,10 @@ export interface SavedGame {
 	created: number
 	updated: number
 	game: Game
+	/** solo / twoHanded / local / online */
+	style?: string
+	/** Online games: the invite code, and which seat this browser plays. */
+	online?: { code: string; role: 'host' | 'guest'; seat: number; friend?: string }
 }
 const GAMES = 'lotr.games'
 const DECKS = 'lotr.decks'

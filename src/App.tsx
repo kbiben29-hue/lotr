@@ -3,10 +3,13 @@ import { newGame, migrate, tryApply } from './engine/engine'
 import type { Game, Intent } from './engine/types'
 import { Board } from './ui/Board'
 import { Home, NewGame, type NewGameSetup } from './ui/Screens'
+import { JoinScreen, Lobby } from './ui/Online'
 import { useLongPress } from './ui/look'
-import { card } from './data/data'
+import { card, type PlayerDeck } from './data/data'
 import { cardImg } from './ui/Card'
 import { deleteGame, loadDecks, loadGames, saveDeck, saveGame, type SavedGame } from './store'
+import { hostGame, joinGame, newGameCode, type Conn, type Host } from './net/transport'
+import { clearJoinFromUrl, intentPlayer, isGuestMsg, isHostMsg, joinCodeFromUrl, joinLink, type HostMsg } from './net/online'
 
 /** Hold a card anywhere outside the table to read it. */
 function LookLayer() {
@@ -24,18 +27,28 @@ function LookLayer() {
 	)
 }
 
-type Screen = { s: 'home' } | { s: 'new' } | { s: 'game'; id: string }
+type Screen = { s: 'home' } | { s: 'new' } | { s: 'game'; id: string } | { s: 'lobby'; code: string } | { s: 'join'; code: string }
 
 export default function App() {
 	const [games, setGames] = useState<SavedGame[]>(() => loadGames())
 	const [decks, setDecks] = useState(() => loadDecks())
 	const [screen, setScreen] = useState<Screen>(() => {
+		const j = joinCodeFromUrl()
+		if (j) return { s: 'join', code: j }
 		const id = localStorage.getItem('lotr.open')
 		return id && loadGames().some((c) => c.id === id) ? { s: 'game', id } : { s: 'home' }
 	})
 	const [history, setHistory] = useState<Game[]>([])
 	const [toast, setToast] = useState<string | null>(null)
 	const toastTimer = useRef<number>(0)
+	// online play
+	const hostRef = useRef<{ code: string; host: Host } | null>(null)
+	const connRef = useRef<Conn | null>(null)
+	const [netStatus, setNetStatus] = useState('')
+	const [connected, setConnected] = useState(false)
+	const [busy, setBusy] = useState(false)
+	const pending = useRef<NewGameSetup | null>(null)
+
 	const current = screen.s === 'game' ? games.find((c) => c.id === screen.id) : undefined
 	if (current) migrate(current.game)
 
@@ -55,31 +68,196 @@ export default function App() {
 		} catch {}
 	}, [screen])
 
+	const sendState = (s: SavedGame) => {
+		if (s.online?.role !== 'host' || !connRef.current) return
+		const msg: HostMsg = { type: 'state', game: s.game, seat: 1, title: s.title }
+		connRef.current.send(msg)
+	}
+
+	// ── host: a friend's browser talks to us ──
+	const attachGuest = (c: Conn, code: string) => {
+		connRef.current?.close()
+		connRef.current = c
+		setConnected(true)
+		c.onClose(() => {
+			if (connRef.current === c) {
+				connRef.current = null
+				setConnected(false)
+				say('Your friend disconnected. They can open the link again to come back.')
+			}
+		})
+		c.onMessage((m) => {
+			if (!isGuestMsg(m)) return
+			const saved = loadGames().find((x) => x.online?.code === code && x.online.role === 'host')
+			if (m.type === 'hello') {
+				if (saved) {
+					const P = saved.game.players[1]
+					if (P && m.name && P.name !== m.name && /^Your friend$|^Friend$/.test(P.name)) P.name = m.name
+					c.send({ type: 'state', game: saved.game, seat: 1, title: saved.title } satisfies HostMsg)
+					return
+				}
+				const setup = pending.current
+				if (!setup || !m.deck) {
+					c.send({ type: 'error', message: 'That game isn’t open any more.' } satisfies HostMsg)
+					return
+				}
+				const players = setup.players.map((p, k) => (k === 1 ? { name: m.name || 'Friend', deck: m.deck! } : { name: p.name, deck: p.deck! }))
+				const g = newGame({ seed: Math.floor(Math.random() * 2 ** 31), scenario: setup.scenario, mode: setup.mode, players })
+				const s: SavedGame = { id: `g${Date.now().toString(36)}`, title: setup.title, heroes: players[0].deck.heroes, created: Date.now(), updated: Date.now(), game: g, style: 'online', online: { code, role: 'host', seat: 0, friend: m.name } }
+				pending.current = null
+				update(s)
+				setHistory([])
+				setScreen({ s: 'game', id: s.id })
+				c.send({ type: 'state', game: g, seat: 1, title: s.title } satisfies HostMsg)
+				return
+			}
+			if (m.type === 'intent' && saved) {
+				const who = intentPlayer(saved.game, m.intent)
+				if (who === 0) {
+					c.send({ type: 'error', message: 'That’s for the host to do.' } satisfies HostMsg)
+					return
+				}
+				const { g, err } = tryApply(saved.game, m.intent)
+				if (err) {
+					c.send({ type: 'error', message: err } satisfies HostMsg)
+					c.send({ type: 'state', game: saved.game, seat: 1, title: saved.title } satisfies HostMsg)
+					return
+				}
+				const s = { ...saved, game: g }
+				setHistory((h) => [...h.slice(-80), saved.game])
+				update(s)
+				c.send({ type: 'state', game: g, seat: 1, title: s.title } satisfies HostMsg)
+			}
+		})
+	}
+	const startHosting = async (code: string) => {
+		if (hostRef.current?.code === code) return
+		hostRef.current?.host.destroy()
+		hostRef.current = null
+		setNetStatus('Opening the game for your friend…')
+		try {
+			const h = await hostGame(code)
+			hostRef.current = { code, host: h }
+			h.onConnection((c) => attachGuest(c, code))
+			h.onError((e) => setNetStatus(e))
+			setNetStatus('Waiting for your friend to open the link…')
+		} catch (e) {
+			setNetStatus((e as Error).message)
+		}
+	}
+	// reopening a hosted game (after a refresh) opens it again for the friend
+	useEffect(() => {
+		if (current?.online?.role === 'host') startHosting(current.online.code)
+		if (current?.online?.role === 'guest' && !connRef.current) connectAsGuest(current.online.code, null, current.game.players[current.online.seat]?.name ?? 'Friend')
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [current?.id])
+
+	// ── guest ──
+	const connectAsGuest = async (code: string, deck: PlayerDeck | null, name: string) => {
+		setBusy(true)
+		setNetStatus('Connecting to your friend’s game…')
+		try {
+			const c = await joinGame(code)
+			connRef.current = c
+			setConnected(true)
+			setNetStatus('Connected. Waiting for the game to start…')
+			c.onClose(() => {
+				if (connRef.current === c) {
+					connRef.current = null
+					setConnected(false)
+					say('Lost the connection to the host. Open this game again to reconnect.')
+				}
+			})
+			c.onMessage((m) => {
+				if (!isHostMsg(m)) return
+				if (m.type === 'error') say(m.message)
+				else if (m.type === 'state') {
+					const id = `j${code}`
+					const old = loadGames().find((x) => x.id === id)
+					const s: SavedGame = { id, title: m.title, heroes: m.game.players[m.seat]?.heroes ?? [], created: old?.created ?? Date.now(), updated: Date.now(), game: m.game, style: 'online', online: { code, role: 'guest', seat: m.seat } }
+					update(s)
+					clearJoinFromUrl()
+					setScreen((sc) => (sc.s === 'game' && sc.id === id ? sc : { s: 'game', id }))
+				}
+			})
+			c.send({ type: 'hello', name, deck })
+		} catch (e) {
+			setNetStatus((e as Error).message)
+		}
+		setBusy(false)
+	}
+
 	const dispatch = (it: Intent): string | null => {
 		if (!current) return 'No game open.'
+		const on = current.online
+		if (on?.role === 'guest') {
+			if (!connRef.current) {
+				say('Not connected to the host. Open the game again to reconnect.')
+				return 'offline'
+			}
+			const who = intentPlayer(current.game, it)
+			if (who != null && who !== on.seat) {
+				say(`That's ${current.game.players[who]?.name ?? 'the host'}'s to do.`)
+				return 'not yours'
+			}
+			const { g, err } = tryApply(current.game, it)
+			if (err) {
+				say(err)
+				return err
+			}
+			update({ ...current, game: g })
+			connRef.current.send({ type: 'intent', intent: it })
+			return null
+		}
+		if (on?.role === 'host') {
+			const who = intentPlayer(current.game, it)
+			if (who === 1) {
+				say(`That's ${current.game.players[1]?.name ?? 'your friend'}'s to do.`)
+				return 'not yours'
+			}
+		}
 		const { g, err } = tryApply(current.game, it)
 		if (err) {
 			say(err)
 			return err
 		}
 		setHistory((h) => [...h.slice(-80), current.game])
-		update({ ...current, game: g })
+		const s = { ...current, game: g }
+		update(s)
+		sendState(s)
 		return null
 	}
 	const undo = () => {
-		if (!current || !history.length) return
+		if (!current || !history.length || current.online?.role === 'guest') return
 		const prev = history[history.length - 1]
 		setHistory(history.slice(0, -1))
-		update({ ...current, game: prev })
+		const s = { ...current, game: prev }
+		update(s)
+		sendState(s)
 	}
 	const start = (s: NewGameSetup) => {
-		const g = newGame({ seed: Math.floor(Math.random() * 2 ** 31), scenario: s.scenario, mode: s.mode, players: s.players })
-		const saved: SavedGame = { id: `g${Date.now().toString(36)}`, title: s.title, heroes: s.players[0].deck.heroes, created: Date.now(), updated: Date.now(), game: g }
+		if (s.style === 'online') {
+			try {
+				if (s.players[0].name && !/^Player \d$/.test(s.players[0].name)) localStorage.setItem('lotr.name', s.players[0].name)
+			} catch {}
+			const code = newGameCode()
+			pending.current = s
+			setScreen({ s: 'lobby', code })
+			startHosting(code)
+			return
+		}
+		const players = s.players.map((p) => ({ name: p.name, deck: p.deck! }))
+		const g = newGame({ seed: Math.floor(Math.random() * 2 ** 31), scenario: s.scenario, mode: s.mode, players })
+		const saved: SavedGame = { id: `g${Date.now().toString(36)}`, title: s.title, heroes: players[0].deck.heroes, created: Date.now(), updated: Date.now(), game: g, style: s.style }
 		update(saved)
 		setHistory([])
 		setScreen({ s: 'game', id: saved.id })
 	}
+	const leave = () => {
+		setScreen({ s: 'home' })
+	}
 
+	const online = current?.online
 	return (
 		<>
 			{screen.s === 'home' && <Home games={games} onNew={() => setScreen({ s: 'new' })} onOpen={(id) => (setHistory([]), setScreen({ s: 'game', id }))} onDelete={(id) => (deleteGame(id), setGames(loadGames()))} />}
@@ -94,7 +272,46 @@ export default function App() {
 					onBack={() => setScreen({ s: 'home' })}
 				/>
 			)}
-			{screen.s === 'game' && current && <Board g={current.game} dispatch={dispatch} undo={undo} canUndo={history.length > 0} onExit={() => setScreen({ s: 'home' })} />}
+			{screen.s === 'lobby' && (
+				<Lobby
+					title={pending.current?.title ?? ''}
+					link={joinLink(screen.code)}
+					status={netStatus}
+					onCancel={() => {
+						hostRef.current?.host.destroy()
+						hostRef.current = null
+						pending.current = null
+						setScreen({ s: 'new' })
+					}}
+				/>
+			)}
+			{screen.s === 'join' && (
+				<JoinScreen
+					status={netStatus}
+					busy={busy}
+					decks={decks}
+					onSaveDeck={(d) => {
+						saveDeck(d)
+						setDecks(loadDecks())
+					}}
+					onJoin={(name, deck) => connectAsGuest(screen.code, deck, name)}
+					onCancel={() => {
+						clearJoinFromUrl()
+						setScreen({ s: 'home' })
+					}}
+				/>
+			)}
+			{screen.s === 'game' && current && (
+				<Board
+					g={current.game}
+					dispatch={dispatch}
+					undo={undo}
+					canUndo={history.length > 0 && online?.role !== 'guest'}
+					onExit={leave}
+					seat={online ? online.seat : undefined}
+					net={online ? { connected, role: online.role, other: current.game.players[online.seat === 0 ? 1 : 0]?.name ?? 'Friend', link: online.role === 'host' ? joinLink(online.code) : undefined } : undefined}
+				/>
+			)}
 			{screen.s !== 'game' && <LookLayer />}
 			{toast && <div className="toast">{toast}</div>}
 		</>

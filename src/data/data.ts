@@ -120,3 +120,93 @@ export function ringsDeck(j: { name?: string; slots?: Record<string, number>; he
 	}
 	return { deck: { name: j.name || 'RingsDB deck', heroes, cards, from }, skipped }
 }
+
+const norm = (s: string) =>
+	s
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/[’'`]/g, "'")
+		.replace(/\s+/g, ' ')
+		.trim()
+let byName: Map<string, CardDef[]> | null = null
+function playerCardsNamed(name: string): CardDef[] {
+	if (!byName) {
+		byName = new Map()
+		for (const c of Object.values(CARDS)) {
+			if (c.back !== 'player') continue
+			const k = norm(c.name)
+			if (!byName.has(k)) byName.set(k, [])
+			byName.get(k)!.push(c)
+		}
+	}
+	return byName.get(norm(name)) ?? []
+}
+
+/** The card with this name, preferring the section's card type ("Ally", "Hero"…) and RingsDB cards. */
+function bestNamed(name: string, section?: string): CardDef | undefined {
+	const found = playerCardsNamed(name)
+	const typed = section ? found.filter((c) => new RegExp(`^${c.type}`, 'i').test(section.trim()) || section.toLowerCase().startsWith(c.type.toLowerCase())) : []
+	const pool = typed.length ? typed : found.filter((c) => c.type !== 'Hero').length && !/hero/i.test(section ?? '') ? found.filter((c) => c.type !== 'Hero') : found
+	return pool.find((c) => c.code) ?? pool[0]
+}
+
+/**
+ * Reads a deck file: RingsDB's .o8d (OCTGN) or .txt download, its JSON, or a plain list
+ * ("3x Gandalf (Core Set)"). Unknown cards are skipped.
+ */
+export function parseDeckFile(text: string, fileName = 'Uploaded deck'): { deck: PlayerDeck; skipped: string[] } {
+	const name = fileName.replace(/\.(o8d|txt|json)$/i, '').replace(/[-_]+/g, ' ').trim() || 'Uploaded deck'
+	const t = text.trim()
+	if (t.startsWith('{')) {
+		try {
+			return ringsDeck(JSON.parse(t), 'file')
+		} catch {
+			/* not JSON after all */
+		}
+	}
+	const heroes: string[] = []
+	const cards: string[] = []
+	const skipped: string[] = []
+	const add = (id: string, k: number, section?: string) => {
+		const c = card(id)
+		if (/sideboard|quest|encounter|special|setup/i.test(section ?? '')) return
+		if (c.type === 'Hero') heroes.push(id)
+		else if (c.type !== 'Contract' && c.type !== 'Treasure') for (let i = 0; i < k; i++) cards.push(id)
+	}
+	if (/<deck\b/i.test(t)) {
+		// OCTGN: <section name="Hero"><card qty="1" id="uuid">Aragorn</card>…
+		const secRe = /<section[^>]*name="([^"]*)"[^>]*>([\s\S]*?)<\/section>/gi
+		let s: RegExpExecArray | null
+		while ((s = secRe.exec(t))) {
+			const cardRe = /<card[^>]*qty="(\d+)"[^>]*id="([^"]+)"[^>]*>([^<]*)<\/card>/gi
+			let m: RegExpExecArray | null
+			while ((m = cardRe.exec(s[2]))) {
+				const id = Object.keys(CARDS).find((k) => k.toLowerCase() === m![2].toLowerCase()) ?? bestNamed(m[3], s[1])?.id
+				if (id) add(id, Number(m[1]), s[1])
+				else skipped.push(m[3])
+			}
+		}
+		const dn = /<notes>([^<]*)<\/notes>/i.exec(t)
+		void dn
+		return { deck: { name, heroes, cards, from: 'file' }, skipped }
+	}
+	// text: section headers ("Hero (3)", "Ally (12)", "Sideboard") and "3x Name (Pack)" lines
+	let section = ''
+	for (const raw of t.split(/\r?\n/)) {
+		const line = raw.trim()
+		if (!line) continue
+		const m = /^(?:(\d+)\s*x?\s+)?(.+?)(?:\s+\(([^)]*)\))?(?:\s+x(\d+))?$/i.exec(line)
+		if (!m) continue
+		const nm = m[2].replace(/^[-*•]\s*/, '')
+		const found = playerCardsNamed(nm)
+		if (!found.length) {
+			if (!m[1] && !m[4]) section = nm
+			else skipped.push(nm)
+			continue
+		}
+		const pick = (m[3] && found.find((c) => norm(c.pack) === norm(m[3]!))) || bestNamed(nm, section)!
+		add(pick.id, Number(m[1] ?? m[4] ?? 1), section)
+	}
+	return { deck: { name, heroes, cards, from: 'file' }, skipped }
+}

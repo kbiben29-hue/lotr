@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BOXES, card, DECKS, ringsDeck, starterDeck, STARTERS, type PlayerDeck } from '../data/data'
+import { BOXES, card, CODES, DECKS, parseDeckFile, ringsDeck, starterDeck, STARTERS, type PlayerDeck } from '../data/data'
 import { cardImg, HandCard } from './Card'
 import type { SavedGame } from '../store'
 
@@ -49,12 +49,21 @@ export function Home({ games, onNew, onOpen, onDelete }: { games: SavedGame[]; o
 
 // ───────────────────────────── new game ─────────────────────────────
 
+export type PlayStyle = 'solo' | 'twoHanded' | 'local' | 'online'
 export interface NewGameSetup {
 	scenario: string
 	title: string
 	mode: 'easy' | 'normal' | 'nightmare'
-	players: { name: string; deck: PlayerDeck }[]
+	style: PlayStyle
+	/** Online: the friend's seat is filled when they join. */
+	players: { name: string; deck: PlayerDeck | null }[]
 }
+const STYLES: { k: PlayStyle; label: string; text: string }[] = [
+	{ k: 'solo', label: 'Solo', text: 'One deck, one player.' },
+	{ k: 'twoHanded', label: 'Two-handed', text: 'You play two decks yourself; the table follows whichever deck has to act.' },
+	{ k: 'local', label: 'Same device', text: '2–4 players passing one phone or tablet around.' },
+	{ k: 'online', label: 'Invite a friend', text: 'Your friend plays on their own phone, tablet or computer. You get a link to send them; they pick their own deck.' },
+]
 
 const MODES: ('easy' | 'normal' | 'nightmare')[] = ['easy', 'normal', 'nightmare']
 const MODE_TEXT = { easy: 'Easy: the scenario without its nastiest encounter cards, and each hero starts with 1 extra resource.', normal: 'The standard game.', nightmare: 'Nightmare: the scenario plus its Nightmare deck.' }
@@ -64,12 +73,27 @@ export function NewGame({ decks, onSaveDeck, onStart, onBack }: { decks: PlayerD
 	const [quest, setQuest] = useState<number | null>(null)
 	const [mode, setMode] = useState<'easy' | 'normal' | 'nightmare'>('normal')
 	const [count, setCount] = useState(1)
+	const [style, setStyle] = useState<PlayStyle>('solo')
+	const pickStyle = (st: PlayStyle) => {
+		setStyle(st)
+		if (st === 'solo') setCount(1)
+		else if (st === 'local') setCount(Math.max(2, count))
+		else setCount(2)
+		if (st === 'twoHanded') setPlayers(players.map((p, k) => (/^(Player|Deck|Friend) \d$|^Your friend$/.test(p.name) ? { ...p, name: `Deck ${k + 1}` } : p)))
+		else if (st === 'online') {
+			let mine = ''
+			try {
+				mine = localStorage.getItem('lotr.name') ?? ''
+			} catch {}
+			setPlayers(players.map((p, k) => (k === 1 ? { name: 'Your friend', deck: null } : k === 0 && mine && /^(Deck|Player) \d$/.test(p.name) ? { ...p, name: mine } : /^Deck \d$/.test(p.name) ? { ...p, name: `Player ${k + 1}` } : p)))
+		} else setPlayers(players.map((p, k) => (/^(Deck \d|Your friend)$/.test(p.name) ? { ...p, name: `Player ${k + 1}` } : p)))
+	}
 	const [players, setPlayers] = useState<{ name: string; deck: PlayerDeck | null }[]>([0, 1, 2, 3].map((k) => ({ name: `Player ${k + 1}`, deck: k === 0 ? starterDeck('coreLeadership') : null })))
 	const [choosing, setChoosing] = useState<number | null>(null)
 	const B = box != null ? BOXES[box] : null
 	const Q = B && quest != null ? B.quests[quest] : null
 	const key = Q ? Q.modes[mode] ?? Q.modes.normal : null
-	const ready = !!key && DECKS[key] && players.slice(0, count).every((p) => p.deck && p.deck.heroes.length)
+	const ready = !!key && DECKS[key] && players.slice(0, count).every((p, k) => (style === 'online' && k === 1) || (p.deck && p.deck.heroes.length))
 	if (choosing != null)
 		return (
 			<DeckPicker
@@ -134,19 +158,31 @@ export function NewGame({ decks, onSaveDeck, onStart, onBack }: { decks: PlayerD
 							<p className="sub">{MODE_TEXT[mode]}</p>
 						</div>
 					</div>
-					<h3>3 · Players</h3>
-					<div className="seg">
-						{[1, 2, 3, 4].map((k) => (
-							<button key={k} className={k === count ? 'on' : ''} onClick={() => setCount(k)}>
-								{k} player{k > 1 ? 's' : ''}
+					<h3>3 · How are you playing?</h3>
+					<div className="style-grid">
+						{STYLES.map((x) => (
+							<button key={x.k} className={`style-card ${x.k === style ? 'on' : ''}`} onClick={() => pickStyle(x.k)}>
+								<b>{x.label}</b>
+								<small>{x.text}</small>
 							</button>
 						))}
 					</div>
+					{style === 'local' && (
+						<div className="seg">
+							{[2, 3, 4].map((k) => (
+								<button key={k} className={k === count ? 'on' : ''} onClick={() => setCount(k)}>
+									{k} players
+								</button>
+							))}
+						</div>
+					)}
 					<ul className="player-list">
 						{players.slice(0, count).map((p, k) => (
 							<li key={k} className="panel">
-								<input value={p.name} onChange={(e) => setPlayers(players.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)))} />
-								{p.deck ? (
+								{!(style === 'online' && k === 1) && <input value={p.name} onChange={(e) => setPlayers(players.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)))} />}
+								{style === 'online' && k === 1 ? (
+									<p className="sub">🤝 Your friend picks their name and deck when they open your invite link.</p>
+								) : p.deck ? (
 									<button className="deck-line" onClick={() => setChoosing(k)}>
 										<span className="heroes-row">
 											{p.deck.heroes.map((h, j) => (
@@ -175,11 +211,12 @@ export function NewGame({ decks, onSaveDeck, onStart, onBack }: { decks: PlayerD
 								scenario: key!,
 								title: `${Q!.name}${mode !== 'normal' ? ` (${mode})` : ''}`,
 								mode,
-								players: players.slice(0, count).map((p) => ({ name: p.name.trim() || 'Player', deck: p.deck! })),
+								style,
+								players: players.slice(0, count).map((p, k) => ({ name: p.name.trim() || 'Player', deck: style === 'online' && k === 1 ? null : p.deck })),
 							})
 						}
 					>
-						Set up the table
+						{style === 'online' ? 'Invite a friend' : 'Set up the table'}
 					</button>
 				</section>
 			)}
@@ -205,11 +242,56 @@ export function ringsUrls(input: string): string[] {
 	return []
 }
 
-function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => void; onPick: (d: PlayerDeck) => void; onBack: () => void }) {
+export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => void; onPick: (d: PlayerDeck) => void; onBack: () => void }) {
 	const [url, setUrl] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [msg, setMsg] = useState('')
 	const [look, setLook] = useState<PlayerDeck | null>(null)
+	const [browse, setBrowse] = useState<{ id: number; name: string; heroes: string[]; user?: string; likes?: number; raw: Parameters<typeof ringsDeck>[0] }[] | null>(null)
+	const upload = async (f: File | undefined) => {
+		if (!f) return
+		const text = await f.text()
+		const { deck, skipped } = parseDeckFile(text, f.name)
+		if (!deck.heroes.length) {
+			setMsg('That file has no heroes the game knows. Use a RingsDB download (.o8d or .txt) or a list like “3x Gandalf (Core Set)”.')
+			return
+		}
+		onSaveDeck(deck)
+		setMsg(`Loaded “${deck.name}” (${deck.heroes.length} heroes, ${deck.cards.length} cards)${skipped.length ? `; ${skipped.length} unknown card${skipped.length > 1 ? 's' : ''} skipped` : ''}.`)
+	}
+	const loadRecent = async () => {
+		setBusy(true)
+		setMsg('')
+		const out: NonNullable<typeof browse> = []
+		const day = new Date()
+		for (let k = 0; k < 14 && out.length < 40; k++) {
+			const d = new Date(day.getTime() - k * 86400000).toISOString().slice(0, 10)
+			try {
+				const r = await fetch(`https://ringsdb.com/api/public/decklists/by_date/${d}`)
+				if (!r.ok) continue
+				const list = (await r.json()) as { id: number; name: string; heroes?: Record<string, number>; slots?: Record<string, number>; nb_votes?: number; username?: string }[]
+				for (const x of list) out.push({ id: x.id, name: x.name, heroes: Object.keys(x.heroes ?? {}).map((c) => CODES[c]).filter(Boolean), likes: x.nb_votes, user: x.username, raw: x })
+			} catch {
+				/* skip that day */
+			}
+		}
+		setBusy(false)
+		if (!out.length) setMsg('Couldn’t reach RingsDB right now.')
+		setBrowse(out)
+	}
+	const importId = async (id: number) => {
+		setBusy(true)
+		try {
+			const raw = browse?.find((x) => x.id === id)?.raw
+			const { deck, skipped } = ringsDeck(raw ?? (await (await fetch(`https://ringsdb.com/api/public/decklist/${id}`)).json()), `ringsdb:${id}`)
+			onSaveDeck(deck)
+			setBrowse(null)
+			setMsg(`Imported “${deck.name}”${skipped.length ? ` (${skipped.length} unknown cards skipped)` : ''}.`)
+		} catch {
+			setMsg('RingsDB didn’t return that deck.')
+		}
+		setBusy(false)
+	}
 	const starters = useMemo(() => STARTERS.filter((s) => DECKS[s.key]).map((s) => starterDeck(s.key)), [])
 	const load = async () => {
 		const urls = ringsUrls(url)
@@ -305,7 +387,41 @@ function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: PlayerDeck[]
 						{busy ? 'Loading…' : 'Import'}
 					</button>
 				</div>
-				{msg && <p className="sub">{msg}</p>}
+				<div className="btns">
+					<label className="btn file-btn">
+						📄 Upload a deck file
+						<input type="file" accept=".o8d,.txt,.json,text/plain,application/json" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ''))} />
+					</label>
+					<button disabled={busy} onClick={loadRecent}>
+						🔎 Browse new RingsDB decks
+					</button>
+				</div>
+				<p className="sub">Files: RingsDB's “Download → OCTGN (.o8d)” or “Text file”, or any list like “3x Gandalf (Core Set)”.</p>
+				{msg && <p className="msg">{msg}</p>}
+				{browse && (
+					<ul className="deck-list browse">
+						{browse.map((d) => (
+							<li key={d.id}>
+								<button className="deck-line" disabled={busy} onClick={() => importId(d.id)}>
+									<span className="heroes-row">
+										{d.heroes.map((h, j) => (
+											<img key={j} src={cardImg(h)} alt={card(h).name} />
+										))}
+									</span>
+									<span>
+										<b>{d.name}</b>
+										<small>
+											{d.heroes.map((h) => card(h).name).join(', ')}
+											{d.user ? ` · by ${d.user}` : ''}
+											{d.likes ? ` · ♥ ${d.likes}` : ''}
+										</small>
+										<small className="change">Tap to import</small>
+									</span>
+								</button>
+							</li>
+						))}
+					</ul>
+				)}
 			</section>
 			{decks.length > 0 && (
 				<section>

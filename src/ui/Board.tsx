@@ -37,9 +37,18 @@ type Pick = { why: string; ok: (uid: number) => boolean; done: (uid: number) => 
 
 const PCOLOR = ['#c9a23a', '#4f8fc0', '#b0563e', '#6aa36a']
 
-export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatch: Dispatch; undo: () => void; canUndo: boolean; onExit: () => void }) {
+export interface NetInfo {
+	connected: boolean
+	role: 'host' | 'guest'
+	/** The other player's name. */
+	other: string
+	link?: string
+}
+export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Game; dispatch: Dispatch; undo: () => void; canUndo: boolean; onExit: () => void; seat?: number; net?: NetInfo }) {
 	const head = g.queue[0] as Prompt | undefined
-	const [me, setMe] = useState(0)
+	const [me, setMe0] = useState(seat ?? 0)
+	// online: this browser always looks at its own seat
+	const setMe = (k: number) => setMe0(seat ?? k)
 	const [sel, setSel] = useState<Sel>(null)
 	const [pick, setPick] = useState<Pick>(null)
 	const [bubble, setBubble] = useState<{ uid: number; x: number; y: number } | null>(null)
@@ -63,7 +72,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 	const actor = head && 'player' in head ? head.player : g.phase === 'planning' && !head ? g.turn : null
 	const headKey = head ? `${head.kind}:${'player' in head ? head.player : ''}:${'key' in head ? head.key : ''}:${g.log.length}` : ''
 	useEffect(() => {
-		if (actor != null && actor < g.players.length) setMe(actor)
+		if (seat == null && actor != null && actor < g.players.length) setMe(actor)
 	}, [actor, headKey])
 	useEffect(() => {
 		setCommitSel([])
@@ -206,6 +215,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 		const i = g.inst[uid]
 		if (!i) return null
 		if (pick) return pick.ok(uid) ? 'pick' : null
+		if (head && seat != null && 'player' in head && head.player !== seat) return null
 		if (head) {
 			switch (head.kind) {
 				case 'commit':
@@ -240,7 +250,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 			}
 			return
 		}
-		if (head) {
+		if (head && !(seat != null && 'player' in head && head.player !== seat)) {
 			switch (head.kind) {
 				case 'commit':
 					if (isCharacter(g, uid) && i.ctl === head.player && !i.exhausted) {
@@ -332,6 +342,12 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 					<span className="hide-narrow"> · {phaseName(g.phase)}</span>
 				</div>
 				<div className="phase-pill">{banner}</div>
+				{net && (
+					<span className={`net-pill ${net.connected ? 'on' : 'off'}`} title={net.connected ? `Connected to ${net.other}` : net.role === 'host' ? 'Your friend isn\u2019t connected — send them the link again (☰ menu)' : 'Not connected to the host'}>
+						{net.connected ? '●' : '○'}
+						<span className="hide-narrow"> {net.connected ? net.other : 'offline'}</span>
+					</span>
+				)}
 				<button className="ghost" onClick={(e) => (e.stopPropagation(), undo())} disabled={!canUndo} title="Undo">
 					↶
 				</button>
@@ -414,7 +430,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 
 			<section className="handbar" onClick={(e) => e.stopPropagation()}>
 				<div className="dock">
-					{g.players.length > 1 && (
+					{g.players.length > 1 && seat == null && (
 						<span className="switch">
 							{g.players.map((pl, k) => (
 								<button key={k} className={`chip-btn ${k === me ? 'on' : ''}`} style={{ ['--pc' as string]: PCOLOR[k] }} onClick={() => setMe(k)}>
@@ -430,7 +446,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 							</span>
 						))}
 					</span>
-					{!head && g.phase === 'planning' && !g.jobs.length && (
+					{!head && g.phase === 'planning' && !g.jobs.length && (seat == null || g.turn === seat) && (
 						<button className="act primary" onClick={() => tryDispatch({ t: 'pass' })}>
 							{g.turn === me ? 'Done planning ▶' : `Done (${g.players[g.turn].name}) ▶`}
 						</button>
@@ -457,6 +473,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 						)
 					})}
 					{!P.hand.length && <p className="empty">No cards in hand.</p>}
+					{seat != null && !head && g.phase === 'planning' && g.turn !== seat && <p className="waiting-note">{g.players[g.turn]?.name} is planning…</p>}
 				</div>
 				{drag && P.hand[drag.index] && <img className="drag-ghost" src={cardImg(P.hand[drag.index])} style={{ left: drag.x, top: drag.y }} alt="" />}
 				{lifted && P.hand[lifted.index] && !drag && (
@@ -506,7 +523,12 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 						<button onClick={() => setTrayMini(!trayMini)}>{trayMini ? `▴ Show: ${promptBanner(g, head)}` : '▾ Hide to see the table'}</button>
 					</div>
 				)}
-				{head && (
+				{head && seat != null && 'player' in head && head.player !== seat ? (
+					<div className="panel prompt waiting">
+						<h3>⏳ Waiting for {g.players[head.player]?.name}</h3>
+						<p className="sub">{promptBanner(g, head)}</p>
+					</div>
+				) : head && (
 					<PromptPanel
 						g={g}
 						head={head}
@@ -579,7 +601,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit }: { g: Game; dispatc
 					</div>
 				</div>
 			)}
-			{panel === 'menu' && <Menu g={g} me={me} dispatch={tryDispatch} close={() => setPanel('none')} openSearch={() => setPanel('search')} onExit={onExit} />}
+			{panel === 'menu' && <Menu g={g} me={me} dispatch={tryDispatch} close={() => setPanel('none')} openSearch={() => setPanel('search')} onExit={onExit} link={net?.link} />}
 			{panel === 'search' && <Search g={g} me={me} dispatch={tryDispatch} close={() => setPanel('none')} />}
 			{peek && (
 				<div className="peek" onClick={() => setPeek(null)} onContextMenu={(e) => e.preventDefault()}>
@@ -1105,7 +1127,7 @@ function CardFace({ id, side }: { id: string; side: 'A' | 'B' }) {
 	)
 }
 
-function Menu({ g, me, dispatch, close, openSearch, onExit }: { g: Game; me: number; dispatch: Dispatch; close: () => void; openSearch: () => void; onExit: () => void }) {
+function Menu({ g, me, dispatch, close, openSearch, onExit, link }: { g: Game; me: number; dispatch: Dispatch; close: () => void; openSearch: () => void; onExit: () => void; link?: string }) {
 	const op = (o: ManualOp) => dispatch({ t: 'manual', op: o })
 	const [note, setNote] = useState('')
 	return (
@@ -1134,6 +1156,16 @@ function Menu({ g, me, dispatch, close, openSearch, onExit }: { g: Game; me: num
 						Add
 					</button>
 				</div>
+				{link && (
+					<>
+						<h4>Your friend's invite link</h4>
+						<div className="invite-link">{link}</div>
+						<div className="btns">
+							<button onClick={() => navigator.clipboard?.writeText(link)}>📋 Copy</button>
+							{!!navigator.share && <button onClick={() => navigator.share({ url: link, title: 'Join my LotR LCG game' }).catch(() => {})}>📤 Share</button>}
+						</div>
+					</>
+				)}
 				<h4>The game</h4>
 				<div className="tools">
 					<button onClick={() => (op({ op: 'end', win: true }), close())}>We won</button>

@@ -39,7 +39,12 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 - `src/ui/` — `Board.tsx` (table: quest row with encounter deck / quest / active location / staging area /
   victory display, player mats with engaged enemies, heroes, allies; fanned hand with drag to play; prompts in
   `.tray`, collapsible; card tools in the viewer), `Screens.tsx` (home, box → quest → mode, players and decks,
-  RingsDB import), `Card.tsx`, `motion.ts`, `look.ts`, `styles.css`. `src/store.ts`: saved games and decks.
+  RingsDB import / browse / file upload, play style), `Online.tsx` (lobby with invite link, join screen),
+  `Card.tsx`, `motion.ts`, `look.ts`, `styles.css`. `src/store.ts`: saved games (with `style`, `online`) and decks.
+- `src/net/` — online play like Afterlife: `transport.ts` (PeerJS from a CDN; `?net=local` = BroadcastChannel
+  between tabs for testing), `online.ts` (messages; host is the referee and sends the whole Game after every
+  move; `intentPlayer()` decides whose move an intent is; card tools are for anyone). Host = seat 0, guest = seat 1.
+  `data.ts` `parseDeckFile()` reads .o8d / text / JSON deck files.
 
 ## Hard rules
 
@@ -56,4 +61,4 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
    (“Each hero you control gets +1 [willpower]”), cost reducers, "instead" replacement effects, events with
    targets chosen before playing, location/enemy passive text, Time / Victory / Battle / Siege quests.
 2. Campaign mode (The Lord of the Rings Saga, campaign logs, boons and burdens).
-3. Online play with a friend (PeerJS, like Afterlife).
+3. Online play for 3–4 players (today: host + 1 friend).
