@@ -1,0 +1,31 @@
+name: Fetch cards
+
+# Refreshes the card data every Monday: DragnCards' LotR plugin (every card and scenario) and
+# RingsDB's player cards, then rebuilds src/data/game.json. Run it now from Actions → Fetch cards.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/fetch-cards.mjs', 'scripts/build-game-data.mjs', '.github/workflows/fetch-cards.yml']
+  schedule:
+    - cron: '23 9 * * 1' # Mondays
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/fetch-cards.mjs
+      - run: node scripts/build-game-data.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data src/data/game.json
+          git diff --cached --quiet || { git commit -m "Fetch cards (DragnCards LotR plugin + RingsDB)"; git pull --rebase; git push; }

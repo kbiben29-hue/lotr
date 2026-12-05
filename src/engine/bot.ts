@@ -1,0 +1,81 @@
+// A simple player for tests (and the "suggested move" hints): answers every prompt sensibly.
+import { card } from '../data/data'
+import { attachTargetOk, cantPlay, characters, hasKw, heroes, isHero, stat } from './engine'
+import type { Game, Intent } from './types'
+
+export function botMove(g: Game): Intent | null {
+	const h = g.queue[0]
+	if (!h) {
+		if (g.jobs.length || g.ended) return null
+		if (g.phase === 'planning') {
+			const p = g.turn
+			const P = g.players[p]
+			for (let i = 0; i < P.hand.length; i++) {
+				const c = card(P.hand[i])
+				if (c.type === 'Event') continue
+				if (cantPlay(g, p, i)) continue
+				if (c.type === 'Attachment') {
+					const t = characters(g, p).find((x) => !attachTargetOk(g, c.id, x.uid))
+					if (t) return { t: 'play', player: p, hand: i, target: t.uid }
+					continue
+				}
+				return { t: 'play', player: p, hand: i }
+			}
+			return { t: 'pass' }
+		}
+		return null
+	}
+	switch (h.kind) {
+		case 'mulligan':
+			return { t: 'keep', player: h.player, mulligan: false }
+		case 'commit': {
+			const cs = characters(g, h.player).filter((c) => !c.exhausted && stat(g, c.uid, 'will') > 0)
+			// keep the best defender home
+			const keep = cs.slice().sort((a, b) => stat(g, b.uid, 'def') - stat(g, a.uid, 'def'))[0]
+			return { t: 'commit', player: h.player, uids: cs.filter((c) => c !== keep || cs.length === 1).map((c) => c.uid) }
+		}
+		case 'choose':
+			return { t: 'choose', uids: h.options.slice(0, Math.max(h.min, Math.min(h.max, 1))) }
+		case 'choosePlayer':
+			return { t: 'choosePlayer', player: h.options[0] }
+		case 'ask':
+			return { t: 'answer', yes: true, pick: 0 }
+		case 'peek':
+			return { t: 'peek', bottom: false }
+		case 'manual':
+			return { t: 'manualDone' }
+		case 'travel':
+			return { t: 'travel', uid: h.options[0] ?? null }
+		case 'optEngage':
+			return { t: 'engage', uid: null }
+		case 'defend': {
+			const best = h.options.slice().sort((a, b) => stat(g, b, 'def') - stat(g, a, 'def'))[0]
+			return { t: 'defend', uid: best ?? null }
+		}
+		case 'undefended': {
+			const hs = h.options.slice().sort((a, b) => stat(g, b, 'hp') - g.inst[b].damage - (stat(g, a, 'hp') - g.inst[a].damage))
+			return { t: 'undefended', uid: hs[0] }
+		}
+		case 'attack': {
+			const ready = characters(g, h.player).filter((c) => !c.exhausted)
+			const mine = h.options.filter((u) => g.inst[u].ctl === h.player)
+			const enemy = mine[0] ?? h.options[0]
+			const who = mine.length ? ready : ready.filter((c) => hasKw(g, c.uid, 'Ranged'))
+			if (!who.length || enemy == null) return { t: 'attack', enemy: null, attackers: [] }
+			return { t: 'attack', enemy, attackers: who.map((c) => c.uid) }
+		}
+		case 'assign': {
+			const hs = h.options.filter((u) => isHero(g, u))
+			const tgt = (hs.length ? hs : h.options).slice().sort((a, b) => stat(g, b, 'hp') - g.inst[b].damage - (stat(g, a, 'hp') - g.inst[a].damage))
+			const out: number[] = []
+			for (let k = 0; k < h.n; k++) out.push(tgt[k % tgt.length])
+			return { t: 'assign', uids: out }
+		}
+		case 'search':
+			return { t: 'search', picks: h.cards.length ? [0] : [] }
+		case 'gameOver':
+			return null
+	}
+	void heroes
+	return null
+}

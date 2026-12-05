@@ -1,0 +1,132 @@
+// Splits a card's text into its parts: keywords, triggered abilities (Action / Response / Forced /
+// When Revealed / Travel / Shadow / Setup), and passive text.
+
+export type AbilityKind = 'action' | 'response' | 'forced' | 'whenRevealed' | 'travel' | 'shadow' | 'setup' | 'passive'
+export interface Ability {
+	kind: AbilityKind
+	/** "Planning Action", "Combat Action"… → the phase it's limited to. */
+	phase?: string
+	/** "After Aragorn commits to a quest" (responses / forced effects). */
+	timing?: string
+	/** "Exhaust Denethor" (paid before the effect). */
+	cost?: string
+	/** The effect itself. */
+	body: string
+	limit?: 'phase' | 'round' | 'game'
+	/** The original wording. */
+	raw: string
+}
+
+export const plain = (t?: string) =>
+	(t ?? '')
+		.replace(/<[^>]+>/g, '')
+		.replace(/[’‘`]/g, "'")
+		.replace(/[“”]/g, '"')
+		.replace(/\s+/g, ' ')
+		.trim()
+
+const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour)\.\s*/i
+
+/** Keywords printed in the keyword line and at the start of the text. */
+export function keywordsIn(kw?: string, text?: string): string[] {
+	const out: string[] = []
+	const take = (s: string) => {
+		let t = plain(s)
+		for (;;) {
+			const m = KW.exec(t)
+			if (!m) break
+			out.push(m[1].replace(/\s+/g, ' '))
+			t = t.slice(m[0].length)
+		}
+		return t
+	}
+	if (kw) take(kw.endsWith('.') ? kw : kw + '.')
+	if (text) take(text)
+	return out.map((k) => k[0].toUpperCase() + k.slice(1))
+}
+
+const MARK = /\b((?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valour|Setup)\s+)?(Action|Response|Forced|When Revealed|Travel|Shadow|Setup|Valour Action|Valour Response):\s*/g
+
+const cache = new Map<string, Ability[]>()
+export function abilities(text?: string, shadow?: string): Ability[] {
+	const key = (text ?? '') + '\u0000' + (shadow ?? '')
+	const hit = cache.get(key)
+	if (hit) return hit
+	const out: Ability[] = []
+	const parse = (t0: string) => {
+		let t = plain(t0)
+		// drop leading keywords
+		for (;;) {
+			const m = KW.exec(t)
+			if (!m) break
+			t = t.slice(m[0].length)
+		}
+		const marks: { at: number; end: number; phase?: string; kind: string }[] = []
+		MARK.lastIndex = 0
+		let m: RegExpExecArray | null
+		while ((m = MARK.exec(t))) {
+			// only at the start or after a sentence end / closing paren
+			const before = t.slice(0, m.index).trimEnd()
+			if (before && !/[.)!"']$/.test(before)) continue
+			marks.push({ at: m.index, end: m.index + m[0].length, phase: m[1]?.trim(), kind: m[2] })
+		}
+		const head = (marks.length ? t.slice(0, marks[0].at) : t).trim()
+		if (head) out.push({ kind: 'passive', body: head, raw: head })
+		marks.forEach((mk, i) => {
+			const body = t.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
+			const raw = t.slice(mk.at, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
+			const k = mk.kind.toLowerCase()
+			const kind: AbilityKind = k.includes('action') ? 'action' : k.includes('response') ? 'response' : k === 'forced' ? 'forced' : k === 'when revealed' ? 'whenRevealed' : k === 'travel' ? 'travel' : k === 'shadow' ? 'shadow' : 'setup'
+			const a: Ability = { kind, body, raw }
+			if (mk.phase && mk.phase !== 'Valour') a.phase = mk.phase.toLowerCase()
+			const lim = /\(Limit (once|twice|\d+ times?) per (phase|round|game)[^)]*\)\.?/i.exec(a.body)
+			if (lim) {
+				a.limit = lim[2].toLowerCase() as Ability['limit']
+				a.body = a.body.replace(lim[0], '').trim()
+			}
+			if (kind === 'response' || kind === 'forced') {
+				const tm = /^((?:After|When|At the (?:beginning|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
+				if (tm) {
+					a.timing = tm[1]
+					a.body = tm[2]
+				}
+			}
+			if (kind === 'action' || kind === 'response') {
+				const cm = /^((?:Exhaust|Spend|Pay|Discard|Raise your threat|Return|Remove|Deal|Sacrifice|Place|Reduce your threat)\b[^.]*?)\s+to\s+(.*)$/i.exec(a.body)
+				if (cm && !/^Deal \d+ damage to (a|an|each|the|target)\b/i.test(a.body) && !/^Place \d+ progress/i.test(a.body)) {
+					a.cost = cm[1]
+					a.body = cm[2].replace(/^./, (c) => c.toUpperCase())
+				}
+			}
+			out.push(a)
+		})
+	}
+	if (text) parse(text)
+	if (shadow) parse(/^\s*Shadow:/i.test(plain(shadow)) ? shadow : 'Shadow: ' + shadow)
+	cache.set(key, out)
+	return out
+}
+
+/** Sentences of an effect (not split inside parentheses or quotes). */
+export function sentences(t: string): string[] {
+	const out: string[] = []
+	let depth = 0
+	let q = false
+	let cur = ''
+	for (let i = 0; i < t.length; i++) {
+		const ch = t[i]
+		cur += ch
+		if (ch === '(') depth++
+		else if (ch === ')') depth = Math.max(0, depth - 1)
+		else if (ch === '"') q = !q
+		if (!q && depth === 0 && (ch === '.' || ch === '!') && (i + 1 >= t.length || t[i + 1] === ' ')) {
+			out.push(cur.trim())
+			cur = ''
+		} else if (!q && ch === ')' && depth === 0 && /\.\)$/.test(cur) && (i + 1 >= t.length || t[i + 1] === ' ')) {
+			out.push(cur.trim())
+			cur = ''
+		}
+	}
+	if (cur.trim()) out.push(cur.trim())
+	return out
+}

@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+An unofficial browser table for **The Lord of the Rings: The Card Game**: every scenario, 1–4 players on one
+device. Sibling of Earthborne Rangers (kbiben29-hue/earthborne-rangers), Argaia, Holodeck and Card Champions;
+same tooling (Vite + React + TypeScript, Pages + Tauri release workflow) and the same table style (felt, fanned
+hand, drag to play, tap a card for its bubble, hold to read, prompts in the `.tray`).
+
+## Commands
+
+```bash
+npm run dev     # Vite app on :5173
+npm test        # tsx --test src/**/*.test.ts (node:test)
+npm run build   # vite build (base './')
+npm run data    # scripts/build-game-data.mjs → src/data/game.json
+npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then npm run data
+```
+
+## Layout
+
+- `data/dragncards/` — DragnCards LotR plugin (id 1): `card-db.json` (both sides of every card, keyed by
+  databaseId = RingsDB octgnid), `scenarios.json` (deck menu → boxes / quests / easy-normal-nightmare keys, and
+  every prebuilt deck: `sharedQuestDeck`, `sharedEncounterDeck`, `sharedStagingArea`, `sharedSetAside`,
+  `player1Play1`… — setup cards are already placed). Images: `imageUrlPrefix` (S3) + `imageUrl`.
+- `data/ringsdb/cards.json` — RingsDB player cards (code → octgnid for deck import; text with errata).
+- `scripts/build-game-data.mjs` — compacts both into `src/data/game.json` (cards, boxes, decks, codes).
+  Hero threat cost is `cost`; quest stage number is `cost`; quest points `qp` (side B).
+- `src/data/data.ts` — typed access, `starterDeck()`, `ringsDeck()` (RingsDB JSON → PlayerDeck).
+- `src/engine/text.ts` — `abilities()`: splits card text into Action / Response / Forced / When Revealed / Travel /
+  Shadow / Setup / passive, with `phase`, `timing`, `cost`, `limit`; `keywordsIn()`; `sentences()`.
+- `src/engine/dsl.ts` — `parseEffect()`: sentence → `Step[]` (regex table `STEP_RE`, `refOf()`, `filterOf()`).
+  Unknown sentences become `manual` steps (the "Do this by hand" pop-up). Coverage check: count `manual` steps
+  over all cards (see the coverage test).
+- `src/engine/engine.ts` — the rules: `newGame()`, pure `tryApply(state, intent)`. Prompts in `g.queue`, effects
+  as jobs in `g.jobs` (`runJobs`/`runStep`), phases in `setPhase()` / `sysJob()`. `fire()` runs Forced effects
+  and offers Responses for events (commit, enter, travel, destroyed, explored, engaged, attacks). `stat()` adds
+  attachment boosts and temporary mods; `settle()` explores locations and defeats quest stages
+  (`defeatStage`, random "proceed to one of the … stages", `stageBlocked`).
+- `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
+- `src/ui/` — `Board.tsx` (table: quest row with encounter deck / quest / active location / staging area /
+  victory display, player mats with engaged enemies, heroes, allies; fanned hand with drag to play; prompts in
+  `.tray`, collapsible; card tools in the viewer), `Screens.tsx` (home, box → quest → mode, players and decks,
+  RingsDB import), `Card.tsx`, `motion.ts`, `look.ts`, `styles.css`. `src/store.ts`: saved games and decks.
+
+## Hard rules
+
+- **Engine determinism**: no `Math.random`, `Date.now` or `new Date` in `src/engine/**`; use `g.rng`.
+- **The engine is DOM-free**: no imports from `src/ui`.
+- Rules source: the LotR LCG Rules Reference. Card text overrides rules.
+- Every rules change gets a test in `src/engine/*.test.ts`; run `npm test` before committing.
+- Kris plays on iPhone and iPad: nothing in the notch / status bar (safe-area insets), card choices shown as the
+  cards themselves, drag from hand to play.
+
+## Next steps
+
+1. More card text automated (current share is printed by the coverage test): passive constant effects
+   (“Each hero you control gets +1 [willpower]”), cost reducers, "instead" replacement effects, events with
+   targets chosen before playing, location/enemy passive text, Time / Victory / Battle / Siege quests.
+2. Campaign mode (The Lord of the Rings Saga, campaign logs, boons and burdens).
+3. Online play with a friend (PeerJS, like Afterlife).

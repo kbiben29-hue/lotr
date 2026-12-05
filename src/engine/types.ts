@@ -1,0 +1,211 @@
+import type { Stat } from '../data/data'
+import type { Step } from './dsl'
+
+/** Where a card in play sits. */
+export type Zone = 'play' | 'staging' | 'engaged' | 'active' | 'quest' | 'attached'
+
+/** A stat change that lasts until the end of the phase / round (or for good). */
+export interface Mod {
+	stat: Stat
+	n: number
+	until: 'phase' | 'round' | 'game'
+}
+
+/** A card in play. */
+export interface Inst {
+	uid: number
+	id: string
+	side: 'A' | 'B'
+	zone: Zone
+	/** Player who controls it (player cards, engaged enemies); null = the encounter / shared. */
+	ctl: number | null
+	/** Whose deck / discard pile it belongs to (player cards). */
+	owner: number | null
+	exhausted: boolean
+	damage: number
+	progress: number
+	/** Resource tokens (a hero's resource pool, or tokens on an encounter card). */
+	res: number
+	attachedTo: number | null
+	/** Encounter cards dealt face down as shadow cards (card ids). */
+	shadows: string[]
+	committed?: boolean
+	mods: Mod[]
+	/** Keywords gained ("Sentinel", "Ranged", "Surge"…), for the phase. */
+	gains?: string[]
+	/** Limit once per phase / round: ability index → used. */
+	used?: Record<string, boolean>
+	/** Encounter / quest card (goes to the encounter discard / victory display). */
+	enc: boolean
+	/** An enemy that attacked this round (engagement order: lower = engaged first). */
+	order?: number
+}
+
+export interface Player {
+	name: string
+	deckName: string
+	deck: string[]
+	hand: string[]
+	discard: string[]
+	threat: number
+	/** Out of the game (threat 50, or every hero destroyed). */
+	out?: string
+	/** Planning phase done / passed this phase. */
+	passed?: boolean
+	/** Took a mulligan already (or kept). */
+	kept?: boolean
+	/** Card list the deck was built from. */
+	heroes: string[]
+}
+
+/** An effect being carried out (card text the engine runs step by step). */
+export interface Job {
+	title: string
+	steps: Step[]
+	i: number
+	/** Card it comes from. */
+	src: number | null
+	/** Card id (for effects of cards no longer in play: treacheries, events). */
+	srcId?: string
+	/** Player the effect belongs to ("you"). */
+	player: number
+	/** Cards bound by earlier steps ("that character", "it"). */
+	that: number[]
+	/** Answers to choices, by step index. */
+	picks: Record<string, number[]>
+	/** Answer to a yes/no condition. */
+	asked?: Record<string, boolean | number>
+	/** Shadow effect: this attack is undefended. */
+	undefended?: boolean
+	/** Shadow effect: the attack being resolved. */
+	attack?: number
+	/** System job. */
+	sys?: SysJob
+	/** Player choice made (for "each player" loops). */
+	who?: number
+	/** "instead" alternative (if undefended). */
+	alt?: Step[]
+}
+export type SysJob =
+	| { k: 'reveal'; player: number }
+	| { k: 'questResolve' }
+	| { k: 'afterStaging' }
+	| { k: 'engageChecks' }
+	| { k: 'combat' }
+	| { k: 'enemyAttack'; enemy: number; player: number }
+	| { k: 'attackDamage'; enemy: number; player: number; defender: number | null }
+	| { k: 'playerAttacks'; player: number }
+	| { k: 'nextAttacks' }
+	| { k: 'refresh' }
+	| { k: 'phase'; to: Phase }
+	| { k: 'stageDone' }
+
+export type Phase = 'setup' | 'resource' | 'planning' | 'quest' | 'staging' | 'travel' | 'encounter' | 'combat' | 'refresh' | 'over'
+
+export type Prompt =
+	| { kind: 'mulligan'; player: number }
+	| { kind: 'commit'; player: number }
+	| { kind: 'choose'; title: string; text: string; options: number[]; min: number; max: number; player: number; key: string }
+	| { kind: 'choosePlayer'; title: string; text: string; options: number[]; player: number; key: string }
+	| { kind: 'ask'; title: string; text: string; player: number; yes?: string; no?: string; key: string; options?: string[] }
+	| { kind: 'peek'; title: string; player: number; cards: string[]; mayBottom: boolean }
+	| { kind: 'manual'; title: string; text: string; player: number; src?: string }
+	| { kind: 'travel'; options: number[] }
+	| { kind: 'optEngage'; player: number; options: number[] }
+	| { kind: 'defend'; player: number; enemy: number; options: number[] }
+	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
+	| { kind: 'attack'; player: number; options: number[] }
+	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
+	| { kind: 'action'; why: string; next: string }
+	| { kind: 'gameOver'; win: boolean; reason: string }
+
+export interface Game {
+	v: 1
+	rng: { seed: number }
+	scenario: string
+	mode: 'easy' | 'normal' | 'nightmare'
+	players: Player[]
+	inst: Record<number, Inst>
+	next: number
+	encounter: string[]
+	encDiscard: string[]
+	/** Other encounter decks / piles (second encounter deck, set-aside cards…). */
+	piles: Record<string, string[]>
+	questDeck: string[]
+	questDiscard: string[]
+	/** uid of the current quest card (side B up). */
+	quest: number | null
+	active: number | null
+	victory: string[]
+	round: number
+	phase: Phase
+	first: number
+	/** Player whose turn it is in the planning phase / who acts now. */
+	turn: number
+	queue: Prompt[]
+	jobs: Job[]
+	log: string[]
+	/** Combat: which player's attacks are being resolved, enemies still to attack. */
+	combat?: { player: number; enemies: number[]; stage: 'enemy' | 'player' }
+	/** Cards revealed during this staging step (uids or ids for treacheries). */
+	revealed?: number
+	/** Engagement counter (order enemies engaged). */
+	engageSeq: number
+	ended?: { win: boolean; reason: string; score: number }
+	/** Willpower committed / threat totals at the last quest resolution. */
+	lastQuest?: { will: number; threat: number; result: number }
+	/** "Players cannot draw cards" and other sticky notes. */
+	notes?: string[]
+	/** "Raise the total [threat] in the staging area by N" until the end of the phase. */
+	stagingBonus?: number
+	/** Stage of the current quest (number). */
+	stage: number
+}
+
+export type Intent =
+	| { t: 'keep'; player: number; mulligan: boolean }
+	| { t: 'play'; player: number; hand: number; target?: number | null }
+	| { t: 'ability'; player: number; uid: number; line: number }
+	| { t: 'commit'; player: number; uids: number[] }
+	| { t: 'pass' }
+	| { t: 'choose'; uids: number[] }
+	| { t: 'choosePlayer'; player: number }
+	| { t: 'answer'; yes: boolean; pick?: number }
+	| { t: 'peek'; bottom: boolean }
+	| { t: 'manualDone' }
+	| { t: 'travel'; uid: number | null }
+	| { t: 'engage'; uid: number | null }
+	| { t: 'defend'; uid: number | null }
+	| { t: 'undefended'; uid: number }
+	| { t: 'attack'; enemy: number | null; attackers: number[] }
+	| { t: 'assign'; uids: number[] }
+	| { t: 'search'; picks: number[] }
+	| { t: 'gameOver' }
+	| { t: 'manual'; op: ManualOp }
+
+export type ManualOp =
+	| { op: 'tokens'; uid: number; what: 'damage' | 'progress' | 'res'; delta: number }
+	| { op: 'exhaust'; uid: number }
+	| { op: 'mod'; uid: number; stat: Stat; delta: number; until: 'phase' | 'round' | 'game' }
+	| { op: 'discard'; uid: number }
+	| { op: 'toHand'; uid: number }
+	| { op: 'toStaging'; uid: number }
+	| { op: 'engage'; uid: number; player: number }
+	| { op: 'activate'; uid: number }
+	| { op: 'victory'; uid: number }
+	| { op: 'shuffleIn'; uid: number }
+	| { op: 'attach'; uid: number; to: number }
+	| { op: 'control'; uid: number; player: number }
+	| { op: 'threat'; player: number; delta: number }
+	| { op: 'draw'; player: number; n: number }
+	| { op: 'reveal'; n: number }
+	| { op: 'discardHand'; player: number; index: number }
+	| { op: 'fetch'; from: string; id: string; player: number; to: 'hand' | 'staging' | 'play' | 'encTop' | 'engaged' }
+	| { op: 'advance' }
+	| { op: 'shadow'; uid: number }
+	| { op: 'note'; text: string }
+	| { op: 'shuffleEncDiscard' }
+	| { op: 'end'; win: boolean }
+
+export type { Step }
