@@ -535,6 +535,15 @@ select {
 }
 
 /* ---------------- the table */
+/* Keep browser gestures from moving the page behind the fixed table. */
+html:has(.board.tabletop),
+body:has(.board.tabletop) {
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+body:has(.board.tabletop) {
+	min-height: 100dvh;
+}
 .board.tabletop {
 	--cw: 90px;
 	position: fixed;
@@ -549,6 +558,8 @@ select {
 		linear-gradient(180deg, #26332c 0%, #1d2823 55%, #151d19 100%);
 	color: #f0e6cd;
 	overflow: hidden;
+	overscroll-behavior: none;
+	touch-action: manipulation;
 	user-select: none;
 	-webkit-user-select: none;
 	padding-left: env(safe-area-inset-left);
@@ -594,6 +605,8 @@ select {
 	min-height: 0;
 	overflow: auto;
 	-webkit-overflow-scrolling: touch;
+	overscroll-behavior: none;
+	touch-action: pan-y pinch-zoom;
 }
 .zone-label {
 	position: absolute;
