@@ -694,7 +694,8 @@ select {
 .mats {
 	display: grid;
 	gap: 10px;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--cw) * 4.6)), 1fr));
+	/* Card size changes during play. Keep the mat columns tied to the available width. */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 	align-items: start;
 }
 .mat {
