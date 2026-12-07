@@ -84,6 +84,29 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 		setTrayMini(false)
 	}, [head?.kind, head && 'key' in head ? head.key : '', head && 'player' in head ? head.player : -1, head && 'enemy' in head ? head.enemy : -1])
 
+	// Fit the table when it opens or the viewport changes. Card taps and game updates
+	// keep that scale, and the felt can scroll as more cards enter play.
+	const [vw, setVw] = useState(() => [window.innerWidth, window.innerHeight])
+	useEffect(() => {
+		const r = () => setVw([window.innerWidth, window.innerHeight])
+		window.addEventListener('resize', r)
+		return () => window.removeEventListener('resize', r)
+	}, [])
+	useLayoutEffect(() => {
+		const el = boardRef.current
+		const felt = el?.querySelector<HTMLElement>('.felt')
+		if (!el || !felt) return
+		const [w, h] = vw
+		const portrait = h > w
+		const base = Math.round(Math.max(52, Math.min(140, portrait ? Math.min(w / 6.2, h / 11) : Math.min(w / 12, h / 7.2))))
+		el.style.setProperty('--cw', `${base}px`)
+		let cw = base
+		for (let k = 0; k < 6 && felt.scrollHeight > felt.clientHeight + 2 && cw > 46; k++) {
+			cw = Math.max(46, Math.floor(cw * Math.max(0.8, Math.min(0.97, felt.clientHeight / felt.scrollHeight))))
+			el.style.setProperty('--cw', `${cw}px`)
+		}
+	}, [vw])
+
 	useMotion(boardRef, g, me, !!drag)
 	useLongPress(boardRef, (el) => {
 		const uid = el.dataset.uid != null ? Number(el.dataset.uid) : NaN
@@ -117,31 +140,6 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 		window.addEventListener('keydown', onKey)
 		return () => window.removeEventListener('keydown', onKey)
 	}, [])
-	// fit card size to the table so everything stays on screen (shrinks until the felt doesn't scroll)
-	const [vw, setVw] = useState(() => [window.innerWidth, window.innerHeight])
-	useEffect(() => {
-		const r = () => setVw([window.innerWidth, window.innerHeight])
-		window.addEventListener('resize', r)
-		return () => window.removeEventListener('resize', r)
-	}, [])
-	useLayoutEffect(() => {
-		const el = boardRef.current
-		const felt = el?.querySelector<HTMLElement>('.felt')
-		if (!el || !felt) return
-		const [w, h] = vw
-		const portrait = h > w
-		const base = Math.round(Math.max(52, Math.min(140, portrait ? Math.min(w / 6.2, h / 11) : Math.min(w / 12, h / 7.2))))
-		el.style.setProperty('--cw', `${base}px`)
-		// shrink once the cards have stopped flying around (animations count as overflow)
-		const t = window.setTimeout(() => {
-			let cw = base
-			for (let k = 0; k < 6 && felt.scrollHeight > felt.clientHeight + 2 && cw > 46; k++) {
-				cw = Math.max(46, Math.floor(cw * Math.max(0.8, Math.min(0.97, felt.clientHeight / felt.scrollHeight))))
-				el.style.setProperty('--cw', `${cw}px`)
-			}
-		}, 700)
-		return () => window.clearTimeout(t)
-	})
 
 	const P = g.players[me]
 	const turnOk = !g.ended
