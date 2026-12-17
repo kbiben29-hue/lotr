@@ -901,7 +901,7 @@ function runJobs(g: Game) {
 
 // ───────────────────────────── events (responses / forced) ─────────────────────────────
 
-type Ev =
+export type Ev =
 	| { k: 'commit'; uid: number }
 	| { k: 'enter'; uid: number }
 	| { k: 'travel'; uid: number }
@@ -911,7 +911,7 @@ type Ev =
 	| { k: 'attacks'; uid: number; after: boolean }
 	| { k: 'played'; id: string; player: number }
 
-function timingMatches(g: Game, a: Ability, ev: Ev, self: number | null, selfName: string): boolean {
+export function timingMatches(g: Game, a: Ability, ev: Ev, self: number | null, selfName: string): boolean {
 	const t = (a.timing ?? '').toLowerCase()
 	const me = selfName.toLowerCase()
 	const isMe = (w: string) => w === me || w === 'this' || w === 'this card' || w === 'it' || me.startsWith(w)
@@ -1493,7 +1493,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>): string | null {
 	return null
 }
 /** Cost of an ability ("Exhaust Denethor", "Spend 1 resource from Glóin's resource pool"). */
-function costJob(g: Game, cost: string, src: number | null, p: number, title: string, id?: string): Job {
+export function costJob(g: Game, cost: string, src: number | null, p: number, title: string, id?: string): Job {
 	const steps: Step[] = []
 	const nm = src != null ? nameOf(g, src) : ''
 	const t = cost.replace(new RegExp(`\\b${nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), 'this')

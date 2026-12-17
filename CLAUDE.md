@@ -12,6 +12,7 @@ npm run dev     # Vite app on :5173
 npm test        # tsx --test src/**/*.test.ts (node:test)
 npm run build   # vite build (base './')
 npm run data    # scripts/build-game-data.mjs → src/data/game.json
+npm run todo    # next card-automation job from CARD-TODO.md (see Next steps)
 npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then npm run data
 ```
 
@@ -57,8 +58,11 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 
 ## Next steps
 
-1. More card text automated (current share is printed by the coverage test): passive constant effects
-   (“Each hero you control gets +1 [willpower]”), cost reducers, "instead" replacement effects, events with
-   targets chosen before playing, location/enemy passive text, Time / Victory / Battle / Siege quests.
+1. **Card automation: work down `CARD-TODO.md`** (Kris's request; "go down the card to-do list"). Run `npm run todo`
+   for the next job with just its lines, fix, test, `npm run todo -- done [R…]` to cross it off, commit. Per go, do as
+   many jobs as is cheapest in tokens: together when they share code, one when not. Don't read the card data or the
+   whole list. Order: shared rules → starter decks → heroes → other player cards → quests → contracts / campaign → rest.
+   Being *read* isn't the same as *working*: many triggers never fire and most constant text is ignored, without a
+   manual prompt. That is what the shared rules (R…) are for. The checker is `tools/todo.ts`; teach it what you add.
 2. Campaign mode (The Lord of the Rings Saga, campaign logs, boons and burdens).
 3. Online play for 3–4 players (today: host + 1 friend).

@@ -1,0 +1,315 @@
+// The card-automation checklist (CARD-TODO.md), same idea as Card Champions. It measures the cards itself with the
+// engine's own reader, so ticks and counts stay honest.
+//   npm run todo                  → the next job(s): just the cards and lines to fix (~25 at a time)
+//   npm run todo -- R3            → one job by its number (add --all for every line)
+//   npm run todo -- done [R3 …]   → recount, cross off finished jobs, rewrite CARD-TODO.md
+// Card jobs cross themselves off when nothing is left. Rule jobs (R…) are ticked by naming them after `done`;
+// whatever the checker still finds for a ticked rule moves to the card jobs, so nothing gets lost.
+// Teach the checker what the engine now does: liveEvents() for triggers, LIVE_KEYWORDS and LIVE_TEXT for the rest.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { BOXES, CARDS, DECKS, STARTERS, type CardDef, type Side } from '../src/data/data'
+import { parseEffect } from '../src/engine/dsl'
+import { costJob, setupLeft, timingMatches, type Ev } from '../src/engine/engine'
+import { abilities, keywordsIn, plain, sentences, type Ability } from '../src/engine/text'
+import type { Game } from '../src/engine/types'
+
+const FILE = new URL('../CARD-TODO.md', import.meta.url)
+
+/** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
+const HANDLED: Record<string, string> = {}
+
+// ───────── shared rules: one engine change covers many cards ─────────
+// `on`: the kind of problem; `re`: which texts belong to the job (first match wins, in this order).
+type Kind = 'trigger' | 'event' | 'cost' | 'keyword' | 'constant' | 'nightmare'
+interface Rule { id: string; on: Kind; re: RegExp; title: string; hint: string }
+const RULES: Omit<Rule, 'id'>[] = [
+	{ on: 'trigger', re: /\bat the (beginning|start|end) of|\b(phase|round|step) (begins|ends)/i, title: 'Start / end of phases, steps and rounds', hint: 'no such event yet: add one to Ev, fire it from setPhase() / sysJob(), match it in timingMatches()' },
+	{ on: 'trigger', re: /\btime counter|(this |the )?stage\b|current quest|this quest|quest card|advance/i, title: 'Quest stages defeated or advanced, and time counters', hint: 'fire from defeatStage() / flipQuest(); the Time X keyword does nothing yet' },
+	{ on: 'trigger', re: /explored|becomes the active|active location|travel|progress/i, title: 'Locations: explored, travelled to, becoming active', hint: 'settle() and the travel intent. Known bug: "leaves play as an explored location" never matches, because the card is already removed when fire() compares its uid' },
+	{ on: 'trigger', re: /quest(s|ing)? (un)?successfully|commit|\bquest/i, title: 'Committing to and resolving the quest', hint: '"after questing (un)successfully", "after you commit characters": the commit event only knows "X commits to a quest"' },
+	{ on: 'trigger', re: /destroy|defeat|leaves? play|takes? .*damage|damage/i, title: 'Destroyed, leaving play, damaged', hint: 'checkDeaths() fires for enemies only; characters never fire, nor does removeInst() ("leaves play") or dealDamage()' },
+	{ on: 'trigger', re: /attack|defend|shadow/i, title: 'Attacking, defending and shadow cards', hint: 'the attacks event covers enemies only: characters declared as attacker / defender and dealShadow() need their own' },
+	{ on: 'trigger', re: /engage/i, title: 'Engaging enemies', hint: 'engage(): "after an enemy engages you", "after you engage an enemy", optional engagement' },
+	{ on: 'trigger', re: /\bplay|enters?|put into|joins?|drawn?|draws|discard|reveal|staging|added? to|resource|spend|gains? control|attach|search|shuffle/i, title: 'Cards played, entering play, drawn, discarded, revealed, resources', hint: 'the played event is never fired; encounter cards entering play never fire enter; draw() and reveal() fire nothing' },
+	{ on: 'trigger', re: /./, title: 'Readied, exhausted, healed, threat raised, cards flipped…', hint: 'the remaining triggers, and Forced effects written as "If…"' },
+	{ on: 'event', re: /./, title: 'Response events are offered from your hand', hint: 'fire() only looks at cards in play; offer the event card itself as the choice (Kris: show the card, no text buttons). "Cancel" events need a moment before the effect resolves' },
+	{ on: 'cost', re: /./, title: 'Costs that are not charged', hint: 'costJob() and payableCost(). Known bug: for events costJob() has no card name, so its name replacement garbles the text and every event cost is by hand' },
+	{ on: 'constant', re: /^(?:\([^)]*\) ?)?[A-Z][\w' ]{2,25}:/, title: 'Abilities the reader misses because of how they are printed', hint: 'MARK in text.ts: Resolution, When Sacked, Last Gasp, misspelled headings…' },
+	{ on: 'keyword', re: /^(restricted|immune|secrecy|doomed x|archery x|peril|ambush|devoted|permanent|encounter)/i, title: 'Keywords: Restricted, Immune, Secrecy, Peril, Doomed X and others', hint: 'attachTargetOk(), matches(), costOf(), reveal(). keywordsIn() also misses a keyword that comes after "Attach to…"' },
+	{ on: 'keyword', re: /^(battle|siege|toughness|regenerate|hide|time|hinder|assault|prowl)/i, title: 'Keywords: Battle, Siege, Toughness, Time and others', hint: 'questTotals() always counts willpower; dealDamage() ignores Toughness' },
+	{ on: 'keyword', re: /^guarded/i, title: 'Keyword: Guarded', hint: 'attach the next encounter card to the objective; claim it once it is free' },
+	{ on: 'constant', re: /^(you (can|may) )?(attach|play)\b|^limit|^max|^if unattached|play only|can be played|cannot have .*attachments/i, title: 'Who may play it, where it attaches, and how many', hint: 'attachTargetOk() and cantPlay(): spheres, named cards, "Play only if…", "Cannot have attachments"' },
+	{ on: 'constant', re: /(?<!engagement )\bcosts?\b|resource icon|resources? (from|to pay)|\bsphere|matching resource/i, title: 'Cheaper cards and resource icons', hint: 'costOf(), payers(), canAfford(), pay()' },
+	{ on: 'constant', re: /(gets?|gains?|has|have) (an additional )?[+\-−–]\s?(\d|X)|\bX is\b|\[(threat|willpower|attack|defense)\] (is|equal)|hit points?|engagement cost/i, title: 'Stat bonuses that are always on', hint: 'stat(): "each Dwarf you control gets…", "while…", "for each…", "X is…"; it only reads attachments ("gets", not "gains")' },
+	{ on: 'constant', re: /\bgains?\b|\bloses?\b(?! the game)|\bhas (the|sentinel|ranged)/i, title: 'Keywords, traits and text gained', hint: 'keywords() and traitsOf(); "While in the staging area, it gains: …" needs abilities() to include the quoted text' },
+	{ on: 'constant', re: /(win|wins|won|lose|loses) (the|this) game|defeat this stage|eliminated|advance/i, title: 'Winning, losing and what blocks a stage', hint: 'stageBlocked(), defeatStage(), endGame()' },
+	{ on: 'constant', re: /cannot|can't|can only|may not|must\b|does not|do not|is not|are not/i, title: '"Cannot" and "must" rules', hint: 'cannot travel / attack / defend / ready / be healed, must travel…: one check per action, used by the prompts too' },
+	{ on: 'constant', re: /instead|ignore|considered|counts? as|treat|as if|enters? play|\bmay\b|reduce|additional/i, title: '"Instead", "counts as", "enters play exhausted" and extra permissions', hint: 'replacement effects; addInst() for how a card enters play' },
+	{ on: 'nightmare', re: /./, title: 'Nightmare cards take effect', hint: 'newGame() leaves the Nightmare card on side A in the staging area: flip it, keep it beside the quest and read its side B like a quest card' },
+].map((r) => r as Omit<Rule, 'id'>)
+const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
+
+// ───────── what the engine already does ─────────
+const LIVE_KEYWORDS = /^(surge|sentinel|ranged|doomed \d+|archery \d+|indestructible|unique)$/i
+const ST = String.raw`(?:\[(?:willpower|attack|defense|threat)\]|hit points?)`
+/** Constant text that already works (on player attachments / quests / anything). */
+const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	[new RegExp(String.raw`^attached (hero|character|ally|enemy|location) gets [+\-−]\d+ ${ST}(,? (and )?[+\-−]\d+ ${ST})*\.?$`, 'i'), () => true],
+	[/^attached (hero|character|ally) gains (ranged|sentinel)( and (ranged|sentinel))?\.?$/i, () => true],
+	[/^attached hero gains an? \[\w+\] resource icon\.?$/i, () => true],
+	[/^attach to an? ((?!unique|non)[a-z]+ (or [a-z]+ )?)?(hero|character|ally|location)\.?$/i, (c, s) => s.type === 'Attachment' && c.back === 'player'],
+	[/^attach to an? enemy\.?$/i, (c, s) => s.type === 'Attachment' && c.back === 'player'],
+	[/^limit 1 per (hero|character)\.?$/i, (c, s) => s.type === 'Attachment' && c.back === 'player'],
+	[/gets \+\d+ \[\w+\] for each resource token on (him|her|it|~)\.?$/i, () => true],
+	[/does not exhaust to commit to (a|the) quest\.?$/i, (_c, s) => /Hero|Ally/.test(s.type)],
+	[/use resources from (\d|three|two) different heroes/i, () => true],
+	[/^(if )?the players (have )?(defeat|defeated) this stage,? .*(win|won) the game\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/cannot (defeat|advance past) this stage (while|if) [^,]+ (is|are) in play\.?$|cannot defeat this stage unless (they have|there are) \d+ victory points\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/must (find and )?defeat [^,]+ to win( this game)?\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/proceed to one of the \w+ .* stages,? at random\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^players cannot draw cards\.?$/i, (_c, s) => s.type === 'Location'],
+]
+/** Text that needs no code: deck-building rules, reminders, rulebook wording. */
+const FINE = /^(limit \d+( cop(y|ies))? (per|of .* per) deck|\(|unique|setup: |victory \d|you are playing|campaign mode only|[\d\W]*$|do not read|note:|begin with the standard|its effect remains|finally, flip|flip this (setup )?card over)/i
+
+const ARAGORN = '51223bd0-ffd1-11df-a976-0801200c9001'
+/** A table with this card (uid 1) and a hero (uid 2), enough to ask the engine's own matchers. */
+const table = (id: string, side: 'A' | 'B') => ({ inst: { 1: { uid: 1, id, side, zone: 'play' }, 2: { uid: 2, id: ARAGORN, side: 'A', zone: 'play' } } }) as unknown as Game
+/** Every event fire() is really called with today, as this card would see it. Add a line when a new event is fired. */
+function liveEvents(c: CardDef, s: Side): [Ev, number | null][] {
+	const out: [Ev, number | null][] = [[{ k: 'commit', uid: 2 }, 1], [{ k: 'travel', uid: 2 }, 1], [{ k: 'destroyed', uid: 2, id: ARAGORN, ctl: null }, 1]]
+	if (/Hero|Ally/.test(s.type)) out.push([{ k: 'commit', uid: 1 }, 1])
+	if (c.back === 'player' && /Ally|Attachment/.test(s.type)) out.push([{ k: 'enter', uid: 1 }, 1])
+	if (s.type === 'Location') out.push([{ k: 'travel', uid: 1 }, 1], [{ k: 'explored', uid: 1, id: c.id }, null])
+	if (/Enemy/.test(s.type)) out.push([{ k: 'engaged', uid: 1, player: 0 }, 1], [{ k: 'destroyed', uid: 1, id: c.id, ctl: null }, 1], [{ k: 'attacks', uid: 1, after: false }, 1], [{ k: 'attacks', uid: 1, after: true }, 1])
+	return out
+}
+
+// ───────── what is still wrong with a card ─────────
+interface Problem { card: CardDef; text: string; rule?: string }
+const deepManual = (x: unknown, out: string[] = []): string[] => {
+	if (Array.isArray(x)) x.forEach((y) => deepManual(y, out))
+	else if (x && typeof x === 'object') {
+		const o = x as { s?: string; text?: string }
+		if (o.s === 'manual') out.push(o.text ?? '')
+		else Object.values(x).forEach((y) => deepManual(y, out))
+	}
+	return out
+}
+const ruleFor = (on: Kind, text: string) => R.find((r) => r.on === on && r.re.test(text))?.id
+/** Cards that only matter once campaign mode / contracts exist: all their lines are one job, not shared rules. */
+const campaign = (c: CardDef) => c.type === 'Campaign' || c.type === 'Treasure' || /Boon|Burden/.test(c.sphere ?? '')
+const contract = (c: CardDef) => c.type === 'Contract'
+function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
+	const out: Problem[] = []
+	const add = (kind: Kind | null, label: string, t: string) => out.push({ card: c, text: `${label}: ${t}`, rule: kind && !campaign(c) && !contract(c) ? ruleFor(c.type === 'Nightmare' ? 'nightmare' : kind, t) : undefined })
+	const quest = /^Quest$/.test(s.type)
+	const ctx = { name: s.name, players: 2, player: c.back === 'player' }
+	const self = (t: string) => t.split(s.name).join('~')
+	for (const k of keywordsIn(s.kw, s.text)) if (!LIVE_KEYWORDS.test(k)) add('keyword', 'keyword', k)
+	const live = (t: string) => LIVE_TEXT.some(([re, ok]) => re.test(self(t).trim()) && ok(c, s))
+	const constant = (t: string) => {
+		const u = self(t).trim()
+		// keywords that come after other text ("Attach to a hero. Restricted.")
+		const kw = keywordsIn(undefined, t)
+		if (kw.length && plain(t).length < 45) return kw.forEach((k) => add('keyword', 'keyword', k))
+		if (FINE.test(u) || live(t)) return
+		add('constant', 'ignored', t)
+	}
+	abilities(s.text, s.shadow).forEach((a: Ability) => {
+		if (a.kind === 'passive') return sentences(a.body).forEach(constant)
+		if (a.kind === 'setup') {
+			// the prepared scenario lists do the card-placing part
+			const left = quest && side === 'A' ? setupLeft(a.body) : c.back === 'player' || contract(c) ? a.body : ''
+			if (left) for (const t of deepManual(parseEffect(left, ctx))) add(null, 'setup by hand', t)
+			return
+		}
+		if (live(a.body)) return // special code in the engine follows it
+		const body = a.kind === 'travel' ? a.body.replace(/\s*to travel here\.?$/i, '.') : a.body
+		for (const t of deepManual(parseEffect(body, { ...ctx, shadow: a.kind === 'shadow' }))) add(null, 'by hand', t)
+		if (a.kind === 'response' && s.type === 'Event') add('event', 'never offered', a.timing ?? a.body)
+		else if (a.kind === 'response' || a.kind === 'forced') {
+			const g = table(c.id, side)
+			const fires = !(quest && side === 'A') && !!a.timing && liveEvents(c, s).some(([ev, me]) => timingMatches(g, a, ev, me, s.name))
+			if (!fires) add('trigger', 'never triggers', a.timing ?? a.body)
+		}
+		if (a.kind === 'whenRevealed' && quest && side === 'A') add(null, 'side A is never resolved', a.body)
+		if (a.cost && !(s.type !== 'Event' && a.kind === 'action' && /^spend \d+ resources?/i.test(a.cost)))
+			if (deepManual(costJob(table(c.id, side), a.cost, s.type === 'Event' ? null : 1, 0, '', c.id).steps).length) add('cost', 'cost by hand', a.cost)
+	})
+	return out
+}
+function problems(c: CardDef): Problem[] {
+	if (HANDLED[c.id]) return []
+	if (c.type === 'Nightmare') return c.B ? sideProblems(c, c.B, 'B').map((p) => ({ ...p, rule: ruleFor('nightmare', p.text) })) : []
+	return [...sideProblems(c, c, 'A'), ...(c.B ? sideProblems(c, c.B, 'B') : [])]
+}
+
+// ───────── the jobs ─────────
+const old = existsSync(FILE) ? readFileSync(FILE, 'utf8') : ''
+const args = process.argv.slice(2)
+const finishing = args[0] === 'done'
+/** shared rules that are crossed off */
+const ticked = new Set([...old.matchAll(/^- \[x\] \*\*(R\d+)\*\*/gm)].map((m) => m[1]))
+if (finishing) for (const id of args.slice(1)) if (R.some((r) => r.id === id.toUpperCase())) ticked.add(id.toUpperCase())
+interface Job { id: string; part: string; title: string; hint?: string; list: Problem[]; rule?: boolean; waits: string[] }
+/** The same card in two boxes is one job: card id → the first printing. */
+const same = new Map<string, CardDef>()
+const ALL: CardDef[] = []
+{
+	const seen = new Map<string, CardDef>()
+	const norm = (s?: Side) => (s ? `${s.name}|${s.type}|${plain(s.text)}|${plain(s.shadow)}|${s.kw ?? ''}` : '')
+	for (const c of Object.values(CARDS)) {
+		if (c.type === 'Rules' || /placeholder/i.test(c.pack + c.name)) continue
+		const k = `${norm(c)}/${norm(c.B)}`
+		if (!seen.has(k)) {
+			seen.set(k, c)
+			ALL.push(c)
+		}
+		same.set(c.id, seen.get(k)!)
+	}
+}
+const found = new Map(ALL.map((c) => [c.id, problems(c)]))
+const loose = (p: Problem) => !p.rule || ticked.has(p.rule)
+const jobs: Job[] = R.map((r) => ({ id: r.id, part: 'R', title: r.title, hint: r.hint, list: [...found.values()].flat().filter((p) => p.rule === r.id), rule: true, waits: [] }))
+const used = new Set<string>()
+const add = (id: string, part: string, title: string, cards: CardDef[]) => {
+	const cs = cards.filter((c, i) => !used.has(c.id) && cards.indexOf(c) === i)
+	if (!cs.length) return
+	cs.forEach((c) => used.add(c.id))
+	const ps = cs.flatMap((c) => found.get(c.id)!)
+	const waits = R.map((r) => r.id).filter((r) => !ticked.has(r) && ps.some((p) => p.rule === r))
+	jobs.push({ id, part, title, list: ps.filter(loose), waits })
+}
+const inDeck = (key: string) => (DECKS[key]?.cards ?? []).flatMap(([id]) => same.get(id) ?? [])
+const slug = (s: string) => s.normalize('NFD').replace(/[^\w ]/g, '').trim().toLowerCase().replace(/\s+/g, '_')
+// 1. the decks the game offers on its start screen
+for (const s of STARTERS) add(`D-${slug(s.name.replace(/^.*: /, ''))}`, 'D', s.name, inDeck(s.key))
+// 2. heroes, best known first
+const FAME: [string, RegExp][] = [
+	['Aragorn, Gandalf, Legolas, Gimli, Boromir', /^(Aragorn|Gandalf|Legolas|Gimli|Boromir)$/],
+	['Frodo, Sam, Merry, Pippin, Bilbo', /^(Frodo Baggins|Sam(wise)? Gamgee|Merry|Pippin|Bilbo Baggins)$/],
+	['Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir', /^(Elrond|Galadriel|Arwen|Glorfindel|Celeborn|Círdan|Thranduil|Elladan|Elrohir|Haldir)/],
+	['Théoden, Éowyn, Éomer, Théodred and Rohan', /^(Théod|Éo|Elfhelm|Erkenbrand|Hama|Dunhere|Gríma|Fastred|Thengel|Lothíriel)/],
+	['Faramir, Denethor, Imrahil, Beregond and Gondor', /^(Faramir|Denethor|Prince Imrahil|Beregond|Hirluin|Mablung|Damrod|Caldara|Golasgil|Hirgon)/],
+	['Thorin, Balin, Dáin and the Dwarves', /^(Thorin|Balin|Dwalin|Dáin|Bifur|Bombur|Dori|Nori|Ori|Oin|Óin|Glóin|Thalin)/],
+	['Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir', /^(Beorn|Treebeard|Tom Bombadil|Goldberry|Bard|Brand|Saruman|Radagast|Sméagol|Gwaihir|Quickbeam|Grimbeorn)/],
+]
+const heroes = ALL.filter((c) => c.type === 'Hero' && c.back === 'player' && !campaign(c))
+FAME.forEach(([title, re], i) => add(`H-${i + 1}`, 'H', title, heroes.filter((c) => re.test(c.name))))
+const HALF = ['A-K', 'L-Z']
+const letter = (c: CardDef) => (c.name.normalize('NFD').replace(/^(the|a) /i, '').match(/[a-z]/i)?.[0] ?? 'a').toUpperCase()
+const within = (s: string) => (c: CardDef) => letter(c) >= s[0] && letter(c) <= s[2]
+for (const s of HALF) add(`H-other-${s.toLowerCase()}`, 'H', `Every other hero ${s}`, heroes.filter(within(s)))
+// 3. the other player cards
+const player = ALL.filter((c) => c.back === 'player' && !campaign(c) && !contract(c))
+for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
+	for (const [t, name] of [['Ally', 'allies'], ['Attachment', 'attachments'], ['Event', 'events']])
+		for (const s of sp === 'Neutral' ? ['A-Z'] : HALF) add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))
+add('P-rest', 'P', 'Baggins, Fellowship, player side quests and the rest', player)
+// 4. the quests, in the order the game lists them
+for (const b of BOXES)
+	b.quests.forEach((q) => {
+		const ids = ['normal', 'easy', 'nightmare'].flatMap((m) => (q.modes[m] ? inDeck(q.modes[m]) : []))
+		const nid = `Q-${slug(q.name)}`
+		add(jobs.some((j) => j.id === nid) ? `${nid}_2` : nid, 'Q', `${q.name.replace(/^ALeP /, '')} (${b.name})`, ids.filter((c) => !campaign(c) && c.back !== 'player'))
+	})
+const packs = [...new Set(ALL.map((c) => c.pack))].sort()
+// 5. contracts, campaign mode and what is left, by box
+const deals = ALL.filter(contract).sort((a, b) => a.name.localeCompare(b.name))
+for (let i = 0; i < deals.length; i += 4) add(`C-contracts-${i / 4 + 1}`, 'C', `Contracts: ${[...new Set(deals.slice(i, i + 4).map((c) => c.name))].join(', ')}`, deals.slice(i, i + 4))
+for (const p of packs) add(`C-${slug(p)}`, 'C', `Campaign cards, boons and burdens: ${p}`, ALL.filter((c) => campaign(c) && c.pack === p))
+for (const p of packs) add(`M-${slug(p)}`, 'M', p, ALL.filter((c) => c.pack === p))
+
+// ───────── the file ─────────
+if (finishing)
+	for (const id of args.slice(1)) {
+		const j = jobs.find((j) => j.id.toLowerCase() === id.toLowerCase())
+		if (!j) throw new Error(`No job called ${id}`)
+		if (j.rule) {
+			if (j.list.length) console.log(`${j.id}: the checker still finds ${j.list.length} line(s); they now count under their cards.`)
+		} else if (j.list.length) console.log(`${j.id} still has ${j.list.length} line(s) left, so it stays open (npm run todo -- ${j.id}).`)
+	}
+const isDone = (j: Job) => (j.rule ? ticked.has(j.id) || !j.list.length : !j.list.length && !j.waits.length)
+const PARTS: [string, string, string][] = [
+	['R', '1. Shared rules', 'One engine change each, and every card that uses the rule starts working. The number is how many card lines it covers.'],
+	['D', '2. The decks on the start screen', 'The ready-made decks, so a game out of the box works best first.'],
+	['H', '3. Heroes', 'Best known first.'],
+	['P', '4. Allies, attachments and events', 'The cards you build decks with, by sphere.'],
+	['Q', '5. Quests', 'In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).'],
+	['C', '6. Contracts and campaign cards', 'The game has no contracts or campaign mode yet: the first job of each kind includes building that.'],
+	['M', '7. Everything else', 'Cards that no quest in the game uses, by the box they came in.'],
+]
+const open = ALL.filter((c) => found.get(c.id)!.length).length
+function render() {
+	const o = [
+		'# Card automation to-do list',
+		'',
+		'Tell Claude: **"go down the LotR card to-do list"**. It does the next open job, crosses it off and stops. How many jobs at a time is whatever uses the fewest tokens.',
+		'',
+		'The numbers are how many lines of card text are left in that job.',
+		'',
+		`**${jobs.filter(isDone).length} of ${jobs.length} jobs done. ${ALL.length - open} of ${ALL.length} cards (${Math.round((100 * (ALL.length - open)) / ALL.length)}%) need nothing more.**`,
+		'',
+		'For Claude, each time:',
+		'',
+		'1. `npm run todo` prints the next job with only the lines to fix. Don\'t read the card data or this whole file.',
+		'2. Fix them in `src/engine/dsl.ts` / `text.ts` / `engine.ts`, preferring a general pattern over one card\'s wording. Add a test.',
+		'3. `npm test` (it also plays every scenario with the bot).',
+		'4. `npm run todo -- done` (add the number for a shared rule: `-- done R3`). It recounts and crosses off. Never tick by hand.',
+		'5. Commit this file with the code and push.',
+		'6. How many per go (Kris\'s request): whatever is cheapest in tokens. Do jobs together when they touch the same code or text (say which and why); do a single one when the next needs different code to be read.',
+		'',
+		'- A card that works through special code, or can only be done by hand, goes in `HANDLED` in `tools/todo.ts` with the reason.',
+		'- When a shared rule works, teach the checker in the same commit (`liveEvents`, `LIVE_KEYWORDS`, `LIVE_TEXT` in `tools/todo.ts`), then cross it off. Odd cards it doesn\'t cover move to their own card\'s job.',
+		'- A shared rule too big for one go: do the most common wordings first (they are listed first), update the checker and leave it open with the smaller number.',
+		'- The checker sees text the game skips. It can\'t see text that is read wrongly, so the tests matter.',
+	]
+	for (const [p, title, sub] of PARTS) {
+		const js = jobs.filter((j) => j.part === p)
+		if (!js.length) continue
+		o.push('', `## ${title} (${js.filter(isDone).length}/${js.length})`, '', sub, '')
+		for (const j of js) {
+			const d = isDone(j)
+			o.push(`- [${d ? 'x' : ' '}] **${j.id}** ${d ? `~~${j.title}~~` : j.title}${d ? '' : j.list.length ? ` · ${j.list.length}` : ' · only needs the shared rules'}`)
+			if (j.hint && !d) o.push(`  - ${j.hint}`)
+		}
+	}
+	return o.join('\n') + '\n'
+}
+function show(j: Job, max: number) {
+	console.log(`\n${j.id} ${j.title} (${j.list.length} to fix)${j.hint ? `\n  ${j.hint}` : ''}`)
+	if (j.rule) {
+		// many cards share a wording: show each wording once with a count
+		const by = new Map<string, { n: number; card: CardDef }>()
+		for (const p of j.list) {
+			const k = p.text.split(p.card.name).join('<this>').replace(/^[a-z ]+: /i, '').replace(/\s+/g, ' ')
+			by.set(k, { n: (by.get(k)?.n ?? 0) + 1, card: by.get(k)?.card ?? p.card })
+		}
+		const l = [...by].sort((a, b) => b[1].n - a[1].n)
+		for (const [k, v] of l.slice(0, max)) console.log(`  ${v.n}× ${k.slice(0, 170)} [${v.card.name}]`)
+		if (l.length > max) console.log(`  … ${l.length - max} more wordings (npm run todo -- ${j.id} --all)`)
+	} else {
+		for (const p of j.list.slice(0, max)) console.log(`  ${p.card.name} (${p.card.type}): ${p.text.replace(/\s+/g, ' ').slice(0, 260)}`)
+		if (j.list.length > max) console.log(`  … ${j.list.length - max} more (npm run todo -- ${j.id} --all)`)
+	}
+}
+if (finishing) {
+	writeFileSync(FILE, render())
+	const next = jobs.find((j) => !isDone(j) && j.list.length)
+	console.log(`CARD-TODO.md: ${jobs.filter(isDone).length}/${jobs.length} jobs done. Next: ${next ? `${next.id} ${next.title}` : 'nothing, all done!'}`)
+} else if (args[0] && !args[0].startsWith('--')) {
+	const j = jobs.find((j) => j.id.toLowerCase() === args[0].toLowerCase())
+	if (!j) throw new Error(`No job called ${args[0]}`)
+	show(j, args.includes('--all') ? Infinity : 40)
+} else {
+	let n = 0
+	for (const j of jobs) {
+		if (isDone(j) || !j.list.length) continue
+		if (n && (j.rule || n + j.list.length > 25)) break
+		show(j, 40)
+		n += j.list.length
+		if (j.rule) break
+	}
+	if (!n) console.log('All done!')
+}
