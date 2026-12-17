@@ -23,6 +23,7 @@ export type Target = 'self' | 'attached' | 'active' | 'quest' | 'stage' | Filter
 export type Act =
 	| 'attack' | 'defend' | 'commit' | 'ready' | 'damage' | 'heal' | 'optEngage' | 'engage' | 'leaveStaging' | 'shadow' | 'progress' | 'travel' | 'trigger' | 'cancel' | 'attach' | 'attachRestricted' | 'attachPlayer' | 'attachNonObjective'
 	/** "does not exhaust to…" / "does not ready during the refresh phase". */
+	| 'beAttacked'
 	/** More than one attacker. */
 	| 'gang'
 	| 'tireQuest' | 'tireDefend' | 'tireAttack' | 'refresh' | 'check'
@@ -471,6 +472,10 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if ((m = /^(?:the )?players cannot play attachment(?: card)?s on (.+)$/i.exec(t))) {
 		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy').replace(/s$/, ''))
 		return f && one(f, [{ e: 'no', act: 'attachPlayer' }])
+	}
+	if ((m = /^(?:the )?(?:players|characters) cannot attack (.+)$/i.exec(t))) {
+		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy'))
+		return f && one(f, [{ e: 'no', act: 'beAttacked' }])
 	}
 	if ((m = /^(.+?) can only be attacked by (?:one|1) character at a time$/i.exec(t))) {
 		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy'))

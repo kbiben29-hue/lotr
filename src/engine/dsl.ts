@@ -131,6 +131,7 @@ export type Step =
 	| { s: 'buyOff'; who: Who; cost: Step[]; text: string; then: Step[] }
 	| { s: 'undiscard'; n: Amt; to: 'top' | 'bottom' | 'reveal'; random?: boolean }
 	| { s: 'destroy'; to: Ref }
+	| { s: 'aside'; to: Ref }
 	| { s: 'addSet'; f: Filter }
 	/** "Riddle: the first player names a card type and cost, shuffles his deck, then discards the top 3 cards." */
 	| { s: 'riddle'; on: Attr[]; top: number }
@@ -155,7 +156,10 @@ export type Step =
 	| { s: 'discardEnc'; n: Amt }
 	| { s: 'until'; f: Filter; n: Amt }
 	| { s: 'found'; to: 'staging' | 'engaged' | 'reveal' | 'hand'; f?: Filter }
-	| { s: 'shuffleSelf' }
+	| { s: 'shuffleSelf'; top?: boolean }
+	| { s: 'shuffleNamed'; name: string }
+	/** The second encounter deck takes over. */
+	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
 	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active' }
 	| { s: 'putFromHand'; f: Filter }
@@ -216,7 +220,7 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 	strip(/\bthat (?:is|are) not (?:currently )?committed to (?:a|the) quest\b|\bnot committed to (?:a|the) quest\b/, () => (f.notCommitted = true))
 	strip(/\bthe defending player controls\b|\bcontrolled by the defending player\b/, () => (f.ctl = 'defending'))
 	strip(/\bin the staging area\b/, () => (f.zone = 'staging'))
-	strip(/\bengaged with you\b/, () => {
+	strip(/\bengaged with (?:you|him|them)\b/, () => {
 		f.zone = 'engaged'
 		f.ctl = 'you'
 	})
@@ -534,7 +538,7 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 		if (then && then.every((s) => s.s !== 'manual')) return [{ s: 'if', cond: cond[1], then }]
 	}
 	// "A and B" with two simple verbs
-	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|sack|it |that |this |each |attach) ?(.+)$/i.exec(t)
+	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|sack|set|it |that |this |each |attach) ?(.+)$/i.exec(t)
 	if (and) {
 		const a = parseSentence(and[1], ctx)
 		const b = parseSentence(`${and[2]} ${and[3]}`, ctx)
@@ -583,7 +587,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		else a.push(s)
 		return a
 	}, [])
-	list = list.filter((s) => !/^\((?:progress is placed|trigger forced|to a minimum|if able|deal and resolve|this |these |players |characters |see )[^)]*\)\.?$/i.test(s))
+	list = list.filter((s) => !/^\((?:progress is placed|trigger forced|to a minimum|if able|deal and resolve|deal a new|this |these |players |characters |see )[^)]*\)\.?$/i.test(s))
 	const bare = list.length
 	list = list.filter((s) => !/^\(?do not deal (?:it |them )?(?:a )?shadow cards?(?: (?:for|to) .+)?\.?\)?$/i.test(s))
 	const dark = list.length < bare

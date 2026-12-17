@@ -47,6 +47,15 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   Cancels remove the next job marked `fx`. Side quests: `g.current`, `currentQuest` step. `stat()` adds
   attachment boosts and temporary mods; `settle()` explores locations and defeats quest stages
   (`defeatStage`, random "proceed to one of the … stages", `stageBlocked`).
+- `src/engine/grammar.ts` — `readGeneral()`, the general sentence reader behind `dsl.ts`: whoever a sentence is about
+  (“Each player must…”, “The first player…”) it's read as one “you” command (`perPlayer` step), with X / “for each …”
+  (`Amount`), conditions (`when`), “until the end of the round” (`lasting` → `g.lasting`), “if this attack destroys…” (`after` → `g.later`).
+  An adjective that isn't a trait is never guessed at: the sentence stays by hand.
+- `src/engine/costs.ts` — `readCost()`: what you pay for an ability → steps the engine can check (`canPay`) and run.
+- `src/engine/constants.ts` — always-on text → `Rule[]` (condition / target / effect), `condition()`, `amount()`, `filter()`.
+  `src/engine/rules.ts` applies them: `statBonus`, `forbidden(g, act, uid)`, `barred(g, act, p)`, `holds`, `cap`, `mills`….
+- Several quest stages at once (Five Armies, the riddle area): extra stages are Quest cards in the staging area (`isExtraStage`).
+  `g.tally` counts what happened, for “if no … this way”. Mechanics: `sack`, `riddle`, `burgle`, `hide` steps; tests in `mechanics.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
 - `src/ui/` — `Board.tsx` (table: quest row with encounter deck / quest / active location / staging area /

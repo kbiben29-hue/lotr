@@ -100,7 +100,9 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 		return then && [{ s: 'after', then }]
 	}
 	// "Discard an ally to travel here" is the Travel cost itself
-	t = t.replace(/,? (?:in order )?to travel (?:here|to this(?: location)?)$/i, '')
+	t = t.replace(/,? (?:in order )?to travel (?:here|to this(?: location)?)(?=$|, where X is)/i, '')
+	// "assign damage among … equal to the number of …"
+	if ((m = /^(.*\b(?:assigns?|deals?)) damage (among .+?|to .+?) equal to (.+)$/i.exec(t))) t = `${m[1]} X damage ${m[2]}, where X is ${m[3]}`
 	// conditions the game can check by itself
 	if ((m = /^(?:if|while) /i.exec(t))) {
 		for (let i = t.indexOf(', '); i > 0; i = t.indexOf(', ', i + 2)) {
@@ -124,6 +126,11 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 	if (span) {
 		const until = span[1].toLowerCase() as 'phase'
 		const s = lasting(span[2], until, ctx)
+		if (s) return s
+	}
+	const now = /^(.+?) this (phase|round)$/i.exec(t)
+	if (now && / (?:gets?|gains?|cannot|does not|do not) /.test(t)) {
+		const s = lasting(now[1], now[2].toLowerCase() as 'phase', ctx)
 		if (s) return s
 	}
 	const forThis = /^(.+?) (?:for|during) this attack$/i.exec(t) ?? (ctx.shadow && / (?:gets|gains|cannot|does not) /.test(t) ? [t, t] : null)
@@ -305,7 +312,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if ((m = new RegExp(`^(.+?) (?:gains?|gets?) ${NW} resources?$`, 'i').exec(t)) && (k = val(m[2])) != null && (to = R(m[1]))) return one({ s: 'token', what: 'res', to, n: k })
 	if ((m = new RegExp(`^"?sack ${NW}"?$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'sack', n: k })
 	if ((m = new RegExp(`^makes? a hide ${NW} test$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'hide', n: k })
-	if (/^\(?deal (?:and resolve )?a shadow card (?:for|to) (?:this|that|each) (?:attack|enemy)(?: as normal)?\)?$|^\(?deal and resolve a shadow card.*$/i.test(t)) return one({ s: 'note', text: '' })
+	if (/^\(?deal (?:and resolve )?a shadow card (?:for|to) (?:this|that|each) (?:attack|enemy)(?: as normal)?\)?$|^\(?deal (?:and resolve )?a (?:new )?shadow card for (?:this|that|each) attack\.?\)?$|^\(?deal and resolve a shadow card.*$/i.test(t)) return one({ s: 'note', text: '' })
 	if ((m = new RegExp(`^(?:put|place|return) the top(?: ${NW})? cards? (?:of|from) the encounter (?:deck )?discard pile (?:to|on|onto) (?:the )?(top|bottom)(?: of the encounter deck)?$`, 'i').exec(t)) && (k = m[1] ? val(m[1]) : 1) != null) return one({ s: 'undiscard', n: k, to: m[2].toLowerCase() as 'top' })
 	if ((m = /^reveal (the top card|a random card) (?:of|from) the encounter discard pile(?: and add it to the staging area)?$/i.exec(t))) return one({ s: 'undiscard', n: 1, to: 'reveal', ...(/random/i.test(m[1]) ? { random: true } : {}) })
 	if (/^(?:immediately )?(?:stop making progress and )?end the quest phase$/i.test(t)) return one({ s: 'endPhase' })
@@ -375,7 +382,15 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if ((m = /^(?:the players )?(?:immediately )?advance to (?:a (?:random|different) )?stage (\d+)[AB]?(?:,? at random)?$/i.exec(t))) return one({ s: 'advance', n: Number(m[1]), ...(/random|different/i.test(t) ? { random: true } : {}) })
 
 	if ((m = /^the players may (?:immediately )?advance to stage (\d)[AB]?$/i.exec(t))) return one({ s: 'if', cond: `__may:advance to stage ${m[1]}`, then: [{ s: 'advance', n: Number(m[1]) }] })
-	if (/^you are eliminated(?: from the game)?$/i.test(t)) return one({ s: 'eliminate' } as Step)
+	if (/^you are eliminated(?: from the game)?$/i.test(t)) return one({ s: 'eliminate', who: 'you' })
+	if ((m = /^set (.+?) aside(?:,? out of play)?$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'aside', to })
+	if ((m = new RegExp(`^(.+?) takes? ${NW} damage$`, 'i').exec(t)) && (k = val(m[2])) != null && (to = R(m[1]))) return one({ s: 'damage', to, n: k })
+	if ((m = /^(.+?) is removed from the quest$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'removeFromQuest', to })
+	if ((m = /^(.+?) (?:returns?|is returned|are returned) to the staging area( after (?:its|this) attack(?: resolves)?)?$/i.exec(t)) && (to = R(m[1]))) return m[2] ? one({ s: 'after', then: [{ s: 'toStaging', to }] }) : one({ s: 'toStaging', to })
+	if (/^(?:put|place) (?:this card|this|it) on top of the encounter deck$/i.test(t)) return one({ s: 'shuffleSelf', top: true })
+	if (/^shuffle all encounter cards back into the encounter deck and set it aside, inactive$/i.test(t)) return one({ s: 'swapDeck' })
+	if (/^the second encounter deck becomes the active encounter deck$/i.test(t)) return one({ s: 'note', text: '' })
+	if ((m = /^shuffle (?:all|each) cop(?:y|ies) of (.+?) from the encounter discard pile into the encounter deck$/i.exec(t)) && (m[1] === 'this' || isCardName(m[1]))) return one({ s: 'shuffleNamed', name: m[1] === 'this' ? ctx.name : m[1] })
 	// ── enemies ──
 	if ((m = /^engage (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'engage', to, who: 'you' })
 	if ((m = /^(.+?) engages? (you|the defending player|that player|the first player|the player with the highest threat|the next player)$/i.exec(t)) && !/next/i.test(m[2]) && (to = R(m[1]))) return one({ s: 'engage', to, who: /first/i.test(m[2]) ? 'first' : /highest/i.test(m[2]) ? 'highest' : /that/i.test(m[2]) ? 'that' : /def/i.test(m[2]) ? 'defending' : 'you' })

@@ -931,7 +931,9 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				if (job.picks[k2]) continue
 				const P = g.players[p]
 				const pool = s.top ? P.deck.slice(0, s.top) : P.deck.slice()
-				g.queue.push({ kind: 'search', player: p, title: job.title, cards: pool, from: 'deck', pick: s.n, to: s.to, key: k2, rest: s.top ? 'shuffle' : 'shuffle' })
+				const want = s.what?.replace(/\b(cards?|an?|1)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+				const fit = want ? pool.filter((id) => handFits(id, want)) : pool
+				g.queue.push({ kind: 'search', player: p, title: want ? `${job.title}: find ${s.what}` : job.title, cards: fit.length ? fit : pool, from: 'deck', pick: s.n, to: s.to, key: k2, rest: s.top ? 'shuffle' : 'shuffle' })
 				return 'wait'
 			}
 			return 'ok'
@@ -1161,6 +1163,35 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (!isCharacter(g, b) && g.inst[b].damage >= stat(g, b, 'hp')) removeInst(g, b)
 			return 'ok'
 		}
+		case 'shuffleNamed': {
+			const is = (id: string) => bareName(card(id).name) === bareName(s.name)
+			const k = g.encDiscard.filter(is).length
+			g.encounter = shuffle([...g.encounter, ...g.encDiscard.filter(is)], g.rng)
+			g.encDiscard = g.encDiscard.filter((id) => !is(id))
+			log(g, `${k} × ${s.name} shuffled into the encounter deck.`)
+			return 'ok'
+		}
+		case 'swapDeck': {
+			const next = g.piles['Encounter deck 2']
+			if (!next?.length) return 'ok'
+			g.piles['First encounter deck'] = [...g.encounter, ...g.encDiscard]
+			g.encounter = shuffle(next, g.rng)
+			g.encDiscard = []
+			delete g.piles['Encounter deck 2']
+			log(g, 'The second encounter deck is now in use.')
+			return 'ok'
+		}
+		case 'aside': {
+			const us = refs(g, s.to, job, key, 'set aside')
+			if (!us) return 'wait'
+			for (const u of us) {
+				const id = g.inst[u].id
+				log(g, `${nameOf(g, u)} is set aside.`)
+				removeInst(g, u, 'gone')
+				;(g.piles['Set aside'] ??= []).push(id)
+			}
+			return 'ok'
+		}
 		case 'addSet': {
 			// every set-aside card like this
 			for (const pile of Object.values(g.piles))
@@ -1293,13 +1324,13 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'wait'
 		}
 		case 'shuffleSelf': {
-			if (job.src != null && g.inst[job.src]) removeInst(g, job.src, 'deckShuffle')
+			if (job.src != null && g.inst[job.src]) removeInst(g, job.src, s.top ? 'encTop' : 'deckShuffle')
 			else if (job.srcId) {
 				const k = g.encDiscard.lastIndexOf(job.srcId)
 				if (k >= 0) g.encDiscard.splice(k, 1)
-				g.encounter = shuffle([...g.encounter, job.srcId], g.rng)
+				g.encounter = s.top ? [job.srcId, ...g.encounter] : shuffle([...g.encounter, job.srcId], g.rng)
 			}
-			log(g, `${job.title} is shuffled into the encounter deck.`)
+			log(g, `${job.title} ${s.top ? 'goes on top of' : 'is shuffled into'} the encounter deck.`)
 			return 'ok'
 		}
 		case 'asRevealed': {
@@ -2324,10 +2355,10 @@ export function defenders(g: Game, p: number): number[] {
 }
 /** Enemies a player can attack: engaged with them, or with anyone (needs a Ranged character). */
 export function attackable(g: Game, p: number): number[] {
-	return Object.values(g.inst)
+	return (Object.values(g.inst)
 		.filter((i) => i.zone === 'engaged' && isEnemy(g, i.uid) && !i.used?.['attackedBy:phase'])
 		.filter((i) => i.ctl === p || characters(g, p).some((c) => !c.exhausted && hasKw(g, c.uid, 'Ranged')))
-		.map((i) => i.uid)
+		.map((i) => i.uid)).filter((u) => !R.forbidden(g, 'beAttacked', u))
 }
 
 function afterMulligans(g: Game) {

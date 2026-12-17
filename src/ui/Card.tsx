@@ -36,7 +36,7 @@ export function CardTile({ g, inst, onClick, selected, glow, small, big }: { g: 
 						{hp ? <small>/{hp}</small> : null}
 					</span>
 				)}
-				{(inst.progress > 0 || qp != null) && inst.zone !== 'staging' && (
+				{(inst.progress > 0 || (qp != null && (inst.zone !== 'staging' || d.type === 'Quest'))) && (
 					<span className="badge prog" title="Progress">
 						▲{inst.progress}
 						{qp != null ? <small>/{qp}</small> : null}
