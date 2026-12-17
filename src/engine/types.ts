@@ -107,7 +107,7 @@ export type SysJob =
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
 	| { k: 'combat' }
-	| { k: 'enemyAttack'; enemy: number; player: number }
+	| { k: 'enemyAttack'; enemy: number; player: number; noShadow?: boolean }
 	| { k: 'afterAttack'; enemy: number; base: Partial<Record<Tally, number>> }
 	| { k: 'attackDamage'; enemy: number; player: number; defender: number | null }
 	| { k: 'playerAttacks'; player: number }

@@ -18,7 +18,7 @@ const WHO: [RegExp, Who][] = [
 /** "discards" → "discard", "his hand" → "your hand". */
 function toYou(s: string): string {
 	return s
-		.replace(/^(?:must|may) (?!either|choose)/i, '')
+		.replace(/^(?:must|may) /i, '')
 		.replace(/^(\w+?)(?:es|s)\b/i, (m, v) => VERB3[m.toLowerCase()] ?? v)
 		.replace(/ and (\w+s)\b/gi, (m, v) => (VERB3[v.toLowerCase()] ? ` and ${VERB3[v.toLowerCase()]}` : m))
 		.replace(/\b(?:he or she|he|she|they|that player) (?:controls?|owns?)\b/gi, 'you control')
@@ -276,7 +276,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	}
 	if (/^reveal the top card of the encounter deck(?:,? and add it to the staging area)?$/i.test(t)) return one({ s: 'reveal', n: 1 })
 	if (/^(?:shuffle|return) this(?: card| enemy| location)? (?:back )?into the encounter deck$/i.test(t)) return one({ s: 'shuffleSelf' })
-	if (/^(?:it|this|this card) gains surge$|^surge$/i.test(t)) return one({ s: 'surge' })
+	if (/^(?:otherwise,? )?(?:(?:it|this|this card) )?gains surge$|^surge$/i.test(t)) return one({ s: 'surge' })
 	if ((m = /^(?:it|this|this card) gains doomed (\d+)$/i.exec(t))) return one({ s: 'threat', who: 'each', n: Number(m[1]) })
 	if (/^shuffle the encounter discard pile (?:back )?into the encounter deck$/i.test(t)) return one({ s: 'shuffleDiscardIn' })
 	if (/^shuffle (?:your deck|your deck if searched)$/i.test(t)) return one({ s: 'shuffleDeck', who: 'you' })
@@ -323,7 +323,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if (/^remove this stage from play$/i.test(t)) return one({ s: 'note', text: '' })
 	if (/^takes? the top treasure card from under .+ into (?:his|your) hand$/i.test(t)) return one({ s: 'treasure' })
 	if (/^the players (?:have )?discovered? |^they have discovered /i.test(t)) return one({ s: 'note', text: '' })
-	if ((m = /^(Gollum) (?:makes an attack against|attacks) (Bilbo Baggins)$/i.exec(t))) return one({ s: 'duel', by: { r: 'named', name: m[1] }, on: { r: 'named', name: m[2] } })
+	if ((m = /^(Gollum|this) (?:makes an attack against|attacks) (Bilbo Baggins)$/i.exec(t))) return one({ s: 'duel', by: /this/i.test(m[1]) ? { r: 'self' } : { r: 'named', name: m[1] }, on: { r: 'named', name: m[2] } })
 	if (/^the first player gains control of (?:the set-aside )?Bilbo Baggins$/i.test(t)) return one({ s: 'note', text: '' })
 	if ((m = /^(.+?) (?:attacks|makes an attack against) (the first player|you|that player)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'immediateAttack', to, who: /first/i.test(m[2]) ? 'first' : /that/i.test(m[2]) ? 'that' : 'you' })
 	if ((m = new RegExp(`^remove ${NW} progress(?: tokens?)? from (stage \\d[AB]?|every quest stage in play|each quest stage(?: in play)?)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2].replace(/^every/i, 'each')))) return one({ s: 'token', what: 'progress', to, n: neg(k, true) })
@@ -374,6 +374,8 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if (/^(?:the players )?(?:immediately )?advance to the next (?:quest )?stage$/i.test(t)) return one({ s: 'advance' })
 	if ((m = /^(?:the players )?(?:immediately )?advance to (?:a (?:random|different) )?stage (\d+)[AB]?(?:,? at random)?$/i.exec(t))) return one({ s: 'advance', n: Number(m[1]), ...(/random|different/i.test(t) ? { random: true } : {}) })
 
+	if ((m = /^the players may (?:immediately )?advance to stage (\d)[AB]?$/i.exec(t))) return one({ s: 'if', cond: `__may:advance to stage ${m[1]}`, then: [{ s: 'advance', n: Number(m[1]) }] })
+	if (/^you are eliminated(?: from the game)?$/i.test(t)) return one({ s: 'eliminate' } as Step)
 	// ── enemies ──
 	if ((m = /^engage (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'engage', to, who: 'you' })
 	if ((m = /^(.+?) engages? (you|the defending player|that player|the first player|the player with the highest threat|the next player)$/i.exec(t)) && !/next/i.test(m[2]) && (to = R(m[1]))) return one({ s: 'engage', to, who: /first/i.test(m[2]) ? 'first' : /highest/i.test(m[2]) ? 'highest' : /that/i.test(m[2]) ? 'that' : /def/i.test(m[2]) ? 'defending' : 'you' })

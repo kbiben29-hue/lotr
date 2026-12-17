@@ -95,7 +95,7 @@ export type Step =
 	| { s: 'searchDeck'; top: number | null; n: number; what: string; to: 'hand' | 'play'; who: Who }
 	| { s: 'searchEnc'; what: string; to: 'staging'; who: Who; discardToo: boolean }
 	| { s: 'extraAttack'; who?: 'you' }
-	| { s: 'immediateAttack'; to: Ref; who: Who }
+	| { s: 'immediateAttack'; noShadow?: boolean; to: Ref; who: Who }
 	| { s: 'extraShadow'; to: Ref; n?: Amt }
 	| { s: 'victory'; to: Ref }
 	| { s: 'removeFromQuest'; to: Ref }
@@ -315,7 +315,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^choose a player$/i, () => ({ s: 'pickPlayer', who: 'choose' })],
 	[/^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card(?: that was)?(?: just)?(?: revealed)?(?: (?:from|by) the encounter deck)?$/i, () => ({ s: 'cancel', what: 'wr' })],
 	[/^cancel (?:a|the) shadow effect(?: just)?(?: triggered)?(?: during (?:combat|an attack))?$/i, () => ({ s: 'cancel', what: 'shadow' })],
-	[/^(?:the players|you|they) (?:have )?(win|won|lose|lost) the game$/i, (m) => ({ s: 'end', win: /^w/i.test(m[1]) })],
+	[/^(?:the players|you|they) (?:have )?(win|won|lose|lost)(?: the game)?$/i, (m) => ({ s: 'end', win: /^w/i.test(m[1]) })],
 	[/^(?:its controller|the controlling player) is eliminated(?: from the game)?$/i, () => ({ s: 'eliminate', who: 'you' })],
 	[/^any player may trigger this (?:action|ability|response)$/i, () => ({ s: 'note', text: '' })],
 	[/^(?:discard|remove) this (?:card )?(?:from play|from the game)$/i, () => ({ s: 'discard', to: { r: 'self' } })],
@@ -584,6 +584,9 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		return a
 	}, [])
 	list = list.filter((s) => !/^\((?:progress is placed|trigger forced|to a minimum|if able|deal and resolve|this |these |players |characters |see )[^)]*\)\.?$/i.test(s))
+	const bare = list.length
+	list = list.filter((s) => !/^\(?do not deal (?:it |them )?(?:a )?shadow cards?(?: (?:for|to) .+)?\.?\)?$/i.test(s))
+	const dark = list.length < bare
 	for (const s of list) {
 		// "(X instead if this attack is undefended.)" / "(If this attack is undefended, also X.)"
 		const un1 = /^\((.+?) instead if this attack is undefended\.?\)$/i.exec(s)
@@ -618,6 +621,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		if (st) out.push(...st.filter((x) => !(x.s === 'note' && !x.text)))
 		else out.push({ s: 'manual', text: s })
 	}
+	if (dark) for (const x of out.flatMap((x) => (x.s === 'perPlayer' ? x.steps : x.s === 'when' ? x.then : [x]))) if (x.s === 'immediateAttack') x.noShadow = true
 	return out
 }
 

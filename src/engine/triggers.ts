@@ -2,6 +2,7 @@
 // just happened (an Ev). engine.ts calls `collect()` / `fire()` with every Ev; tools/todo.ts asks `triggersOf()`
 // which wordings are understood.
 import { card, type Side } from '../data/data'
+import { isTrait } from './constants'
 import { filterOf, type Filter } from './dsl'
 import type { Ability } from './text'
 
@@ -193,7 +194,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 	const nm = bare(name)
 	t = bare(t).split(nm).join('~')
 	// "After Aragorn commits…" on "Aragorn, son of…", "After Beorn…"
-	if (!t.includes('~') && first.length > 3 && !/^(the|this|after|when|captain|guard|old|great|black|dark|lord|orc|goblin|wild|king)$/i.test(first)) t = t.replace(new RegExp(`\\b${esc(first.toLowerCase())}\\b`, 'g'), '~')
+	if (!t.includes('~') && first.length > 3 && !isTrait(first) && !/^(the|this|after|when|captain|guard|old|great|black|dark|lord|orc|goblin|wild|king)$/i.test(first)) t = t.replace(new RegExp(`\\b${esc(first.toLowerCase())}\\b`, 'g'), '~')
 	const when = /^when\b/.test(t)
 	t = t.replace(/^(after|when)\s+/, '').replace(/^the ~/, '~').replace(/\bthe ~/g, '~')
 	// "… during the quest phase"

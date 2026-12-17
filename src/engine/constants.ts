@@ -141,6 +141,10 @@ export function count(s0: string): Count | null {
 	if (/^the tens digit of the first player's threat$/i.test(s)) return { o: 'firstTens' }
 	const own = /^(that (?:enemy|location|character|ally|hero)|(?:the )?attacking enemy|the (?:enemy|location|character)|the discarded (?:card|enemy|location|ally)|that card|the revealed card)'s (?:printed )?(\[\w+\]|(?:resource )?cost|engagement cost|hit points|quest points)(?: strength)?$/i.exec(s)
 	if (own) return { o: /card|discarded/i.test(own[1]) ? 'found' : 'that', stat: STAT[own[2].toLowerCase()] ?? 'cost', ...(/attacking/i.test(own[1]) ? { of: 'attacker' } : {}) } as Count
+	if (/^quest stages?\b/i.test(s)) {
+		const f = filter('a ' + s)
+		return f && { o: 'cards', f }
+	}
 	let m = /^(.+?) in (?:the|a) victory display$/i.exec(s)
 	if (m) {
 		const q = /^(?:(\w+) )?(side quest|quest)(?:s| stages?| cards?)?$/i.exec(m[1])

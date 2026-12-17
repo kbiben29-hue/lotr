@@ -958,7 +958,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (!us) return 'wait'
 			const ps = whoList(g, s.who, job)
 			if (!ps) return 'wait'
-			for (const u of us) g.jobs.splice(1, 0, sys({ k: 'enemyAttack', enemy: u, player: g.inst[u].ctl ?? ps[0] }, ps[0]))
+			for (const u of us) g.jobs.splice(1, 0, sys({ k: 'enemyAttack', enemy: u, player: g.inst[u].ctl ?? ps[0], ...(s.noShadow ? { noShadow: true } : {}) }, ps[0]))
 			return 'ok'
 		}
 		case 'extraShadow': {
@@ -1529,7 +1529,7 @@ function takeNamed(g: Game, name: string): string | null {
 
 /** The effect being carried out right now: what it triggers comes straight after it. */
 let running: Job | null = null
-function runJobs(g: Game) {
+export function runJobs(g: Game) {
 	running = null
 	let guard = 0
 	while (g.jobs.length && !g.queue.length && !g.ended && guard++ < 2000) {
@@ -2219,7 +2219,7 @@ function sysJob(g: Game, k: SysJob) {
 			if (e.ctl != null && e.ctl !== k.player && e.zone === 'engaged') return
 			g.combat = { player: k.player, enemies: [], stage: 'enemy' }
 			tally(g, 'attack')
-			if (!e.shadows.length && (e.zone !== 'engaged' || g.phase !== 'combat' || (e.used?.['attacked:phase'] ?? false))) dealShadow(g, k.enemy)
+			if (!k.noShadow && !e.shadows.length && (e.zone !== 'engaged' || g.phase !== 'combat' || (e.used?.['attacked:phase'] ?? false))) dealShadow(g, k.enemy)
 			e.used = { ...(e.used ?? {}), 'attacked:phase': true }
 			return fireThen(g, [{ k: 'attacks', uid: k.enemy, after: false, player: k.player }], { k: 'askDefend', enemy: k.enemy, player: k.player })
 		}

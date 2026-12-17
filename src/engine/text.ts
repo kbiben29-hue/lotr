@@ -87,7 +87,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 		while ((m = MARK.exec(t))) {
 			// only at the start or after a sentence end / closing paren
 			const before = t.slice(0, m.index).trimEnd()
-			if (before && !/[.)!"']$|^Sack \d$/.test(before)) continue
+			if (before && !/[.)!"']$|\bSack \d$/.test(before)) continue
 			// inside quotes: text the card may gain (constants.ts)
 			if ((before.match(/"/g) ?? []).length % 2) continue
 			marks.push({ at: m.index, end: m.index + m[0].length, phase: m[1]?.trim(), kind: m[2] })
@@ -117,7 +117,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 		marks.forEach((mk, i) => {
 			let body = t.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
 			// "… If Arador leaves play, the players lose the game." at the end is a rule of its own
-			const lose = / If ([^,"]+? (?:leaves play|is destroyed|is ever destroyed)),\s*((?:the players lose|you are eliminated)[^."]*\.)$/.exec(body)
+			const lose = / If ([^,"]+? (?:leaves play|is destroyed|is ever destroyed)),\s*((?:the players (?:lose|win)|you are eliminated)[^."]*\.)$/.exec(body)
 			if (lose) {
 				out.push({ kind: 'forced', timing: 'When ' + lose[1].replace(' ever', ''), body: lose[2], raw: lose[0].trim() })
 				body = body.slice(0, lose.index).trim()
@@ -135,7 +135,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			// always-on text after the effect: "Attached character cannot ready.", "If this Sack card is removed, …"
 			if (kind !== 'action' && kind !== 'response' && !/"/.test(body)) {
 				const all = sentences(body)
-				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~])/.test(s))
+				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~])/.test(s))
 				if (at > 0) {
 					const rest = all.slice(at).join(' ')
 					out.push({ kind: 'passive', body: rest, raw: rest })
