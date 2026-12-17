@@ -11,7 +11,7 @@ import { BOXES, CARDS, DECKS, STARTERS, type CardDef, type Side } from '../src/d
 import { parseEffect } from '../src/engine/dsl'
 import { readAttach, readConstant, readPlayIf } from '../src/engine/constants'
 import { readCost } from '../src/engine/costs'
-import { setupLeft } from '../src/engine/engine'
+import { MILLED, setupLeft } from '../src/engine/engine'
 import { triggersOf, type Trig } from '../src/engine/triggers'
 import { abilities, keywordsIn, plain, sentences, type Ability } from '../src/engine/text'
 
@@ -83,6 +83,9 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^if (this sack card|~) is (removed|discarded), (shuffle it into the sack deck|add it to the staging area)\.?$/i, () => true],
 	[/^if ~ is unattached and in the staging area, attach it to an? [^.]+, if able\.?$/i, () => true],
 	[/would be destroyed, shuffle it (back )?into the encounter deck instead\.?$/i, (_c, s) => /Enemy/.test(s.type)],
+	[/^players cannot advance (from this stage|to stage 3a) unless (both )?(stage )?\d\w? and (stage )?\d\w? are complete\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^progress tokens cannot be added to, or removed from, this quest except by answering riddles\.?$/i, () => true],
+	[/^cards in the riddle area are immune/i, () => true],
 	[/^players cannot draw cards\.?$/i, (_c, s) => s.type === 'Location'],
 ]
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */
@@ -150,7 +153,7 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 			if (!triggersOf(a, s.name)) add('event', 'never offered', a.timing ?? a.body)
 		}
 		else if (a.kind === 'response' || a.kind === 'forced') {
-			const fires = !(quest && side === 'A') && s.type !== 'Event' && !!triggersOf(a, s.name)?.some((t) => canHappen(t, c, s))
+			const fires = MILLED.test(a.timing ?? '') || !(quest && side === 'A') && s.type !== 'Event' && !!triggersOf(a, s.name)?.some((t) => canHappen(t, c, s))
 			if (!fires) add('trigger', 'never triggers', a.timing ?? a.body)
 		}
 		if (a.cost && !readCost(a.cost, s.name)) add('cost', 'cost by hand', a.cost)

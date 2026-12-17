@@ -139,7 +139,7 @@ export type Prompt =
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
-	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }

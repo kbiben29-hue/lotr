@@ -66,13 +66,15 @@ const DO = '(?:add|attach|attack|cancel|change|choose|commit|count|deal|declare|
 const COST = new RegExp(`^((?:Exhaust|Spend|Pay|Discard|Raise your threat|Return|Remove|Deal|Sacrifice|Place|Reduce your threat)\\b(?:(?!\\. ).)*?),?\\s+to:?\\s+(?=(?:\\(choose|${DO}\\b))(.*)$`, 'i')
 
 const cache = new Map<string, Ability[]>()
+/** "Burgle: …" only counts during a burgle attempt (the engine's `burgle` step reads it itself). */
+const noBurgle = (t?: string) => t?.replace(/\b(?:<b>)?Burgle:?(?:<\/b>)?:? The first player.*$/s, '')
 export function abilities(text?: string, shadow?: string): Ability[] {
 	const key = (text ?? '') + '\u0000' + (shadow ?? '')
 	const hit = cache.get(key)
 	if (hit) return hit
 	const out: Ability[] = []
 	const parse = (t0: string) => {
-		let t = quoted(plain(t0))
+		let t = quoted(plain(noBurgle(t0)))
 		// drop leading keywords
 		for (;;) {
 			const m = KW.exec(t)
@@ -85,7 +87,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 		while ((m = MARK.exec(t))) {
 			// only at the start or after a sentence end / closing paren
 			const before = t.slice(0, m.index).trimEnd()
-			if (before && !/[.)!"']$/.test(before)) continue
+			if (before && !/[.)!"']$|^Sack \d$/.test(before)) continue
 			// inside quotes: text the card may gain (constants.ts)
 			if ((before.match(/"/g) ?? []).length % 2) continue
 			marks.push({ at: m.index, end: m.index + m[0].length, phase: m[1]?.trim(), kind: m[2] })
@@ -94,7 +96,14 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 		if (head) {
 			// "At the end of the round, discard Gandalf from play." is a Forced effect without the word
 			const still: string[] = []
-			for (const s of sentences(head)) {
+			for (const s0 of sentences(head)) {
+				let s = s0
+				// "Players cannot travel to X unless A and the first player spends 5 resources." : a rule and a Travel cost
+				const toll = /^(Players cannot travel (?:here|to .+?) unless .+?) and the first player (spends .+)$/i.exec(s)
+				if (toll) {
+					out.push({ kind: 'travel', body: `The first player ${toll[2]}`, raw: s })
+					s = toll[1] + '.'
+				}
 				const tm = /^(At the (?:beginning|start|end) of (?:the|each|every) [^,]+),\s*(.*)$/i.exec(s) ?? /^((?:When|After) [^,"]+),\s*(.*)$/.exec(s)
 				// "If X leaves play, the players lose the game."
 				const gone = /^If ([^,"]+? (?:leaves play|is destroyed|is defeated|is explored)),\s*(.*)$/.exec(s)
@@ -123,6 +132,21 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			const raw = t.slice(mk.at, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
 			const k = mk.kind.toLowerCase()
 			const kind: AbilityKind = k.includes('action') ? 'action' : k.includes('response') ? 'response' : k === 'forced' || k === 'last gasp' || k === 'resolution' ? 'forced' : k === 'when revealed' || k === 'when sacked' ? 'whenRevealed' : k === 'travel' ? 'travel' : k === 'shadow' ? 'shadow' : 'setup'
+			// always-on text after the effect: "Attached character cannot ready.", "If this Sack card is removed, …"
+			if (kind !== 'action' && kind !== 'response' && !/"/.test(body)) {
+				const all = sentences(body)
+				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~])/.test(s))
+				if (at > 0) {
+					const rest = all.slice(at).join(' ')
+					out.push({ kind: 'passive', body: rest, raw: rest })
+					body = all.slice(0, at).join(' ')
+				}
+			}
+			// "Forced: If there are no enemies in play, advance to the next stage." has no moment: it's simply always so
+			if (kind === 'forced' && /^If [^"]+?, (?:immediately )?(?:advance to the next stage|the players (?:have )?(?:win|won|lose|lost) the game)\.?$/i.test(body)) {
+				out.push({ kind: 'passive', body, raw })
+				return
+			}
 			const a: Ability = { kind, body, raw }
 			if (k === 'last gasp') a.timing = 'When this enemy is destroyed'
 			if (k === 'resolution') a.timing = 'When this stage is defeated'

@@ -13,7 +13,10 @@ export type Ev =
 	| { k: 'questOk' | 'questFail' }
 	/** A character that was committed when the quest resolved. */
 	| { k: 'quested'; uid: number; ok: boolean }
-	| { k: 'progress'; uid: number; quest: boolean }
+	| { k: 'progress'; uid: number; quest: boolean; was?: number; now?: number }
+	/** A riddle without a match / a burgle attempt that failed. */
+	| { k: 'riddleFail' }
+	| { k: 'burgleFail' }
 	| { k: 'travel'; uid: number }
 	| { k: 'active'; uid: number }
 	| { k: 'explored'; uid: number; active: boolean }
@@ -74,7 +77,7 @@ const playerOf = (s: string): Player => (/^(you|the engaged player|engaged playe
 function whoOf(s0: string): Who | null {
 	const s = s0.trim().replace(/^the (?=attached|active)/, '')
 	if (/^(~|it|he|she|here|this card|this enemy|this location|this character|this hero|this ally|this stage|this quest|this quest card|this objective|this side quest)$/.test(s)) return 'self'
-	if (/^attached (hero|character|ally|enemy|location|quest|objective|card)$/.test(s)) return 'attached'
+	if (/^attached (?:[\w-]+ )?(hero|character|ally|enemy|location|quest|objective|card)$/.test(s)) return 'attached'
 	if (/^(active location|your active location)$/.test(s)) return 'active'
 	if (/^(a|any|an encounter) card$/.test(s)) return 'any'
 	if (!/^(a|an|any|another|each|your|1)\s/.test(s)) return null
@@ -98,6 +101,10 @@ const T: [RegExp, Make][] = [
 	[/^resolving a quest to which (.+?) was committed$/, (m) => [{ k: 'quested', who: W(m[1]) }]],
 	[/^placing (?:any (?:number|amount) of |1 or more )?progress(?: tokens?)?(?: on)? (.+?)(?: (?:from|as the result of) questing successfully)?$/, (m) => [{ k: 'progress', who: W(m[1]), quest: /questing/.test(m[0]) || undefined }]],
 	[/^(?:any (?:number|amount) of |at least 1 |1 or more )?progress(?: tokens?)? (?:is|are) placed on (.+)$/, (m) => [{ k: 'progress', who: W(m[1]) }]],
+	[/^(?:the (\d+)(?:st|nd|rd|th) progress(?: token)? is placed on (.+)|placing the (\d+)(?:st|nd|rd|th) progress(?: token)?(?: on)? (.+))$/, (m) => [{ k: 'progress', who: W(m[2] ?? m[4]), n: Number(m[1] ?? m[3]) }]],
+	[/^the (\d+)(?:st|nd|rd|th) progress(?: token)? is placed here$/, (m) => [{ k: 'progress', who: 'self', n: Number(m[1]) }]],
+	[/^the first player answers a riddle and fails to find at least 1 match$/, () => [{ k: 'riddleFail' }]],
+	[/^(?:the first player makes an unsuccessful burgle attempt|a player fails a burgle attempt)$/, () => [{ k: 'burgleFail' }]],
 	// locations
 	[/^(?:the players explore |exploring )(.+?)( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
 	[/^(.+?) (?:is|are) explored( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
@@ -122,7 +129,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) (?:attacks and )?(?:damages|deals (?:any amount of )?damage to) (.+)$/, (m) => [{ k: 'damaged', by: W(m[1]), who: W(m[2]) }]],
 	[/^an attack damages (.+?)(?: but does not destroy it)?$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
 	[/^an undefended attack damages (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), undefended: true }]],
-	[/^(.+?) (?:takes|suffers|is dealt) (?:any (?:amount|number) of |1 or more )?damage( from an undefended attack)?$/, (m) => [{ k: 'damaged', who: W(m[1]), undefended: !!m[2] || undefined }]],
+	[/^(.+?) (?:takes|suffers|is dealt) (?:any (?:amount|number) of |1 or more )?damage( from an undefended attack)?(?: as (?:the|a) result of an attack)?$/, (m) => [{ k: 'damaged', who: W(m[1]), undefended: !!m[2] || undefined }]],
 	[/^(.+?) is (?:damaged|assigned any amount of damage)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
 	[/^(?:any amount of )?damage is placed on (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
 	[/^(.+?) is healed(?: by .+)?$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
@@ -278,7 +285,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'quested':
 			return x.ok === undefined || x.ok === ev.ok
 		case 'progress':
-			return !x.quest || ev.quest
+			return (!x.quest || ev.quest) && (x.n === undefined || ((ev.was ?? 0) < x.n && (ev.now ?? 0) >= x.n))
 		case 'stageNew':
 			return x.n === undefined || x.n === ev.n
 		case 'timeTick':

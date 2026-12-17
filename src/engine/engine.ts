@@ -2,7 +2,7 @@
 // `newGame(setup)` and `apply(state, intent)`. Prompts wait in `g.queue`; card effects run as jobs
 // in `g.jobs` (`runJobs`), stopping only when a player has to decide something.
 import { card, DECKS, n, sideOf, type PlayerDeck, type Side, type Stat } from '../data/data'
-import { filterOf, parseEffect, type Amt, type Filter, type Fixed, type Ref, type Step, type Who } from './dsl'
+import { filterOf, parseEffect, type Amt, type Attr, type Filter, type Fixed, type Ref, type Step, type Who } from './dsl'
 import { readCost } from './costs'
 import { readAttach, readConstant, readPlayIf, type Amount, type C, type StatKey, type Tally } from './constants'
 import * as R from './rules'
@@ -37,6 +37,11 @@ export const isCharacter = (g: Game, uid: number) => !!g.inst[uid] && g.inst[uid
 export const isEnemy = (g: Game, uid: number) => !!g.inst[uid] && isEnemyType(typeOf(g, uid)) && (g.inst[uid].zone === 'staging' || g.inst[uid].zone === 'engaged')
 export const isLocation = (g: Game, uid: number) => !!g.inst[uid] && typeOf(g, uid) === 'Location' && (g.inst[uid].zone === 'staging' || g.inst[uid].zone === 'active')
 export const isSideQuest = (g: Game, uid: number) => typeOf(g, uid) === 'Side Quest' && g.inst[uid].zone === 'staging'
+/** Another stage of the main quest that's in play at the same time (The Battle of Five Armies, the riddle area). */
+export const isExtraStage = (g: Game, uid: number) => typeOf(g, uid) === 'Quest' && g.inst[uid].zone === 'staging'
+const extraStages = (g: Game) => Object.values(g.inst).filter((i) => isExtraStage(g, i.uid))
+/** Only riddles put progress on it. */
+const riddleStage = (g: Game, uid: number) => isExtraStage(g, uid) && /except by answering riddles/i.test(plain(sideDef(g, uid).text))
 export const attachments = (g: Game, uid: number) => Object.values(g.inst).filter((i) => i.attachedTo === uid)
 
 const ATTACH_MOD = /attached (hero|character|ally|enemy|location)(?: \([^)]*\))? gets ([+-−]\d+) \[(willpower|attack|defense|threat)\](?:,? (?:and )?([+-−]\d+) \[(willpower|attack|defense|threat)\])?(?:,? (?:and )?([+-−]\d+) \[(willpower|attack|defense|threat)\])?(?: and ([+-−]\d+) hit points?)?/i
@@ -411,7 +416,7 @@ function startQuestDeck(g: Game) {
 }
 /** The part of a quest's Setup text that the prepared scenario list doesn't already cover. */
 export function setupLeft(setup: string): string {
-	const DONE = /^(?:then,? )?(?:search the encounter deck for|shuffle|set (?:.+ )?aside|add .+ to the staging area|make .+ the active location|remove .+ from the (?:encounter deck|game)|place .+ (?:in|into) the staging area|put .+ into play|each player (?:searches|puts|takes|adds) .+ (?:into play|set aside)|.+ (?:is|are) set aside|reveal and make .+ the active location|reveal (?:1|a|one) cop(?:y|ies) of .+ and (?:make it the active location|add (?:it|them) to the staging area)|(?:the )?first player takes control of|the players? (?:start|begins?) the game|players cannot|choose a player to be the first player)/i
+	const DONE = /^(?:then,? )?(?:search the encounter deck for|shuffle|remove .+ (?:into an? .+ deck|and set (?:it|them) aside)|set (?:.+ )?aside|add .+ to the staging area|make .+ the active location|remove .+ from the (?:encounter deck|game)|place .+ (?:in|into) the staging area|put .+ into play|each player (?:searches|puts|takes|adds) .+ (?:into play|set aside)|.+ (?:is|are) set aside|reveal and make .+ the active location|reveal (?:1|a|one) cop(?:y|ies) of .+ and (?:make it the active location|add (?:it|them) to the staging area)|(?:the )?first player takes control of|the players? (?:start|begins?) the game|players cannot|choose a player to be the first player)/i
 	return sentences(setup)
 		.filter((x) => !DONE.test(x.trim()))
 		.join(' ')
@@ -517,7 +522,7 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 			if (!/Objective/.test(t)) return false
 			break
 		default:
-			if (i.zone === 'quest' && !f.name) return false
+			if ((i.zone === 'quest' || isExtraStage(g, uid)) && !f.name) return false
 	}
 	const ctl = i.zone === 'attached' ? (i.ctl ?? (i.attachedTo != null ? g.inst[i.attachedTo]?.ctl : null)) : i.ctl
 	if (f.ctl === 'you' && ctl !== you) return false
@@ -527,6 +532,9 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 	if (f.committed && !i.committed) return false
 	if (f.damaged && !i.damage) return false
 	if (f.zone === 'staging' && i.zone !== 'staging') return false
+	if (f.noProgress && i.progress) return false
+	if (f.zone === 'loose' && i.zone === 'engaged') return false
+	if (f.with && !attachments(g, uid).some((a) => new RegExp(`\\b${f.with!.trait}\\b`, 'i').test(`${sideDef(g, a.uid).traits ?? ''} ${nameOf(g, a.uid)}`))) return false
 	if (f.zone === 'engaged' && i.zone !== 'engaged') return false
 	if (f.unique && !card(i.id).unique) return false
 	if (f.nonObjective && /Objective/.test(t)) return false
@@ -570,6 +578,8 @@ function refs(g: Game, r: Ref, job: Job, key: string, verb: string, k?: number):
 			if (!u.length && job.attack != null && g.inst[job.attack]) return [job.attack]
 			return u.length ? u.slice(0, 1) : job.src != null && g.inst[job.src] ? [job.src] : []
 		}
+		case 'stage':
+			return all.filter((u) => typeOf(g, u) === 'Quest' && n(sideDef(g, u).cost) === r.n)
 		case 'that':
 			return job.that.filter((u) => g.inst[u])
 		case 'attached': {
@@ -619,6 +629,18 @@ function describe(f: Filter, k: number): string {
 	return `${k === 1 ? 'a' : k} ${adj ? adj + ' ' : ''}${noun}${k === 1 ? '' : 's'}${f.ctl === 'you' ? ' you control' : f.ctl === 'defending' ? ' the defending player controls' : ''}`
 }
 
+const attrMatch = (x: Attr, a: string, b: string): boolean => {
+	const A = card(a)
+	const B = card(b)
+	if (x === 'title') return A.name === B.name
+	if (x === 'trait') return (A.traits ?? '').split('.').some((t) => t.trim() && (B.traits ?? '').split('.').some((u) => u.trim() === t.trim()))
+	return (A as unknown as Record<string, unknown>)[x] === (B as unknown as Record<string, unknown>)[x]
+}
+/** "Burgle: … He may discard 2 cards from his hand that match the revealed card's cost and type." */
+function burgleOf(id: string): { n: number; on: Attr[] } | null {
+	const m = /Burgle:.*?discard (\d+) cards? from his hand that match(?:es)? the revealed card's ([^.]+)/is.exec(`${plain(card(id).text)} ${plain(card(id).shadow)}`.replace(/[’`]/g, "'"))
+	return m && { n: Number(m[1]), on: (['sphere', 'type', 'cost'] as const).filter((x) => m[2].includes(x)) }
+}
 const tally = (g: Game, k: Tally, n = 1) => {
 	const t = (g.tally ??= {})
 	t[k] = (t[k] ?? 0) + n
@@ -655,6 +677,7 @@ const fromCard = <T,>(g: Game, job: Job, f: (uid: number) => T): T => (job.src !
 const numberNow = (g: Game, a: Amt, job: Job): number => {
 	if (typeof a === 'number') return a
 	R.about.that = job.that
+	R.about.attacker = job.attack
 	R.about.found = g.found ?? []
 	return fromCard(g, job, (u) => R.amountOf(g, u, a))
 }
@@ -1012,6 +1035,147 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			} else job.steps.splice(job.i + 1, 0, ...structuredClone(s.then))
 			return 'ok'
 		}
+		case 'undiscard': {
+			for (let k = 0; k < s.n && g.encDiscard.length; k++) {
+				const at = s.random ? pick(g.encDiscard.length, g.rng) : g.encDiscard.length - 1
+				const [id] = g.encDiscard.splice(at, 1)
+				;(g.found ??= []).push(id)
+				if (s.to === 'bottom') g.encounter.push(id)
+				else g.encounter.unshift(id)
+				log(g, `${card(id).name} goes ${s.to === 'bottom' ? 'to the bottom' : 'on top'} of the encounter deck.`)
+				if (s.to === 'reveal') g.jobs.splice(1, 0, sys({ k: 'reveal', player: job.player }, job.player))
+			}
+			return 'ok'
+		}
+		case 'destroy': {
+			const us = refs(g, s.to, job, key, 'destroy')
+			if (!us) return 'wait'
+			for (const u of us) g.inst[u].damage = Math.max(g.inst[u].damage, stat(g, u, 'hp'), 1)
+			return 'ok'
+		}
+		case 'stagesIn': {
+			const take = (k: number) => {
+				const at = g.questDeck.findIndex((id) => n(card(id).cost) === k)
+				return at < 0 ? null : g.questDeck.splice(at, 1)[0]
+			}
+			const ids = s.ns.map(take).filter((x): x is string => !!x)
+			if (s.leave && ids.length && g.quest != null) {
+				g.questDiscard.push(g.inst[g.quest].id)
+				removeInst(g, g.quest, 'gone')
+				g.questDeck.unshift(ids.shift()!)
+				startQuestDeck(g)
+			}
+			for (const id of ids) {
+				const uid = addInst(g, id, 'staging', null, null, 'B')
+				log(g, `📜 ${nameOf(g, uid)} is in play too.`)
+				if (!s.riddle) continue
+				for (const nm of ['Gollum', 'Bilbo Baggins', "Bilbo's Magic Ring"]) {
+					const c = Object.values(g.inst).find((i) => bareName(nameOf(g, i.uid)) === bareName(nm))
+					if (!c) continue
+					const bilbo = Object.values(g.inst).find((i) => nameOf(g, i.uid) === 'Bilbo Baggins')
+					c.attachedTo = /Ring/.test(nm) && bilbo ? bilbo.uid : uid
+					c.zone = 'attached'
+				}
+			}
+			return 'ok'
+		}
+		case 'riddle': {
+			const area = extraStages(g).find((i) => riddleStage(g, i.uid))
+			if (!area) return 'ok'
+			const p = g.first
+			const P = g.players[p]
+			const same = (a: string, b: string) => s.on.every((x) => attrMatch(x, a, b))
+			if (!job.picks[key]) {
+				const seen: string[] = []
+				for (const id of P.deck) if (!seen.some((x) => same(x, id))) seen.push(id)
+				if (seen.length) {
+					g.queue.push({ kind: 'search', player: p, title: `Riddle: name a ${s.on.join(' and ')}. Pick a card that has ${s.on.length > 1 ? 'them' : 'it'}; the top ${s.top} of your shuffled deck ${s.top === 1 ? 'is' : 'are'} compared with it.`, cards: seen, from: 'deck', pick: 1, to: 'name', key, rest: 'shuffle' })
+					return 'wait'
+				}
+			}
+			const named = g.found?.[0]
+			const top = P.deck.splice(0, s.top)
+			P.discard.push(...top)
+			const hits = named ? top.filter((id) => same(id, named)).length : 0
+			log(g, `Riddle: ${top.map((id) => card(id).name).join(', ') || 'no cards'} – ${hits} match${hits === 1 ? '' : 'es'}.`)
+			if (hits) {
+				riddling = true
+				addProgress(g, area.uid, hits)
+				riddling = false
+			} else fire(g, { k: 'riddleFail' })
+			return 'ok'
+		}
+		case 'burgle': {
+			const p = g.first
+			const P = g.players[p]
+			if (!job.picks[key]) {
+				let want: { n: number; on: Attr[] } | null = null
+				while (g.encounter.length && !want) {
+					const id = g.encounter.shift()!
+					g.encDiscard.push(id)
+					want = burgleOf(id)
+					if (want) log(g, `Burgle: ${card(id).name}.`)
+				}
+				P.deck = shuffle(P.deck, g.rng)
+				const top = P.deck[0]
+				if (top) log(g, `${P.name} reveals ${card(top).name}.`)
+				const can = want && top ? P.hand.filter((id) => want!.on.every((x) => attrMatch(x, id, top))) : []
+				job.base = { ...g.tally }
+				if (!want || can.length < want.n) {
+					tally(g, 'fail')
+					log(g, 'The burgle attempt fails.')
+					fire(g, { k: 'burgleFail' })
+					return 'ok'
+				}
+				job.asked = { ...job.asked, [key]: P.discard.length }
+				g.queue.push({ kind: 'search', player: p, title: `Burgle: the revealed card is ${card(top).name}. Discard ${want.n} card${want.n === 1 ? '' : 's'} with the same ${want.on.join(' and ')}?`, cards: can, from: 'hand', pick: want.n, to: 'name', key, rest: 'keep' })
+				return 'wait'
+			}
+			const ids = g.found ?? []
+			for (const id of ids) {
+				P.hand.splice(P.hand.indexOf(id), 1)
+				P.discard.push(id)
+			}
+			tally(g, ids.length ? 'pass' : 'fail')
+			log(g, ids.length ? 'The burgle attempt succeeds!' : 'The burgle attempt fails.')
+			if (!ids.length) fire(g, { k: 'burgleFail' })
+			return 'ok'
+		}
+		case 'treasure': {
+			for (const pile of Object.values(g.piles)) {
+				const k = pile.findIndex((id) => card(id).type === 'Treasure')
+				if (k < 0) continue
+				const [id] = pile.splice(k, 1)
+				g.players[job.player].hand.push(id)
+				log(g, `${pname(g, job.player)} takes ${card(id).name}!`)
+				return 'ok'
+			}
+			return 'ok'
+		}
+		case 'duel': {
+			const [a] = refs(g, s.by, job, key, '') ?? []
+			const [b] = refs(g, s.on, job, key, '') ?? []
+			if (a == null || b == null) return 'ok'
+			tally(g, 'attack')
+			dealDamage(g, b, Math.max(0, stat(g, a, 'atk') - stat(g, b, 'def')), `attack by ${nameOf(g, a)}`, [a])
+			if (!isCharacter(g, b) && g.inst[b].damage >= stat(g, b, 'hp')) removeInst(g, b)
+			return 'ok'
+		}
+		case 'addSet': {
+			// every set-aside card like this
+			for (const pile of Object.values(g.piles))
+				for (let k = pile.length - 1; k >= 0; k--) if (R.printed(card(pile[k]), s.f)) comeIn(g, pile.splice(k, 1)[0], 'staging', job.player)
+			return 'ok'
+		}
+		case 'buy': {
+			if (!canPay(g, s.cost, job.src, job.player)) return 'ok'
+			if (job.asked?.[key] == null) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `You may ${s.text}.`, player: job.player, key, yes: 'Do it', no: 'No' })
+				return 'wait'
+			}
+			if (job.asked[key]) job.steps.splice(job.i + 1, 0, ...structuredClone(s.cost), ...structuredClone(s.then))
+			return 'ok'
+		}
 		case 'sack': {
 			for (let k = 0; k < s.n; k++) {
 				const pile = Object.values(g.piles).find((p) => p.some((id) => /\bSack\b/.test(card(id).traits ?? '')))
@@ -1071,7 +1235,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'discardEnc': {
 			for (let k = 0; k < s.n && g.encounter.length; k++) {
 				const id = g.encounter.shift()!
-				g.encDiscard.push(id)
+				milled(g, id)
 				;(g.found ??= []).push(id)
 				tally(g, 'discard')
 				log(g, `Discarded from the encounter deck: ${card(id).name}.`)
@@ -1224,7 +1388,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		}
 		case 'currentQuest': {
-			const opts = [g.quest!, ...staging(g).filter((i) => isSideQuest(g, i.uid)).map((i) => i.uid)]
+			const opts = [g.quest!, ...staging(g).filter((i) => isSideQuest(g, i.uid) || (isExtraStage(g, i.uid) && !riddleStage(g, i.uid))).map((i) => i.uid)]
 			const us = chooseCards(g, job, key, opts, 1, g.first, 'Choose the quest to work on this round.')
 			if (!us) return 'wait'
 			g.current = us[0] === g.quest ? null : us[0]
@@ -1679,12 +1843,26 @@ function reveal(g: Game, p: number) {
 	g.jobs.splice(0, 0, ...jobs)
 }
 
-export function addProgress(g: Game, uid: number, k: number, quest = false) {
+export /** A card goes from the encounter deck to the discard pile ("When this card is discarded from the encounter deck, …"). */
+function milled(g: Game, id: string) {
+	g.encDiscard.push(id)
+	const a = abilities(card(id).text).find((a) => a.kind === 'forced' && MILLED.test(a.timing ?? ''))
+	if (a) g.jobs.splice(running && g.jobs[0] === running ? 1 : 0, 0, effJob(g, card(id).name, a.body, null, g.first, { srcId: id }))
+}
+export const MILLED = /^(?:when|after) .+ is discarded from (?:the top of )?the encounter deck/i
+let riddling = false
+function addProgress(g: Game, uid: number, k: number, quest = false) {
 	const i = g.inst[uid]
 	if (!i || k <= 0) return
-	if (!isLocation(g, uid) && !isSideQuest(g, uid) && i.zone !== 'quest' && !/Quest/.test(typeOf(g, uid))) return
+	if (quest && !isLocation(g, uid) && !/Quest/.test(typeOf(g, uid))) return
+	if (riddleStage(g, uid) && !riddling) return
 	if (R.forbidden(g, 'progress', uid)) {
 		log(g, `Progress can't be placed on ${nameOf(g, uid)}.`)
+		return
+	}
+	if (R.mills(g, uid)) {
+		for (let c = 0; c < k && g.encounter.length; c++) milled(g, g.encounter.shift()!)
+		log(g, `${k} card${k === 1 ? '' : 's'} discarded from the encounter deck instead of placing progress.`)
 		return
 	}
 	const cap = R.cap(g, uid)
@@ -1700,7 +1878,7 @@ export function addProgress(g: Game, uid: number, k: number, quest = false) {
 	tally(g, 'progress', k)
 	i.progress += k
 	log(g, `${k} progress on ${nameOf(g, uid)}.`)
-	fire(g, { k: 'progress', uid, quest })
+	fire(g, { k: 'progress', uid, quest, was: i.progress - k, now: i.progress })
 }
 /** Quest points needed (null = can't be explored / defeated by progress). */
 export function questPoints(g: Game, uid: number): number | null {
@@ -1763,6 +1941,8 @@ function settle(g: Game) {
 /** "Players cannot defeat this stage while X is in play / unless they have N victory points." */
 export function stageBlocked(g: Game): string | null {
 	if (g.quest == null) return null
+	const open = extraStages(g).find((i) => i.progress < (questPoints(g, i.uid) ?? 0))
+	if (open) return `${nameOf(g, open.uid)} isn't complete yet.`
 	const no = R.verdict(g, 'block')
 	if (no) return `${nameOf(g, no.src)} says this stage can't be defeated yet.`
 	const t = plain(sideDef(g, g.quest).text)
@@ -1800,7 +1980,22 @@ function defeatStage(g: Game) {
 	}
 	g.questDiscard.push(q.id)
 	removeInst(g, q.uid, 'gone')
+	dropExtraStages(g)
 	startQuestDeck(g)
+}
+/** The stages beside the main one leave too; who was waiting there comes back. */
+function dropExtraStages(g: Game) {
+	for (const x of extraStages(g)) {
+		for (const a of attachments(g, x.uid)) {
+			a.attachedTo = null
+			const hero = isCharacterType(typeOf(g, a.uid))
+			a.zone = hero ? 'play' : 'staging'
+			a.ctl = hero ? g.first : null
+		}
+		g.questDiscard.push(x.id)
+		removeInst(g, x.uid, 'gone')
+	}
+	g.current = null
 }
 
 // ───────────────────────────── phases ─────────────────────────────
@@ -1868,7 +2063,7 @@ function phaseBody(g: Game, p: Phase) {
 		case 'quest':
 			g.turn = g.first
 			g.current = null
-			if (staging(g).some((i) => isSideQuest(g, i.uid)) && g.quest != null) {
+			if (staging(g).some((i) => isSideQuest(g, i.uid) || (isExtraStage(g, i.uid) && !riddleStage(g, i.uid))) && g.quest != null) {
 				g.jobs.unshift({ title: 'Current quest', steps: [{ s: 'currentQuest' }], i: 0, src: null, player: g.first, that: [], picks: {} }, sys({ k: 'askCommit' }))
 				return
 			}
@@ -2564,6 +2759,7 @@ function step(g: Game, it: Intent): string | null {
 				if (i.ctl !== p && !hasKw(g, u, 'Ranged')) return `${nameOf(g, u)} isn't yours.`
 				if (g.inst[it.enemy].ctl !== p && !hasKw(g, u, 'Ranged')) return `Only Ranged characters can attack enemies engaged with another player.`
 			}
+			if (it.attackers.length > 1 && R.forbidden(g, 'gang', it.enemy)) return `${nameOf(g, it.enemy)} can only be attacked by one character at a time.`
 			for (const u of it.attackers) if (!R.forbidden(g, 'tireAttack', u)) g.inst[u].exhausted = true
 			g.inst[it.enemy].used = { ...(g.inst[it.enemy].used ?? {}), 'attackedBy:phase': true }
 			g.queue.shift()
@@ -2593,6 +2789,13 @@ function step(g: Game, it: Intent): string | null {
 			const job = g.jobs[0]
 			if (job) job.picks[h.key] = [1]
 			const ids = it.picks.map((k) => h.cards[k])
+			if (h.to === 'name') {
+				// only says which card: riddles, burgling
+				if (h.from === 'hand' && ids.length && ids.length < h.pick) return `Pick ${h.pick}, or none.`
+				g.found = ids
+				if (h.rest === 'shuffle') g.players[h.player].deck = shuffle(g.players[h.player].deck, g.rng)
+				return null
+			}
 			if (h.from === 'hand' && h.to === 'play') {
 				for (const id of ids) {
 					const P = g.players[h.player]

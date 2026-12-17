@@ -61,7 +61,7 @@ function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
 
 /** What the effect being carried out just touched (set by engine.ts while it works out a number). */
-export const about: { that: number[]; found: string[] } = { that: [], found: [] }
+export const about: { that: number[]; found: string[]; attacker?: number } = { that: [], found: [] }
 export function countOf(g: Game, src: number, c: Count, on = src): number {
 	const i = g.inst[src]
 	const first = g.players[g.first]
@@ -87,7 +87,7 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 		case 'x':
 			return xOf(g, src)
 		case 'that': {
-			const u = about.that.find((u) => g.inst[u])
+			const u = c.of === 'attacker' ? (about.attacker != null && g.inst[about.attacker] ? about.attacker : undefined) : about.that.find((u) => g.inst[u])
 			return u == null ? 0 : c.stat === 'cost' ? n(sideDef(g, u).cost) : stat(g, u, c.stat)
 		}
 		case 'found': {
@@ -154,6 +154,10 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 					const hs = g.players.filter((p) => !p.out).map((p) => (x.op === '>=' ? p.hand.length >= x.n : p.hand.length <= x.n))
 					return x.who === 'any' ? hs.some(Boolean) : hs.every(Boolean)
 				}
+				case 'stage':
+					return n(sideDef(g, g.current ?? g.quest ?? -1)?.cost) === x.n
+				case 'holds':
+					return some((u) => attachments(g, u).some((a) => sideDef(g, a.uid).name.toLowerCase().replace(/^the /, '') === x.name.toLowerCase().replace(/^the /, '')), x.t)
 				case 'decksEmpty':
 					return !g.encounter.length && (!x.both || !g.encDiscard.length)
 				case 'free':
@@ -223,6 +227,11 @@ export function cap(g: Game, uid: number): number | null {
 	for (const { src, e } of on(g, uid, 'cap', true)) if (e.e === 'cap') return amountOf(g, src, e.n)
 	return null
 }
+/** "Any time players would place progress here, discard that many encounter cards instead." */
+export function mills(g: Game, uid: number): boolean {
+	for (const { e } of on(g, uid, 'mill', true)) return e.e === 'mill'
+	return false
+}
 export const definesX = (s?: Side | null) => !!s && rulesOf(s).some((r) => r.x)
 /** The value of X printed on a card ("X is the number of players"). */
 export function xOf(g: Game, uid: number): number {
@@ -264,7 +273,7 @@ export function barred(g: Game, act: Act, p: number): boolean {
 const forPlayer = (g: Game, src: number, r: Rule, p: number) => r.t === 'players' || (r.t === 'you' && youOf(g, src) === p) || (r.t === 'first' && p === g.first)
 export function extra(g: Game, what: 'draw' | 'reveal', p: number): number {
 	let k = 0
-	for (const { src, r } of inForce(g)) for (const e of r.eff) if (e.e === 'extra' && e.what === what && forPlayer(g, src, r, p) && holds(g, src, r)) k += e.n
+	for (const { src, r } of inForce(g)) for (const e of r.eff) if (e.e === 'extra' && e.what === what && forPlayer(g, src, r, p) && holds(g, src, r)) k += e.n * (e.per ? g.players.filter((q) => !q.out).length : 1)
 	return k
 }
 export function extraRes(g: Game, uid: number): number {

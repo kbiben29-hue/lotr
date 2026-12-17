@@ -75,7 +75,7 @@ export function botMove(g: Game): Intent | null {
 			return { t: 'assign', uids: out }
 		}
 		case 'search':
-			return { t: 'search', picks: h.to === 'discard' ? h.cards.slice(0, h.pick).map((_, k) => k) : h.cards.length ? [0] : [] }
+			return { t: 'search', picks: h.to === 'discard' || h.to === 'name' ? h.cards.slice(0, h.pick).map((_, k) => k) : h.cards.length ? [0] : [] }
 		case 'gameOver':
 			return null
 	}

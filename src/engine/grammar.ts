@@ -48,6 +48,9 @@ function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 	if (/^(that|those|the chosen|the same|each of those|these) \w+$|^them$/i.test(s)) return { r: 'that' }
 	if (/^(?:the )?attached (hero|character|ally|enemy|location)$/i.test(s)) return { r: 'attached' }
 	if (/^(?:the |each )?active location$/i.test(s)) return { r: 'active' }
+	const st = /^stage (\d)[AB]?$/i.exec(s)
+	if (st) return { r: 'stage', n: Number(st[1]) }
+	if (/^one of (?:your|his) hero(?:es|'s|es'|s')?$/i.test(s)) return { r: 'choose', f: { type: 'hero', ctl: 'you' }, n: 1 }
 	if (/^(?:the )?(?:current|main) quest(?: card)?$|^this (?:stage|quest)(?: card)?$|^the current main quest$/i.test(s)) return { r: 'quest' }
 	const most = /^(?:the |a |an )?(.+?) with the (highest|lowest|most|fewest) (?:printed )?(\[\w+\]|(?:printed )?cost|resources|attachments|engagement cost|(?:remaining )?hit points)( .+)?$/i.exec(s) ?? ((q) => (q ? [q[0], q[3], q[1], q[2], ''] : null))(/^the (highest|lowest) (\[\w+\]|cost|engagement cost) (.+)$/i.exec(s))
 	if (most && !/^each|^all/i.test(s)) {
@@ -84,7 +87,7 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 	if (!t) return []
 	let m: RegExpExecArray | null
 	// wait for the attack to end
-	if ((m = /^if this attack (destroys|damages|deals (?:any )?damage to|deals no damage)(?: (?:an?|any|1 or more|at least 1))? ?(character|ally|hero|allies|characters)?(?: you control)?,? (.+)$/i.exec(t))) {
+	if ((m = /^if this attack (destroys|damages|deals (?:any )?damage to|deals (?:at least 1|any|any amount of) damage|deals no damage)(?: (?:an?|any|1 or more|at least 1))? ?(character|ally|hero|allies|characters)?(?: you control)?,? (.+)$/i.exec(t))) {
 		const then = again(cap(m[3]))
 		if (!then) return null
 		const one = m[2]?.toLowerCase().replace('allies', 'ally').replace('characters', 'character') as 'character' | undefined
@@ -134,6 +137,16 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 		const rest = t.slice(m[0].length)
 		if (/^(?:controls?|is|are|has|have|cannot|with)\b/i.test(rest)) break
 		const optional = /^may /i.test(rest)
+		const pay = /^may ((?:exhaust|discard|raise|spend|pay|return|remove|deal|reduce) .+?) (?:in order )?to (.+)$/i.exec(rest)
+		if (pay && !/ to $/.test(pay[1])) {
+			const you = toYou(pay[1])
+			const cost = readCost(you, ctx.name)
+			const then = cost && again(cap(toYou(pay[2])))
+			if (cost && then) {
+				const b: Step = { s: 'buy', cost, text: rest.replace(/^may /i, ''), then }
+				return who === 'you' ? [b] : [{ s: 'perPlayer', who, steps: [b] }]
+			}
+		}
 		let body = toYou(rest)
 		// the choice belongs to the player: "choose: either A, or B"
 		const steps = again(body[0].toUpperCase() + body.slice(1))
@@ -149,6 +162,7 @@ function cond(s: string): C[] | null {
 	if (/^(?:this attack|the attack|it) is undefended$|^this is an undefended attack$/i.test(t)) return [{ x: { c: 'undefended' } }]
 	if (/^(?:(?:you|he|the first player|that player|this|the) )*(?:fails?|is failed)(?: (?:this|the)(?: hide)? test)?$|^this test is failed$|^the (?:hide )?test fails$/i.test(t)) return [{ x: { c: 'did', what: 'fail' } }]
 	if (/^(?:you|he|the first player|that player) (?:pass(?:es)?|succeeds?)(?: (?:this|the)(?: hide)? test)?$/i.test(t)) return [{ x: { c: 'did', what: 'pass' } }]
+	if (/^(?:the (?:burgle )?attempt is )?successful$/i.test(t)) return [{ x: { c: 'did', what: 'pass' } }]
 	if ((c = /^(?:no|there (?:are|were) no) (.+?) (?:is|are|was|were) (\w+)(?: (?:from|to|into|in|on|engaged|from|here) .+?)? ?(?:(?:in )?this way|(?:by|as a result of) (?:this|the) effect)$/i.exec(t))) {
 		const w = /^enters?$/i.test(c[2]) ? 'stage' : DID[c[2].toLowerCase()]
 		const what2 = /attack/i.test(c[1]) ? 'attack' : w
@@ -261,7 +275,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 		if (k != null) return one({ s: 'reveal', n: k, perPlayer: !!m[3] })
 	}
 	if (/^reveal the top card of the encounter deck(?:,? and add it to the staging area)?$/i.test(t)) return one({ s: 'reveal', n: 1 })
-	if (/^(?:shuffle|return) this (?:back )?into the encounter deck$/i.test(t)) return one({ s: 'shuffleSelf' })
+	if (/^(?:shuffle|return) this(?: card| enemy| location)? (?:back )?into the encounter deck$/i.test(t)) return one({ s: 'shuffleSelf' })
 	if (/^(?:it|this|this card) gains surge$|^surge$/i.test(t)) return one({ s: 'surge' })
 	if ((m = /^(?:it|this|this card) gains doomed (\d+)$/i.exec(t))) return one({ s: 'threat', who: 'each', n: Number(m[1]) })
 	if (/^shuffle the encounter discard pile (?:back )?into the encounter deck$/i.test(t)) return one({ s: 'shuffleDiscardIn' })
@@ -292,6 +306,27 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if ((m = new RegExp(`^"?sack ${NW}"?$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'sack', n: k })
 	if ((m = new RegExp(`^makes? a hide ${NW} test$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'hide', n: k })
 	if (/^\(?deal (?:and resolve )?a shadow card (?:for|to) (?:this|that|each) (?:attack|enemy)(?: as normal)?\)?$|^\(?deal and resolve a shadow card.*$/i.test(t)) return one({ s: 'note', text: '' })
+	if ((m = new RegExp(`^(?:put|place|return) the top(?: ${NW})? cards? (?:of|from) the encounter (?:deck )?discard pile (?:to|on|onto) (?:the )?(top|bottom)(?: of the encounter deck)?$`, 'i').exec(t)) && (k = m[1] ? val(m[1]) : 1) != null) return one({ s: 'undiscard', n: k, to: m[2].toLowerCase() as 'top' })
+	if ((m = /^reveal (the top card|a random card) (?:of|from) the encounter discard pile(?: and add it to the staging area)?$/i.exec(t))) return one({ s: 'undiscard', n: 1, to: 'reveal', ...(/random/i.test(m[1]) ? { random: true } : {}) })
+	if (/^(?:immediately )?(?:stop making progress and )?end the quest phase$/i.test(t)) return one({ s: 'endPhase' })
+	if ((m = /^(?:choose and )?destroy (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'destroy', to })
+	if ((m = /^remove (.+?) from the game$/i.exec(t)) && !/ deck| hand| pile/.test(m[1])) {
+		// "all Troll enemies and Sack cards"
+		const parts = m[1].replace(/^(?:all|each) /i, '').split(' and ').map((x) => filter('a ' + x.replace(/ies$/i, 'y').replace(/s$/i, '')))
+		if (/^(all|each) /i.test(m[1]) && parts.every(Boolean)) return parts.map((f) => ({ s: 'discard', to: { r: 'each', f: f! }, gone: true }))
+		to = R(m[1])
+		if (to) return one({ s: 'discard', to, gone: true })
+	}
+	if (/^(?:the first player )?makes? a burgle attempt$/i.test(t)) return one({ s: 'burgle' })
+	if (/^create a riddle area with stage 2A? and follow the setup instructions on that card$/i.test(t)) return one({ s: 'stagesIn', ns: [2], riddle: true })
+	if ((m = /^put stage (\d), stage (\d),? and stage (\d) into play at the same time$/i.exec(t))) return one({ s: 'stagesIn', ns: [1, 2, 3].map((i) => Number(m![i])), leave: true })
+	if (/^remove this stage from play$/i.test(t)) return one({ s: 'note', text: '' })
+	if (/^takes? the top treasure card from under .+ into (?:his|your) hand$/i.test(t)) return one({ s: 'treasure' })
+	if (/^the players (?:have )?discovered? |^they have discovered /i.test(t)) return one({ s: 'note', text: '' })
+	if ((m = /^(Gollum) (?:makes an attack against|attacks) (Bilbo Baggins)$/i.exec(t))) return one({ s: 'duel', by: { r: 'named', name: m[1] }, on: { r: 'named', name: m[2] } })
+	if (/^the first player gains control of (?:the set-aside )?Bilbo Baggins$/i.test(t)) return one({ s: 'note', text: '' })
+	if ((m = /^(.+?) (?:attacks|makes an attack against) (the first player|you|that player)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'immediateAttack', to, who: /first/i.test(m[2]) ? 'first' : /that/i.test(m[2]) ? 'that' : 'you' })
+	if ((m = new RegExp(`^remove ${NW} progress(?: tokens?)? from (stage \\d[AB]?|every quest stage in play|each quest stage(?: in play)?)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2].replace(/^every/i, 'each')))) return one({ s: 'token', what: 'progress', to, n: neg(k, true) })
 	// ── damage, tokens ──
 	if ((m = new RegExp(`^deal ${NW} (?:points? of )?damage to (.+)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'damage', to, n: k })
 	if ((m = new RegExp(`^(?:assign|deal|divide) ${NW} damage(?: divided)? among (?:any number of )?(.+)$`, 'i').exec(t)) && (k = val(m[1])) != null) {
@@ -303,18 +338,24 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 		return h == null ? null : one({ s: 'heal', to, n: h })
 	}
 	if ((m = new RegExp(`^(place|add|put) ${NW} (resource|damage|progress|time)(?: tokens?| counters?)?s? (?:from the token bank )?(?:on|to|here)(?: (.+))?$`, 'i').exec(t)) && (k = val(m[2])) != null) {
-		const on = (m[4] ?? 'this').replace(/(?:'s|s') (?:resource )?pool$/i, '').replace(/^here$/i, 'this')
+		const on = (m[4] ?? 'this').replace(/(?:'s|s') (?:resource )?pools?$/i, '').replace(/^here$/i, 'this')
 		to = R(on)
 		if (to) return one({ s: 'token', what: tokenOf(m[3]), to, n: k })
 	}
+	if ((m = /^(?:discard|remove) all \[(\w+)\] resources$/i.exec(t))) return one({ s: 'token', what: 'res', to: { r: 'each', f: { type: 'hero', sphere: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() } }, n: -999 })
+	if (/^return that sack card to the top of the sack deck$|^claim (?:this objective|it)$/i.test(t)) return one({ s: 'note', text: '' })
+	if ((m = /^(.+ by) ((?:that|the|its|attacking) .+)$/i.exec(t)) && !X) {
+		const a = amount(m[2].replace(/^attacking/i, 'the attacking'))
+		if (a) return imperative(`${m[1]} X, where X is ${m[2].replace(/^attacking/i, 'the attacking')}`, ctx, again)
+	}
 	if ((m = new RegExp(`^(?:remove|discard) (?:${NW}|all) (resources?|damage|progress|time)(?: tokens?| counters?)? from (.+)$`, 'i').exec(t))) {
-		const on = m[3].replace(/(?:'s|s') (?:resource )?pool$/i, '').replace(/^here$/i, 'this')
+		const on = m[3].replace(/(?:'s|s') (?:resource )?pools?$/i, '').replace(/^here$/i, 'this')
 		const h = m[1] ? val(m[1]) : 999
 		to = R(on)
 		if (to && h != null) return one({ s: 'token', what: tokenOf(m[2]), to, n: neg(h, true) })
 	}
-	if ((m = new RegExp(`^(?:add|give) ${NW} resources? to (.+?)(?:(?:'s|s') (?:resource )?pool)?$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'token', what: 'res', to, n: k })
-	if ((m = new RegExp(`^move ${NW} (resource|damage)s? from (.+?)(?:'s (?:resource )?pool)? to (.+?)(?:(?:'s|s') (?:resource )?pool)?$`, 'i').exec(t)) && (k = val(m[1])) != null) {
+	if ((m = new RegExp(`^(?:add|give) ${NW} resources? to (.+?)(?:(?:'s|s') (?:resource )?pools?)?$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'token', what: 'res', to, n: k })
+	if ((m = new RegExp(`^move ${NW} (resource|damage)s? from (.+?)(?:'s (?:resource )?pools?)? to (.+?)(?:(?:'s|s') (?:resource )?pools?)?$`, 'i').exec(t)) && (k = val(m[1])) != null) {
 		const a = R(m[3].replace(/^the resource pool of /i, ''))
 		const b = R(m[4])
 		return a && b && one({ s: 'move', what: tokenOf(m[2]), from: a, to: b, n: k })

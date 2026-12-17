@@ -16,7 +16,7 @@ export interface Filter {
 	ready?: boolean
 	committed?: boolean
 	damaged?: boolean
-	zone?: 'staging' | 'engaged' | 'play'
+	zone?: 'loose' | 'staging' | 'engaged' | 'play'
 	trait?: string
 	unique?: boolean
 	/** A card by its name. */
@@ -33,18 +33,24 @@ export interface Filter {
 	threatAtLeast?: number
 	/** "another …": not the card itself. */
 	other?: boolean
+	noProgress?: boolean
 	/** Without an attachment like this. */
 	without?: { trait?: string; name?: string }
+	/** With an attachment like this. */
+	with?: { trait: string }
 	/** "excluding Gandalf". */
 	not?: string
 	/** Not committed to the quest. */
 	notCommitted?: boolean
 }
+export type Attr = 'type' | 'cost' | 'sphere' | 'title' | 'trait'
 export type Ref =
 	| { r: 'self' }
 	/** "it": the card just spoken of, else this card. */
 	| { r: 'it' }
 	| { r: 'that' }
+	/** "stage 3B". */
+	| { r: 'stage'; n: number }
 	| { r: 'attached' }
 	| { r: 'attacker' }
 	| { r: 'defender' }
@@ -123,6 +129,19 @@ export type Step =
 	| { s: 'when'; cond: C[]; then: Step[]; else?: Step[] }
 	/** "X may pay … to cancel this effect." */
 	| { s: 'buyOff'; who: Who; cost: Step[]; text: string; then: Step[] }
+	| { s: 'undiscard'; n: Amt; to: 'top' | 'bottom' | 'reveal'; random?: boolean }
+	| { s: 'destroy'; to: Ref }
+	| { s: 'addSet'; f: Filter }
+	/** "Riddle: the first player names a card type and cost, shuffles his deck, then discards the top 3 cards." */
+	| { s: 'riddle'; on: Attr[]; top: number }
+	| { s: 'burgle' }
+	/** More quest stages in play beside the current one. */
+	| { s: 'stagesIn'; ns: number[]; leave?: boolean; riddle?: boolean }
+	/** A set-aside treasure goes to hand. */
+	| { s: 'treasure' }
+	| { s: 'duel'; by: Ref; on: Ref }
+	/** "You may pay … to …" */
+	| { s: 'buy'; cost: Step[]; text: string; then: Step[] }
 	/** Put the top card of the Sack deck on somebody. */
 	| { s: 'sack'; n: Amt }
 	/** Hide X test: exhaust characters, discard X encounter cards, compare [willpower] with [threat]. */
@@ -187,6 +206,12 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		const w = /\bwithout an? (?:attached )?([a-z]+)/.exec(s)![1]
 		f.without = { trait: w }
 	})
+	strip(/\b(?:with|that has) an? (?:attached )?([a-z]+)(?: cards?)? attached\b|\bwith an attached ([a-z]+)(?: card)?\b/, () => {
+		const w = /\b(?:with|that has) an? (?:attached )?([a-z]+)/.exec(s)![1]
+		f.with = { trait: w }
+	})
+	strip(/^(?:(?:the|a|an|each|1|one) )?engaged (?=.*\benem)/, () => (f.zone = 'engaged'))
+	strip(/\b(?:in play )?with no progress(?: tokens?)?(?: on (?:it|them))?\b/, () => (f.noProgress = true))
 	strip(/\bin play\b|\bcurrently\b/, () => {})
 	strip(/\bthat (?:is|are) not (?:currently )?committed to (?:a|the) quest\b|\bnot committed to (?:a|the) quest\b/, () => (f.notCommitted = true))
 	strip(/\bthe defending player controls\b|\bcontrolled by the defending player\b/, () => (f.ctl = 'defending'))
@@ -195,7 +220,8 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		f.zone = 'engaged'
 		f.ctl = 'you'
 	})
-	strip(/\bengaged with a player\b/, () => (f.zone = 'engaged'))
+	strip(/\bnot engaged with (?:a|any) player\b/, () => (f.zone = 'loose'))
+	strip(/\bengaged with (?:a|any) player\b/, () => (f.zone = 'engaged'))
 	strip(/\bengaged with that player\b/, () => {
 		f.zone = 'engaged'
 		f.ctl = 'you'
@@ -216,9 +242,11 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 	strip(/\bcontrolled by the (?:first|1st) player\b|\bthe first player controls\b/, () => (f.first = true))
 	strip(/\bthe players control\b/, () => {})
 	strip(/\bunique\b/, () => (f.unique = true))
+	strip(/\bnon-treasure,?\s?/, () => {})
 	strip(/\bnon-objective\b/, () => (f.nonObjective = true))
 	strip(/^another\s+/, () => (f.other = true))
 	strip(/^(the|a|an|each|target|1|one)\s+/, () => {})
+	if (/^quests?(?: stages?| cards?)?$/.test(s)) return { ...f, type: 'quest' }
 	const tm = /^(?:([a-z][\w'-]*(?: or [a-z][\w'-]*)?)\s+)?(characters?|heroe?s?|allies|ally|enemies|enemy|locations?|attachments?|treachery|treacheries|events?|objectives?|cards?)$/i.exec(s)
 	if (!tm) return null
 	const noun = tm[2].toLowerCase()
@@ -429,8 +457,15 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 		if (/^(this|it|this card|this enemy|this location)$/i.test(m[1])) return { s: 'toStaging', to: { r: /^it$/i.test(m[1]) ? 'it' : 'self' } }
 		const nm = m[1].replace(/^(the )?set[- ]aside (copy of )?/i, '').replace(/^1 copy of /i, '')
 		const all = isCardName(nm) ? [nm] : nm.split(/,? and (?:the )?|, (?:the )?/)
-		if (!all.every(isCardName)) return null
-		return all.map((x) => ({ s: 'addNamed', name: x.replace(/^the /i, ''), to: 'staging' }) as Step)
+		const aside = (x: string): Step | null => {
+			if (isCardName(x)) return null
+			const n2 = /^(?:each|all|both) (?:set[- ]aside )?(?:cop(?:y|ies) of )(.+)$/i.exec(x)
+			if (n2 && isCardName(n2[1])) return { s: 'addSet', f: { type: 'card', name: n2[1] } }
+			const f = /set[- ]aside/i.test(m[1]) && /ies$|s$/i.test(x) ? filterOf('a ' + x.replace(/^(?:each|all) /i, '').replace(/ies$/, 'y').replace(/s$/, ''), c) : null
+			return f && { s: 'addSet', f }
+		}
+		if (!all.every((x) => isCardName(x) || aside(x))) return null
+		return all.map((x) => aside(x) ?? ({ s: 'addNamed', name: x.replace(/^the /i, ''), to: 'staging' }) as Step)
 	}],
 	[/^reveal the set[- ]aside (.+)$/i, (m) => (isCardName(m[1].replace(/^copy of /i, '')) ? { s: 'addNamed', name: m[1].replace(/^copy of /i, ''), to: 'staging' } : null)],
 	[/^(?:it|this enemy) engages (?:you|the defending player)$/i, (m) => ({ s: 'engage', to: { r: /^it/i.test(m[0]) ? 'it' : 'self' }, who: 'you' })],
@@ -499,7 +534,7 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 		if (then && then.every((s) => s.s !== 'manual')) return [{ s: 'if', cond: cond[1], then }]
 	}
 	// "A and B" with two simple verbs
-	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|it |that |this |each |attach) ?(.+)$/i.exec(t)
+	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|sack|it |that |this |each |attach) ?(.+)$/i.exec(t)
 	if (and) {
 		const a = parseSentence(and[1], ctx)
 		const b = parseSentence(`${and[2]} ${and[3]}`, ctx)
@@ -513,6 +548,12 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 	let t = text
 	// "X is the number of players …"
 	if (/X is the number of players/i.test(t)) t = t.replace(/,?\s*where X is the number of players(?: in the game)?/gi, '').replace(/X is the number of players(?: in the game)?\.?/gi, '').replace(/\bX\b/g, String(ctx.players))
+	// riddles: one step for the whole text
+	const rid = /^(.*?)Riddle: The first player names (.+?),? shuffles his deck,? (?:and|then|and then) discards the top (?:(\d+) )?cards?\. For each (?:of those cards|card)[^.]*\.(.*)$/i.exec(t)
+	if (rid) {
+		const on = (['type', 'cost', 'sphere', 'title', 'trait'] as const).filter((x) => new RegExp(`\\b${x}\\b`, 'i').test(rid[2]))
+		return [...(rid[1].trim() ? parseEffect(rid[1], ctx) : []), { s: 'riddle', on, top: Number(rid[3] ?? 1) }, ...(rid[4].trim() ? parseEffect(rid[4], ctx) : [])]
+	}
 	const out: Step[] = []
 	// "(choose 1): draw 3 cards, deal 4 damage to 1 enemy in play, or reduce your threat by 5."
 	const ch = /^\(?choose (?:1|one)\)?:?\s*(.+?)\.?$/i.exec(t.trim())
@@ -542,6 +583,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		else a.push(s)
 		return a
 	}, [])
+	list = list.filter((s) => !/^\((?:progress is placed|trigger forced|to a minimum|if able|deal and resolve|this |these |players |characters |see )[^)]*\)\.?$/i.test(s))
 	for (const s of list) {
 		// "(X instead if this attack is undefended.)" / "(If this attack is undefended, also X.)"
 		const un1 = /^\((.+?) instead if this attack is undefended\.?\)$/i.exec(s)

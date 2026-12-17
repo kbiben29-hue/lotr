@@ -996,15 +996,15 @@ function Search1({ g, head, dispatch }: { g: Game; head: Extract<Prompt, { kind:
 		<div className="panel prompt">
 			<h3>{head.title}</h3>
 			<p className="sub">
-				{head.to === 'discard' ? `Tap the ${head.pick === 1 ? 'card' : `${head.pick} cards`} to discard.` : head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
+				{head.to === 'name' ? (head.from === 'hand' ? `Tap ${head.pick === 1 ? 'the card' : `${head.pick} cards`} to discard, or let the attempt fail.` : 'Tap the card you want to name.') : head.to === 'discard' ? `Tap the ${head.pick === 1 ? 'card' : `${head.pick} cards`} to discard.` : head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
 			</p>
 			<div className="hand mini pile-list">
 				{head.cards.map((id, k) => (
 					<HandCard key={k} id={id} selected={sel.includes(k)} onClick={() => setSel(sel.includes(k) ? sel.filter((x) => x !== k) : sel.length < head.pick ? [...sel, k] : [k])} />
 				))}
 			</div>
-			<button className="primary" disabled={head.to === 'discard' && sel.length < head.pick} onClick={() => dispatch({ t: 'search', picks: sel })}>
-				{head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
+			<button className="primary" disabled={(head.to === 'discard' && sel.length < head.pick) || (head.to === 'name' && sel.length > 0 && sel.length < head.pick)} onClick={() => dispatch({ t: 'search', picks: sel })}>
+				{head.to === 'name' ? (head.from === 'hand' ? (sel.length ? 'Discard' : 'Let it fail') : sel.length ? 'Name it' : 'Name nothing') : head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
 			</button>
 		</div>
 	)
