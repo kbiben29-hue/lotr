@@ -1,17 +1,17 @@
-# Card automation to-do list
+# To-do list
 
-Tell Claude: **"go down the LotR card to-do list"**. It does the next open job, crosses it off and stops. How many jobs at a time is whatever uses the fewest tokens.
+Tell Claude: **"go down the LotR to-do list"**. It does the next open job, crosses it off and stops. How many jobs at a time is whatever uses the fewest tokens.
 
-The numbers are how many lines of card text are left in that job.
+The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**0 of 267 jobs done. 198 of 5246 cards (4%) need nothing more.**
+**3 of 272 jobs done. 198 of 5246 cards (4%) need nothing more.**
 
 For Claude, each time:
 
-1. `npm run todo` prints the next job with only the lines to fix. Don't read the card data or this whole file.
-2. Fix them in `src/engine/dsl.ts` / `text.ts` / `engine.ts`, preferring a general pattern over one card's wording. Add a test.
+1. `npm run todo` prints the next job with only what it needs. Don't read the card data or this whole file.
+2. Cards: fix them in `src/engine/dsl.ts` / `text.ts` / `engine.ts`, preferring a general pattern over one card's wording. Add a test.
 3. `npm test` (it also plays every scenario with the bot).
-4. `npm run todo -- done` (add the number for a shared rule: `-- done R3`). It recounts and crosses off. Never tick by hand.
+4. `npm run todo -- done` (add the number for a feature or shared rule: `-- done F4`). It recounts and crosses off. Never tick by hand.
 5. Commit this file with the code and push.
 6. How many per go (Kris's request): whatever is cheapest in tokens. Do jobs together when they touch the same code or text (say which and why); do a single one when the next needs different code to be read.
 
@@ -20,7 +20,24 @@ For Claude, each time:
 - A shared rule too big for one go: do the most common wordings first (they are listed first), update the checker and leave it open with the smaller number.
 - The checker sees text the game skips. It can't see text that is read wrongly, so the tests matter.
 
-## 1. Shared rules (0/23)
+## 1. Game features (3/5)
+
+These come first.
+
+- [x] **F1** ~~Play two-handed (one person, two decks)~~
+- [x] **F2** ~~Bring in decks from RingsDB: paste a link, browse new decks, or upload a deck file~~
+- [x] **F3** ~~The Fellowship of the Ring, The Two Towers, The Return of the King (6 quests each) and The Hobbit (6) can all be picked and played~~
+- [ ] **F4** Deck builder: make and change your own decks
+  - Like the Arkham game's builder (kbiben29-hue/Arklcg-: src/ui/Builder.tsx, src/data/decks.ts): pick 1-3 heroes, then filter by sphere, type, cost and box; your deck shown as cards; save, rename, copy and edit (imported decks too).
+  - Rules check: 50+ cards, 3 copies at most or the card's own limit, different heroes, and a warning for cards your heroes' spheres can't pay for.
+  - The pool must have the player cards of the Saga boxes (The Black Riders, The Road Darkens, The Treason of Saruman, The Land of Shadow, The Flame of the West, The Mountain of Fire) and both Hobbit boxes, the Fellowship and Baggins heroes included. Test that.
+  - Opens from "Choose a deck" for either hand of a two-handed game. Tap the cards themselves, no text buttons; clear of the notch.
+- [ ] **F5** Deck builder: build a deck for you, for the quest you're playing
+  - Like Arkham Deck Helper (kbiben29-hue/arkham-deck-helper: js/build.js, builder-ui.js, campaign.js): tick the boxes you own once (remembered), pick the quest and a hero or a play style, then auto-build or be walked through it card by card.
+  - Reads that quest's encounter cards to see what it throws at you (threat, enemies, locations, treacheries) and offers a few different decks, not only the popular cards.
+  - Two-handed: can build two decks that work together, with no hero in both. Must cover all 18 Saga quests and the 6 Hobbit quests. Needs F4.
+
+## 2. Shared rules (0/23)
 
 One engine change each, and every card that uses the rule starts working. The number is how many card lines it covers.
 
@@ -71,7 +88,37 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [ ] **R23** Nightmare cards take effect · 147
   - newGame() leaves the Nightmare card on side A in the staging area: flip it, keep it beside the quest and read its side B like a quest card
 
-## 2. The decks on the start screen (0/8)
+## 3. The Hobbit and the Lord of the Rings trilogy (0/25)
+
+Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
+
+- [ ] **Q-we_must_away_ere_break_of_day** We Must Away, Ere Break of Day (The Hobbit) · 70
+- [ ] **Q-over_the_misty_mountains_grim** Over the Misty Mountains Grim (The Hobbit) · 43
+- [ ] **Q-dungeons_deep_and_caverns_dim** Dungeons Deep and Caverns Dim (The Hobbit) · 50
+- [ ] **Q-flies_and_spiders** Flies and Spiders (The Hobbit) · 43
+- [ ] **Q-the_lonely_mountain** The Lonely Mountain (The Hobbit) · 61
+- [ ] **Q-the_battle_of_five_armies** The Battle of Five Armies (The Hobbit) · 47
+- [ ] **Q-a_shadow_of_the_past** A Shadow of the Past (The Lord of the Rings Standalone) · 53
+- [ ] **Q-a_knife_in_the_dark** A Knife in the Dark (The Lord of the Rings Standalone) · 37
+- [ ] **Q-flight_to_the_ford** Flight to the Ford (The Lord of the Rings Standalone) · 35
+- [ ] **Q-the_ring_goes_south** The Ring Goes South (The Lord of the Rings Standalone) · 53
+- [ ] **Q-journey_in_the_dark** Journey in the Dark (The Lord of the Rings Standalone) · 41
+- [ ] **Q-breaking_of_the_fellowship** Breaking of the Fellowship (The Lord of the Rings Standalone) · 62
+- [ ] **Q-the_urukhai** The Uruk-hai (The Lord of the Rings Standalone) · 44
+- [ ] **Q-helms_deep** Helm's Deep (The Lord of the Rings Standalone) · 47
+- [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 50
+- [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 42
+- [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 29
+- [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 47
+- [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 28
+- [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 21
+- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 60
+- [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 28
+- [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 33
+- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 55
+- [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 2
+
+## 4. The decks on the start screen (0/8)
 
 The ready-made decks, so a game out of the box works best first.
 
@@ -84,7 +131,7 @@ The ready-made decks, so a game out of the box works best first.
 - [ ] **D-defenders_of_gondor** Starter deck: Defenders of Gondor · 15
 - [ ] **D-riders_of_rohan** Starter deck: Riders of Rohan · 24
 
-## 3. Heroes (0/9)
+## 5. Heroes (0/9)
 
 Best known first.
 
@@ -98,7 +145,7 @@ Best known first.
 - [ ] **H-other-a-k** Every other hero A-K · 27
 - [ ] **H-other-l-z** Every other hero L-Z · 16
 
-## 4. Allies, attachments and events (0/28)
+## 6. Allies, attachments and events (0/28)
 
 The cards you build decks with, by sphere.
 
@@ -131,7 +178,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-neutral-events-a-z** Neutral events · 34
 - [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 42
 
-## 5. Quests (0/145)
+## 7. The other quests (0/120)
 
 In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -216,31 +263,6 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-under_the_ash_mountains** Under the Ash Mountains (A Shadow in the East & The Vengeance of Mordor) · 27
 - [ ] **Q-the_land_of_sorrow** The Land of Sorrow (A Shadow in the East & The Vengeance of Mordor) · 28
 - [ ] **Q-the_fortress_of_nurn** The Fortress of Nurn (A Shadow in the East & The Vengeance of Mordor) · 34
-- [ ] **Q-we_must_away_ere_break_of_day** We Must Away, Ere Break of Day (The Hobbit) · 70
-- [ ] **Q-over_the_misty_mountains_grim** Over the Misty Mountains Grim (The Hobbit) · 43
-- [ ] **Q-dungeons_deep_and_caverns_dim** Dungeons Deep and Caverns Dim (The Hobbit) · 50
-- [ ] **Q-flies_and_spiders** Flies and Spiders (The Hobbit) · 43
-- [ ] **Q-the_lonely_mountain** The Lonely Mountain (The Hobbit) · 61
-- [ ] **Q-the_battle_of_five_armies** The Battle of Five Armies (The Hobbit) · 47
-- [ ] **Q-a_shadow_of_the_past** A Shadow of the Past (The Lord of the Rings Standalone) · 53
-- [ ] **Q-a_knife_in_the_dark** A Knife in the Dark (The Lord of the Rings Standalone) · 37
-- [ ] **Q-flight_to_the_ford** Flight to the Ford (The Lord of the Rings Standalone) · 35
-- [ ] **Q-the_ring_goes_south** The Ring Goes South (The Lord of the Rings Standalone) · 53
-- [ ] **Q-journey_in_the_dark** Journey in the Dark (The Lord of the Rings Standalone) · 41
-- [ ] **Q-breaking_of_the_fellowship** Breaking of the Fellowship (The Lord of the Rings Standalone) · 62
-- [ ] **Q-the_urukhai** The Uruk-hai (The Lord of the Rings Standalone) · 44
-- [ ] **Q-helms_deep** Helm's Deep (The Lord of the Rings Standalone) · 47
-- [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 50
-- [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 42
-- [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 29
-- [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 47
-- [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 28
-- [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 21
-- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 60
-- [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 28
-- [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 33
-- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 55
-- [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 2
 - [ ] **Q-the_oath** The Oath (Two-Player Limited Edition Starter) · 18
 - [ ] **Q-the_caves_of_nibindum** The Caves of Nibin-Dûm (Two-Player Limited Edition Starter) · 26
 - [ ] **Q-the_oath_2** The Oath (The Dark of Mirkwood) · 4
@@ -281,7 +303,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_fangs_in_the_dark** Fangs in the Dark (ALeP - The Shire's Reckoning & Fell Summer) · 43
 - [ ] **Q-alep_the_brandywine_pursuit** The Brandywine Pursuit (ALeP - The Shire's Reckoning & Fell Summer) · 65
 
-## 6. Contracts and campaign cards (0/28)
+## 8. Contracts and campaign cards (0/28)
 
 The game has no contracts or campaign mode yet: the first job of each kind includes building that.
 
@@ -314,7 +336,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-the_siege_of_annuminas** Campaign cards, boons and burdens: The Siege of Annuminas · 8
 - [ ] **C-the_treason_of_saruman** Campaign cards, boons and burdens: The Treason of Saruman · 48
 
-## 7. Everything else (0/26)
+## 9. Everything else (0/26)
 
 Cards that no quest in the game uses, by the box they came in.
 

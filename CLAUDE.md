@@ -58,10 +58,11 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 
 ## Next steps
 
-1. **Card automation: work down `CARD-TODO.md`** (Kris's request; "go down the card to-do list"). Run `npm run todo`
+1. **Work down `CARD-TODO.md`** (Kris's request; "go down the LotR to-do list"): game features first (F…: deck builder),
+   then card automation. Run `npm run todo`
    for the next job with just its lines, fix, test, `npm run todo -- done [R…]` to cross it off, commit. Per go, do as
    many jobs as is cheapest in tokens: together when they share code, one when not. Don't read the card data or the
-   whole list. Order: shared rules → starter decks → heroes → other player cards → quests → contracts / campaign → rest.
+   whole list. Order: features → shared rules → The Hobbit and Saga quests → starter decks → heroes → other player cards → other quests → contracts / campaign → rest.
    Being *read* isn't the same as *working*: many triggers never fire and most constant text is ignored, without a
    manual prompt. That is what the shared rules (R…) are for. The checker is `tools/todo.ts`; teach it what you add.
 2. Campaign mode (The Lord of the Rings Saga, campaign logs, boons and burdens).

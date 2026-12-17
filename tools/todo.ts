@@ -2,7 +2,7 @@
 // engine's own reader, so ticks and counts stay honest.
 //   npm run todo                  → the next job(s): just the cards and lines to fix (~25 at a time)
 //   npm run todo -- R3            → one job by its number (add --all for every line)
-//   npm run todo -- done [R3 …]   → recount, cross off finished jobs, rewrite CARD-TODO.md
+//   npm run todo -- done [R3 F4 …] → recount, cross off finished jobs, rewrite CARD-TODO.md
 // Card jobs cross themselves off when nothing is left. Rule jobs (R…) are ticked by naming them after `done`;
 // whatever the checker still finds for a ticked rule moves to the card jobs, so nothing gets lost.
 // Teach the checker what the engine now does: liveEvents() for triggers, LIVE_KEYWORDS and LIVE_TEXT for the rest.
@@ -17,6 +17,24 @@ const FILE = new URL('../CARD-TODO.md', import.meta.url)
 
 /** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
 const HANDLED: Record<string, string> = {}
+
+// ───────── game features Kris asked for: they come before the cards and are ticked by name (`done F4`) ─────────
+const FEATURES: { id: string; title: string; hint: string[] }[] = [
+	{ id: 'F1', title: 'Play two-handed (one person, two decks)', hint: [] },
+	{ id: 'F2', title: 'Bring in decks from RingsDB: paste a link, browse new decks, or upload a deck file', hint: [] },
+	{ id: 'F3', title: 'The Fellowship of the Ring, The Two Towers, The Return of the King (6 quests each) and The Hobbit (6) can all be picked and played', hint: [] },
+	{ id: 'F4', title: 'Deck builder: make and change your own decks', hint: [
+		'Like the Arkham game\'s builder (kbiben29-hue/Arklcg-: src/ui/Builder.tsx, src/data/decks.ts): pick 1-3 heroes, then filter by sphere, type, cost and box; your deck shown as cards; save, rename, copy and edit (imported decks too).',
+		'Rules check: 50+ cards, 3 copies at most or the card\'s own limit, different heroes, and a warning for cards your heroes\' spheres can\'t pay for.',
+		'The pool must have the player cards of the Saga boxes (The Black Riders, The Road Darkens, The Treason of Saruman, The Land of Shadow, The Flame of the West, The Mountain of Fire) and both Hobbit boxes, the Fellowship and Baggins heroes included. Test that.',
+		'Opens from "Choose a deck" for either hand of a two-handed game. Tap the cards themselves, no text buttons; clear of the notch.',
+	] },
+	{ id: 'F5', title: 'Deck builder: build a deck for you, for the quest you\'re playing', hint: [
+		'Like Arkham Deck Helper (kbiben29-hue/arkham-deck-helper: js/build.js, builder-ui.js, campaign.js): tick the boxes you own once (remembered), pick the quest and a hero or a play style, then auto-build or be walked through it card by card.',
+		'Reads that quest\'s encounter cards to see what it throws at you (threat, enemies, locations, treacheries) and offers a few different decks, not only the popular cards.',
+		'Two-handed: can build two decks that work together, with no hero in both. Must cover all 18 Saga quests and the 6 Hobbit quests. Needs F4.',
+	] },
+]
 
 // ───────── shared rules: one engine change covers many cards ─────────
 // `on`: the kind of problem; `re`: which texts belong to the job (first match wins, in this order).
@@ -150,8 +168,9 @@ const old = existsSync(FILE) ? readFileSync(FILE, 'utf8') : ''
 const args = process.argv.slice(2)
 const finishing = args[0] === 'done'
 /** shared rules that are crossed off */
-const ticked = new Set([...old.matchAll(/^- \[x\] \*\*(R\d+)\*\*/gm)].map((m) => m[1]))
-if (finishing) for (const id of args.slice(1)) if (R.some((r) => r.id === id.toUpperCase())) ticked.add(id.toUpperCase())
+const byName = (id: string) => [...R, ...FEATURES].some((r) => r.id === id.toUpperCase())
+const ticked = new Set([...old.matchAll(/^- \[x\] \*\*([RF]\d+)\*\*/gm)].map((m) => m[1]))
+if (finishing) for (const id of args.slice(1)) if (byName(id)) ticked.add(id.toUpperCase())
 interface Job { id: string; part: string; title: string; hint?: string; list: Problem[]; rule?: boolean; waits: string[] }
 /** The same card in two boxes is one job: card id → the first printing. */
 const same = new Map<string, CardDef>()
@@ -171,7 +190,7 @@ const ALL: CardDef[] = []
 }
 const found = new Map(ALL.map((c) => [c.id, problems(c)]))
 const loose = (p: Problem) => !p.rule || ticked.has(p.rule)
-const jobs: Job[] = R.map((r) => ({ id: r.id, part: 'R', title: r.title, hint: r.hint, list: [...found.values()].flat().filter((p) => p.rule === r.id), rule: true, waits: [] }))
+const jobs: Job[] = [...FEATURES.map((f) => ({ id: f.id, part: 'F', title: f.title, hint: f.hint.join('\n  - '), list: [], waits: [] }) as Job), ...R.map((r) => ({ id: r.id, part: 'R', title: r.title, hint: r.hint, list: [...found.values()].flat().filter((p) => p.rule === r.id), rule: true, waits: [] }) as Job)]
 const used = new Set<string>()
 const add = (id: string, part: string, title: string, cards: CardDef[]) => {
 	const cs = cards.filter((c, i) => !used.has(c.id) && cards.indexOf(c) === i)
@@ -207,12 +226,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 	for (const [t, name] of [['Ally', 'allies'], ['Attachment', 'attachments'], ['Event', 'events']])
 		for (const s of sp === 'Neutral' ? ['A-Z'] : HALF) add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))
 add('P-rest', 'P', 'Baggins, Fellowship, player side quests and the rest', player)
-// 4. the quests, in the order the game lists them
-for (const b of BOXES)
+// 4. the quests: The Hobbit and the Saga first (Kris), then in the order the game lists them
+const FIRST = /^(The Hobbit|The Lord of the Rings)/
+for (const b of [...BOXES.filter((b) => FIRST.test(b.name)), ...BOXES.filter((b) => !FIRST.test(b.name))])
 	b.quests.forEach((q) => {
 		const ids = ['normal', 'easy', 'nightmare'].flatMap((m) => (q.modes[m] ? inDeck(q.modes[m]) : []))
 		const nid = `Q-${slug(q.name)}`
-		add(jobs.some((j) => j.id === nid) ? `${nid}_2` : nid, 'Q', `${q.name.replace(/^ALeP /, '')} (${b.name})`, ids.filter((c) => !campaign(c) && c.back !== 'player'))
+		add(jobs.some((j) => j.id === nid) ? `${nid}_2` : nid, FIRST.test(b.name) ? 'S' : 'Q', `${q.name.replace(/^ALeP /, '')} (${b.name})`, ids.filter((c) => !campaign(c) && c.back !== 'player'))
 	})
 const packs = [...new Set(ALL.map((c) => c.pack))].sort()
 // 5. contracts, campaign mode and what is left, by box
@@ -230,33 +250,36 @@ if (finishing)
 			if (j.list.length) console.log(`${j.id}: the checker still finds ${j.list.length} line(s); they now count under their cards.`)
 		} else if (j.list.length) console.log(`${j.id} still has ${j.list.length} line(s) left, so it stays open (npm run todo -- ${j.id}).`)
 	}
-const isDone = (j: Job) => (j.rule ? ticked.has(j.id) || !j.list.length : !j.list.length && !j.waits.length)
+const isDone = (j: Job) => (j.part === 'F' ? ticked.has(j.id) : j.rule ? ticked.has(j.id) || !j.list.length : !j.list.length && !j.waits.length)
 const PARTS: [string, string, string][] = [
-	['R', '1. Shared rules', 'One engine change each, and every card that uses the rule starts working. The number is how many card lines it covers.'],
-	['D', '2. The decks on the start screen', 'The ready-made decks, so a game out of the box works best first.'],
-	['H', '3. Heroes', 'Best known first.'],
-	['P', '4. Allies, attachments and events', 'The cards you build decks with, by sphere.'],
-	['Q', '5. Quests', 'In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).'],
-	['C', '6. Contracts and campaign cards', 'The game has no contracts or campaign mode yet: the first job of each kind includes building that.'],
-	['M', '7. Everything else', 'Cards that no quest in the game uses, by the box they came in.'],
+	['F', '1. Game features', 'These come first.'],
+	['R', '2. Shared rules', 'One engine change each, and every card that uses the rule starts working. The number is how many card lines it covers.'],
+	['S', '3. The Hobbit and the Lord of the Rings trilogy', 'Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).'],
+	['D', '4. The decks on the start screen', 'The ready-made decks, so a game out of the box works best first.'],
+	['H', '5. Heroes', 'Best known first.'],
+	['P', '6. Allies, attachments and events', 'The cards you build decks with, by sphere.'],
+	['Q', '7. The other quests', 'In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).'],
+	['C', '8. Contracts and campaign cards', 'The game has no contracts or campaign mode yet: the first job of each kind includes building that.'],
+	['M', '9. Everything else', 'Cards that no quest in the game uses, by the box they came in.'],
 ]
+jobs.sort((a, b) => PARTS.findIndex(([p]) => p === a.part) - PARTS.findIndex(([p]) => p === b.part))
 const open = ALL.filter((c) => found.get(c.id)!.length).length
 function render() {
 	const o = [
-		'# Card automation to-do list',
+		'# To-do list',
 		'',
-		'Tell Claude: **"go down the LotR card to-do list"**. It does the next open job, crosses it off and stops. How many jobs at a time is whatever uses the fewest tokens.',
+		'Tell Claude: **"go down the LotR to-do list"**. It does the next open job, crosses it off and stops. How many jobs at a time is whatever uses the fewest tokens.',
 		'',
-		'The numbers are how many lines of card text are left in that job.',
+		'The game features come first, then the cards. The numbers are how many lines of card text are left in that job.',
 		'',
 		`**${jobs.filter(isDone).length} of ${jobs.length} jobs done. ${ALL.length - open} of ${ALL.length} cards (${Math.round((100 * (ALL.length - open)) / ALL.length)}%) need nothing more.**`,
 		'',
 		'For Claude, each time:',
 		'',
-		'1. `npm run todo` prints the next job with only the lines to fix. Don\'t read the card data or this whole file.',
-		'2. Fix them in `src/engine/dsl.ts` / `text.ts` / `engine.ts`, preferring a general pattern over one card\'s wording. Add a test.',
+		'1. `npm run todo` prints the next job with only what it needs. Don\'t read the card data or this whole file.',
+		'2. Cards: fix them in `src/engine/dsl.ts` / `text.ts` / `engine.ts`, preferring a general pattern over one card\'s wording. Add a test.',
 		'3. `npm test` (it also plays every scenario with the bot).',
-		'4. `npm run todo -- done` (add the number for a shared rule: `-- done R3`). It recounts and crosses off. Never tick by hand.',
+		'4. `npm run todo -- done` (add the number for a feature or shared rule: `-- done F4`). It recounts and crosses off. Never tick by hand.',
 		'5. Commit this file with the code and push.',
 		'6. How many per go (Kris\'s request): whatever is cheapest in tokens. Do jobs together when they touch the same code or text (say which and why); do a single one when the next needs different code to be read.',
 		'',
@@ -271,13 +294,14 @@ function render() {
 		o.push('', `## ${title} (${js.filter(isDone).length}/${js.length})`, '', sub, '')
 		for (const j of js) {
 			const d = isDone(j)
-			o.push(`- [${d ? 'x' : ' '}] **${j.id}** ${d ? `~~${j.title}~~` : j.title}${d ? '' : j.list.length ? ` · ${j.list.length}` : ' · only needs the shared rules'}`)
+			o.push(`- [${d ? 'x' : ' '}] **${j.id}** ${d ? `~~${j.title}~~` : j.title}${d || j.part === 'F' ? '' : j.list.length ? ` · ${j.list.length}` : ' · only needs the shared rules'}`)
 			if (j.hint && !d) o.push(`  - ${j.hint}`)
 		}
 	}
 	return o.join('\n') + '\n'
 }
 function show(j: Job, max: number) {
+	if (j.part === 'F') return console.log(`\n${j.id} ${j.title}\n  - ${j.hint}`)
 	console.log(`\n${j.id} ${j.title} (${j.list.length} to fix)${j.hint ? `\n  ${j.hint}` : ''}`)
 	if (j.rule) {
 		// many cards share a wording: show each wording once with a count
@@ -296,7 +320,7 @@ function show(j: Job, max: number) {
 }
 if (finishing) {
 	writeFileSync(FILE, render())
-	const next = jobs.find((j) => !isDone(j) && j.list.length)
+	const next = jobs.find((j) => !isDone(j) && (j.list.length || j.part === 'F'))
 	console.log(`CARD-TODO.md: ${jobs.filter(isDone).length}/${jobs.length} jobs done. Next: ${next ? `${next.id} ${next.title}` : 'nothing, all done!'}`)
 } else if (args[0] && !args[0].startsWith('--')) {
 	const j = jobs.find((j) => j.id.toLowerCase() === args[0].toLowerCase())
@@ -305,6 +329,11 @@ if (finishing) {
 } else {
 	let n = 0
 	for (const j of jobs) {
+		if (j.part === 'F' && !isDone(j)) {
+			show(j, 0)
+			n = 1
+			break
+		}
 		if (isDone(j) || !j.list.length) continue
 		if (n && (j.rule || n + j.list.length > 25)) break
 		show(j, 40)
