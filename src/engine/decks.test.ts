@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { card, CARDS, parseDeckFile, ringsDeck, starterDeck } from '../data/data'
+import { deckIdeas, deckPair, questProfile } from '../data/autobuild'
+import { BOXES, card, CARDS, parseDeckFile, ringsDeck, starterDeck } from '../data/data'
 import { cardPool, cardProblem, checkDeck, heroProblem, HOBBIT_PACKS, isSagaHero, poolPacks, SAGA_PACKS } from '../data/builder'
 import { intentPlayer } from '../net/online'
 import { newGame } from './engine'
@@ -69,4 +70,35 @@ test('Saga quests: a deck that brings Frodo (Fellowship) does not get him twice'
 	const g = newGame({ seed: 1, scenario: 'Q0B.01', mode: 'normal', players: [{ name: 'A', deck: { ...d, heroes: [...d.heroes.slice(0, 2), frodo] } }] })
 	assert.equal(Object.values(g.inst).filter((i) => card(i.id).name === 'Frodo Baggins').length, 1)
 	assert.equal(g.players[0].heroes.length, 2)
+})
+
+test('decks built for a quest: legal, different, for every Saga and Hobbit quest; a pair shares no hero', () => {
+	const keys = BOXES.filter((b) => /^The Hobbit$|Lord of the Rings Standalone/.test(b.name)).flatMap((b) => b.quests.map((q) => q.modes.normal))
+	assert.equal(keys.length, 24)
+	for (const quest of keys) {
+		const ideas = deckIdeas({ quest, owned: null })
+		assert.equal(ideas.length, 4, quest)
+		const given = questProfile(quest).dealt
+		assert.ok(given.length, `${quest} deals a hero`)
+		for (const { deck, plan } of ideas) {
+			assert.deepEqual(checkDeck(deck).errors, [], `${quest} ${plan.k}`)
+			assert.deepEqual(checkDeck(deck).unpayable, [], `${quest} ${plan.k}`)
+			for (const h of deck.heroes) assert.ok(!given.includes(card(h).name), `${quest}: ${card(h).name} is dealt by the quest`)
+		}
+		assert.equal(new Set(ideas.map((i) => i.deck.heroes.slice().sort().join())).size, 4, `${quest}: different heroes`)
+	}
+	const [a, b] = deckPair({ quest: keys[0], owned: null })
+	const names = (d: { heroes: string[] }) => d.heroes.map((h) => card(h).name)
+	assert.ok(!names(a.deck).some((x) => names(b.deck).includes(x)))
+	assert.deepEqual([checkDeck(a.deck).errors, checkDeck(b.deck).errors], [[], []])
+})
+
+test('decks built for you only use your boxes and keep the hero you asked for', () => {
+	const core = cardPool().filter((x) => x.packs.includes('Core Set')).map((x) => x.c.id)
+	const gimli = cardPool().find((x) => x.c.name === 'Gimli' && x.c.type === 'Hero' && x.packs.includes('Core Set'))!.c.id
+	for (const { deck } of deckIdeas({ quest: 'Q01.1', owned: ['Core Set'], heroes: [gimli] })) {
+		assert.ok(deck.heroes.includes(gimli))
+		for (const id of [...deck.heroes, ...deck.cards]) assert.ok(core.includes(id), card(id).name)
+		assert.deepEqual(checkDeck(deck).errors, [])
+	}
 })

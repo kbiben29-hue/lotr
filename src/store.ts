@@ -59,3 +59,7 @@ export function saveDeck(d: PlayerDeck): boolean {
 	return write(DECKS, all)
 }
 export const deleteDeck = (id: string) => write(DECKS, loadDecks().filter((x) => x.id !== id))
+
+/** Boxes the player owns, for the decks the game builds (null = every box). */
+export const loadOwned = (): string[] | null => read<string[] | null>('lotr.owned', null)
+export const saveOwned = (v: string[] | null) => write('lotr.owned', v)

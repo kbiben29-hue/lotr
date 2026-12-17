@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**4 of 272 jobs done. 198 of 5246 cards (4%) need nothing more.**
+**5 of 272 jobs done. 198 of 5246 cards (4%) need nothing more.**
 
 For Claude, each time:
 
@@ -20,7 +20,7 @@ For Claude, each time:
 - A shared rule too big for one go: do the most common wordings first (they are listed first), update the checker and leave it open with the smaller number.
 - The checker sees text the game skips. It can't see text that is read wrongly, so the tests matter.
 
-## 1. Game features (4/5)
+## 1. Game features (5/5)
 
 These come first.
 
@@ -28,10 +28,7 @@ These come first.
 - [x] **F2** ~~Bring in decks from RingsDB: paste a link, browse new decks, or upload a deck file~~
 - [x] **F3** ~~The Fellowship of the Ring, The Two Towers, The Return of the King (6 quests each) and The Hobbit (6) can all be picked and played~~
 - [x] **F4** ~~Deck builder: make and change your own decks~~
-- [ ] **F5** Deck builder: build a deck for you, for the quest you're playing
-  - Like Arkham Deck Helper (kbiben29-hue/arkham-deck-helper: js/build.js, builder-ui.js, campaign.js): tick the boxes you own once (remembered), pick the quest and a hero or a play style, then auto-build or be walked through it card by card.
-  - Reads that quest's encounter cards to see what it throws at you (threat, enemies, locations, treacheries) and offers a few different decks, not only the popular cards.
-  - Two-handed: can build two decks that work together, with no hero in both. Must cover all 18 Saga quests and the 6 Hobbit quests. Needs F4.
+- [x] **F5** ~~Deck builder: build a deck for you, for the quest you're playing~~
 
 ## 2. Shared rules (0/23)
 

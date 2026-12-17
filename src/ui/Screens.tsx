@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BOXES, card, CODES, DECKS, parseDeckFile, ringsDeck, starterDeck, STARTERS, type PlayerDeck } from '../data/data'
 import { cardImg, HandCard } from './Card'
+import { AutoBuild } from './AutoBuild'
 import { Builder } from './Builder'
 import { checkDeck } from '../data/builder'
 import { newDeckId, type SavedGame } from '../store'
@@ -107,6 +108,16 @@ export function NewGame({ decks, onSaveDeck, onDeleteDeck, onStart, onBack }: { 
 				decks={decks}
 				onSaveDeck={onSaveDeck}
 				onDeleteDeck={onDeleteDeck}
+				quest={key ?? undefined}
+				taken={players.slice(0, count).flatMap((p, k) => (k === choosing || !p.deck ? [] : p.deck.heroes.map((h) => card(h).name)))}
+				onPickBoth={
+					style === 'twoHanded'
+						? (a, b) => {
+								setPlayers(players.map((p, k) => (k === 0 ? { ...p, deck: a } : k === 1 ? { ...p, deck: b } : p)))
+								setChoosing(null)
+							}
+						: undefined
+				}
 				onPick={(d) => {
 					setPlayers(players.map((p, k) => (k === choosing ? { ...p, deck: d } : p)))
 					setChoosing(null)
@@ -251,7 +262,8 @@ export function ringsUrls(input: string): string[] {
 }
 
 /** Decks: pick one for a game (onPick), or just look after them (from the home screen). */
-export function DeckPicker({ decks, onSaveDeck, onDeleteDeck, onPick, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => boolean; onDeleteDeck: (id: string) => void; onPick?: (d: PlayerDeck) => void; onBack: () => void }) {
+export function DeckPicker({ decks, onSaveDeck, onDeleteDeck, onPick, onPickBoth, quest, taken, onBack }: { quest?: string; taken?: string[]; onPickBoth?: (a: PlayerDeck, b: PlayerDeck) => void; decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => boolean; onDeleteDeck: (id: string) => void; onPick?: (d: PlayerDeck) => void; onBack: () => void }) {
+	const [auto, setAuto] = useState(false)
 	const [building, setBuilding] = useState<PlayerDeck | null>(null)
 	const freeName = (base: string) => {
 		let k = 1
@@ -264,7 +276,7 @@ export function DeckPicker({ decks, onSaveDeck, onDeleteDeck, onPick, onBack }: 
 	const [busy, setBusy] = useState(false)
 	const [msg, setMsg] = useState('')
 	const [look, setLook] = useState<PlayerDeck | null>(null)
-	useEffect(() => void window.scrollTo(0, 0), [look, building])
+	useEffect(() => void window.scrollTo(0, 0), [look, building, auto])
 	const [browse, setBrowse] = useState<{ id: number; name: string; heroes: string[]; user?: string; likes?: number; raw: Parameters<typeof ringsDeck>[0] }[] | null>(null)
 	const upload = async (f: File | undefined) => {
 		if (!f) return
@@ -350,6 +362,24 @@ export function DeckPicker({ decks, onSaveDeck, onDeleteDeck, onPick, onBack }: 
 				onSave={(d) => (d.heroes.length || d.cards.length || decks.some((x) => x.id === d.id) ? onSaveDeck(d) : true)}
 				onUse={onPick}
 				onBack={() => setBuilding(null)}
+			/>
+		)
+	if (auto)
+		return (
+			<AutoBuild
+				quest={quest}
+				taken={taken}
+				onSave={(d) => {
+					const c = copy(d, d.name)
+					return onSaveDeck(c) ? c : null
+				}}
+				onPlay={onPick}
+				onPlayBoth={onPickBoth}
+				onEdit={(d) => {
+					setAuto(false)
+					setBuilding(d)
+				}}
+				onBack={() => setAuto(false)}
 			/>
 		)
 	if (look)
@@ -438,6 +468,9 @@ export function DeckPicker({ decks, onSaveDeck, onDeleteDeck, onPick, onBack }: 
 			</div>
 			<button className="primary big" onClick={() => setBuilding({ id: newDeckId(), name: freeName('My deck'), heroes: [], cards: [], from: 'mine' })}>
 				🛠 Build a new deck
+			</button>
+			<button className="big" onClick={() => setAuto(true)}>
+				✨ Build one for me
 			</button>
 			{decks.length > 0 && (
 				<section>

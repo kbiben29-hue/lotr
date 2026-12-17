@@ -27,6 +27,9 @@ players on one device, with the rules run by the game. It's a fan project with n
   to add them, filtered by sphere, type, cost, box or any words on the card. It checks the rules (50 cards, copy
   limits, different heroes) and warns about cards your heroes can't pay for. Every change is saved; rename, copy,
   change or delete your decks, imported ones too.
+- **Build one for me**: tell it which boxes you own (once), pick the quest and, if you like, a hero or a play style. It
+  reads that quest's encounter cards and offers a few different decks, two decks that work together for two-handed
+  play, or a step-by-step walk through building one.
 - **A round follows the rulebook**, phase by phase:
   - resource (1 resource per hero, draw 1) and planning (play allies, attachments and events, paid from heroes of
     the right sphere — drag a card from your hand onto the table, or onto the card to attach it to);

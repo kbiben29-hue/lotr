@@ -30,6 +30,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   treasures / contracts / player side quests), `poolPacks()`, `checkDeck()`, `copyLimit()`, `cardProblem()`,
   `heroProblem()`. `src/ui/Builder.tsx` is the screen; `DeckPicker` opens it. Decks have an `id` (store.ts);
   `from: 'mine'` = made or changed in the builder, so importing the same deck again doesn't overwrite it.
+- `src/data/autobuild.ts` — “Build one for me”: `questProfile()` reads a quest's encounter cards (compared with the average
+  quest), `rolesOf()` what a card does, `PLANS`, `deckIdeas()`, `deckPair()` (two-handed), `suggest()` / `fillDeck()` (the
+  walk-through, `STEPS`). `src/ui/AutoBuild.tsx` is the screen; owned boxes are in localStorage `lotr.owned`.
 - RingsDB's “(MotK)” rows share an ally's octgnid; `build-game-data.mjs` skips them. Saga / Hobbit quests deal their own
   Fellowship / Baggins hero: `startingHeroes()` in engine.ts drops a deck's copy.
 - `src/engine/text.ts` — `abilities()`: splits card text into Action / Response / Forced / When Revealed / Travel /
