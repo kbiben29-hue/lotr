@@ -4,7 +4,7 @@ import { card, n, sideOf, type Side } from '../data/data'
 import { attachments, hasKw, isEnemyType, matches, sideDef, stat } from './engine'
 import { readConstant, type Act, type Amount, type Count, type Eff, type Rule, type StatKey } from './constants'
 import type { Filter } from './dsl'
-import { abilities, sentences, type Ability } from './text'
+import { abilities, plain, sentences, type Ability } from './text'
 import type { Game } from './types'
 
 const memo = new WeakMap<Side, Rule[]>()
@@ -25,7 +25,15 @@ export function rulesOf(s: Side): Rule[] {
 						for (const e of r.eff) if (e.e === 'text') add(e.text, rule.cond, rule.t)
 					}
 	}
-	if (s.text && s.type !== 'Event' && s.type !== 'Rules') add(s.text, [])
+	if (s.text && s.type !== 'Event' && s.type !== 'Rules') {
+		add(s.text, [])
+		// '(Counts as a Condition attachment with the text: "Attached hero …")'
+		for (const m of plain(s.text).replace(/(text:?,?) '((?:[^']|'(?=[a-z]))+)'/gi, '$1 "$2"').matchAll(/counts as an? [\w ,]+ attachment with the text:?,? "([^"]+)"/gi)) {
+			const cond: Rule['cond'] = [{ x: { c: 'zone', t: 'self', z: 'attached' } }]
+			out.push({ cond, t: 'self', eff: [{ e: 'text', text: m[1] }] })
+			add(m[1], cond)
+		}
+	}
 	memo.set(s, out)
 	return out
 }
@@ -71,6 +79,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return i?.progress ?? 0
 		case 'questProgress':
 			return g.quest != null ? g.inst[g.quest]?.progress ?? 0 : 0
+		case 'questRes':
+			return g.quest != null ? g.inst[g.quest]?.res ?? 0 : 0
 		case 'hand':
 			return g.players[youOf(g, src)]?.hand.length ?? 0
 		case 'firstHand':

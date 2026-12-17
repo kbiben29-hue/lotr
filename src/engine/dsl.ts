@@ -258,7 +258,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^look at the top card of the encounter deck(?:\. you may (?:move|put|place) (?:that card|it) (?:on|to) the bottom of the (?:encounter )?deck)?$/i, (m) => ({ s: 'peekEnc', n: 1, mayBottom: /bottom/i.test(m[0]) })],
 	[/^look at the top (\w+) cards of the encounter deck$/i, (m) => ({ s: 'peekEnc', n: num(m[1]) ?? 1, mayBottom: false })],
 	[/^(?:players cannot|the players, as a group, cannot|players may not|once there are no enemies in play)\b.*$/i, (m) => ({ s: 'note', text: `Remember: ${m[0]}.` })],
-	[/^\(counts as an? \w+ attachment with the text:.*\)$/i, () => ({ s: 'note', text: '' })],
+	// the text itself is read by rules.ts once the card is attached
+	[/^\(?counts as an? [\w ,]+ attachment with the text:?,? .*\)?$/i, () => ({ s: 'note', text: '' })],
 	[/^\(the chosen character does not ready\.?\)$/i, () => ({ s: 'note', text: '' })],
 	[/^each player reveals (?:1|one|an) cards? from the top of the encounter deck,? and adds it to the staging area$/i, () => ({ s: 'reveal', n: 1, perPlayer: true })],
 	[/^reveal (\w+) (?:additional )?(?:encounter )?cards?(?: from the encounter deck)?(?: per player)?(?:,)? and add (?:them|it) to the staging area$/i, (m) => ({ s: 'reveal', n: num(m[1]) ?? 1, perPlayer: /per player/i.test(m[0]) })],

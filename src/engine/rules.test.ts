@@ -98,3 +98,16 @@ test('Secrecy makes a card cheaper at 20 threat or less', () => {
 	void cantPlay
 	void hasKw
 })
+
+test('Caught in a Web: the text in quotes works once it is attached', () => {
+	const g = table()
+	const a = hero(g, 'Aragorn')
+	const id = Object.values(CARDS).find((c) => c.type === 'Treachery' && /Counts as a Condition attachment with the text: "Attached (hero|character) gets -\d/.test(plain(c.text)))!.id
+	const s = /gets -(\d) \[(\w+)\]/.exec(plain(card(id).text))!
+	const k = ({ willpower: 'will', attack: 'atk', defense: 'def' } as const)[s[2] as 'attack']
+	const was = stat(g, a, k)
+	const u = put(g, id, 'attached', null, a)
+	assert.equal(stat(g, a, k), Math.max(0, was - Number(s[1])))
+	g.inst[u].zone = 'staging'
+	assert.equal(stat(g, a, k), was)
+})

@@ -12,7 +12,7 @@ export interface Amount {
 	of?: Count
 }
 export type Count =
-	| { o: 'players' | 'stage' | 'activeThreat' | 'res' | 'hostRes' | 'damage' | 'progress' | 'questProgress' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
+	| { o: 'players' | 'stage' | 'activeThreat' | 'res' | 'hostRes' | 'damage' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
@@ -43,7 +43,7 @@ export type Eff =
 	/** An enemy that engages the first player by itself. */
 	| { e: 'engageFirst' }
 export type Cond =
-	| { c: 'zone'; t: Target; z: 'staging' | 'active' | 'play' | 'victory' | 'engaged' | 'quest' }
+	| { c: 'zone'; t: Target; z: 'attached' | 'staging' | 'active' | 'play' | 'victory' | 'engaged' | 'quest' }
 	| { c: 'is'; t: Target; f: Filter }
 	| { c: 'state'; t: Target; s: 'attacking' | 'defending' | 'questing' | 'exhausted' | 'ready' | 'damaged' }
 	| { c: 'count'; of: Count; op: '>=' | '<=' | '='; n: number }
@@ -102,6 +102,7 @@ export function count(s0: string): Count | null {
 	if (/^resources? (?:on|in) attached hero(?:'s)?(?: resource)?(?: pool)?$/i.test(s)) return { o: 'hostRes' }
 	if (/^(?:point of )?damage(?: tokens?)? (?:on (?:~|it|him|her)|here)$/i.test(s)) return { o: 'damage' }
 	if (/^(?:the amount of )?progress(?: tokens?)? (?:on (?:~|it|this (?:stage|quest))|here)$/i.test(s)) return { o: 'progress' }
+	if (/^resources?(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questRes' }
 	if (/^progress(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questProgress' }
 	if (/^cards? in your hand$/i.test(s)) return { o: 'hand' }
 	if (/^cards? in the first player's hand$/i.test(s)) return { o: 'firstHand' }
@@ -354,6 +355,7 @@ export function readConstant(sentence: string, name: string): Rule[] | null {
 }
 function read(t: string, cond: C[]): Rule[] | null {
 	let m: RegExpExecArray | null
+	if (/^while attached(?: to .+?)?, (?:~ )?counts as an? /i.test(t)) t = t.replace(/^while attached(?: to .+?)?, /i, '')
 	if ((m = /^(?:While|If|As long as) /i.exec(t))) {
 		// the condition ends at one of the commas
 		for (let i = t.indexOf(', '); i > 0; i = t.indexOf(', ', i + 2)) {
@@ -370,6 +372,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 		}
 		return null
 	}
+	if (/^(?:while attached(?: to .+?)?, )?(?:~ )?counts as an? [\w ,]+ attachment with the text:?,? ["'].+$/i.test(t)) return [{ cond: [], t: 'self', eff: [] }]
 	const one = (tg: Rule['t'], eff: Eff[], more: Partial<Rule> = {}): Rule[] => [{ cond, t: tg, eff, ...more }]
 	if ((m = /^X is (.+)$/.exec(t))) {
 		const x = amount(m[1])
