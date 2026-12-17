@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { newGame, migrate, tryApply } from './engine/engine'
 import type { Game, Intent } from './engine/types'
 import { Board } from './ui/Board'
-import { Home, NewGame, type NewGameSetup } from './ui/Screens'
+import { DeckPicker, Home, NewGame, type NewGameSetup } from './ui/Screens'
 import { JoinScreen, Lobby } from './ui/Online'
 import { useLongPress } from './ui/look'
 import { card, type PlayerDeck } from './data/data'
 import { cardImg } from './ui/Card'
-import { deleteGame, loadDecks, loadGames, saveDeck, saveGame, type SavedGame } from './store'
+import { deleteDeck, deleteGame, loadDecks, loadGames, saveDeck, saveGame, type SavedGame } from './store'
 import { hostGame, joinGame, newGameCode, type Conn, type Host } from './net/transport'
 import { clearJoinFromUrl, intentPlayer, isGuestMsg, isHostMsg, joinCodeFromUrl, joinLink, type HostMsg } from './net/online'
 
@@ -27,7 +27,7 @@ function LookLayer() {
 	)
 }
 
-type Screen = { s: 'home' } | { s: 'new' } | { s: 'game'; id: string } | { s: 'lobby'; code: string } | { s: 'join'; code: string }
+type Screen = { s: 'home' } | { s: 'new' } | { s: 'decks' } | { s: 'game'; id: string } | { s: 'lobby'; code: string } | { s: 'join'; code: string }
 
 export default function App() {
 	const [games, setGames] = useState<SavedGame[]>(() => loadGames())
@@ -257,17 +257,26 @@ export default function App() {
 		setScreen({ s: 'home' })
 	}
 
+	const keepDeck = (d: PlayerDeck) => {
+		const ok = saveDeck(d)
+		setDecks(loadDecks())
+		return ok
+	}
+	const dropDeck = (id: string) => {
+		deleteDeck(id)
+		setDecks(loadDecks())
+	}
+
 	const online = current?.online
 	return (
 		<>
-			{screen.s === 'home' && <Home games={games} onNew={() => setScreen({ s: 'new' })} onOpen={(id) => (setHistory([]), setScreen({ s: 'game', id }))} onDelete={(id) => (deleteGame(id), setGames(loadGames()))} />}
+			{screen.s === 'home' && <Home games={games} onNew={() => setScreen({ s: 'new' })} onDecks={() => setScreen({ s: 'decks' })} onOpen={(id) => (setHistory([]), setScreen({ s: 'game', id }))} onDelete={(id) => (deleteGame(id), setGames(loadGames()))} />}
+			{screen.s === 'decks' && <DeckPicker decks={decks} onSaveDeck={keepDeck} onDeleteDeck={dropDeck} onBack={() => setScreen({ s: 'home' })} />}
 			{screen.s === 'new' && (
 				<NewGame
 					decks={decks}
-					onSaveDeck={(d) => {
-						saveDeck(d)
-						setDecks(loadDecks())
-					}}
+					onSaveDeck={keepDeck}
+					onDeleteDeck={dropDeck}
 					onStart={start}
 					onBack={() => setScreen({ s: 'home' })}
 				/>
@@ -290,10 +299,8 @@ export default function App() {
 					status={netStatus}
 					busy={busy}
 					decks={decks}
-					onSaveDeck={(d) => {
-						saveDeck(d)
-						setDecks(loadDecks())
-					}}
+					onSaveDeck={keepDeck}
+					onDeleteDeck={dropDeck}
 					onJoin={(name, deck) => connectAsGuest(screen.code, deck, name)}
 					onCancel={() => {
 						clearJoinFromUrl()

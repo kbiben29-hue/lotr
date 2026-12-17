@@ -248,6 +248,15 @@ function checkDeaths(g: Game) {
 
 // ───────────────────────────── setup ─────────────────────────────
 
+/**
+ * The Saga and Hobbit quests deal their own Fellowship / Baggins hero (Frodo, Aragorn, Bilbo) to the first player.
+ * A deck that brings a copy of that hero too doesn't get it twice.
+ */
+function startingHeroes(ids: string[], dealt: [string, number, string][], p: number): string[] {
+	const given = new Set(dealt.map(([id]) => card(id)).filter((c) => c.type === 'Hero').map((c) => c.name))
+	const own = ids.filter((id) => !(/^(Fellowship|Baggins)$/.test(card(id).sphere ?? '') && given.has(card(id).name)))
+	return own.length || p === 0 ? own : ids
+}
 export function newGame(s: GameSetup): Game {
 	const g: Game = {
 		v: 1,
@@ -278,9 +287,9 @@ export function newGame(s: GameSetup): Game {
 	const sc = DECKS[s.scenario]
 	log(g, `${sc?.label ?? s.scenario} (${s.mode}) — ${s.players.length} player${s.players.length === 1 ? '' : 's'}.`)
 	s.players.forEach((sp, p) => {
-		const P: Player = { name: sp.name, deckName: sp.deck.name, deck: shuffle(sp.deck.cards, g.rng), hand: [], discard: [], threat: 0, heroes: sp.deck.heroes.slice() }
+		const P: Player = { name: sp.name, deckName: sp.deck.name, deck: shuffle(sp.deck.cards, g.rng), hand: [], discard: [], threat: 0, heroes: startingHeroes(sp.deck.heroes, sc?.cards ?? [], p) }
 		g.players.push(P)
-		for (const id of sp.deck.heroes) {
+		for (const id of startingHeroes(sp.deck.heroes, sc?.cards ?? [], p)) {
 			const uid = addInst(g, id, 'play', p, p)
 			P.threat += n(card(id).cost)
 			if (s.mode === 'easy') g.inst[uid].res += 1

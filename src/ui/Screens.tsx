@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BOXES, card, CODES, DECKS, parseDeckFile, ringsDeck, starterDeck, STARTERS, type PlayerDeck } from '../data/data'
 import { cardImg, HandCard } from './Card'
-import type { SavedGame } from '../store'
+import { Builder } from './Builder'
+import { checkDeck } from '../data/builder'
+import { newDeckId, type SavedGame } from '../store'
 
 // ───────────────────────────── home ─────────────────────────────
 
-export function Home({ games, onNew, onOpen, onDelete }: { games: SavedGame[]; onNew: () => void; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
+export function Home({ games, onNew, onDecks, onOpen, onDelete }: { games: SavedGame[]; onNew: () => void; onDecks: () => void; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
 	return (
 		<div className="screen home">
 			<header className="hero">
@@ -16,6 +18,9 @@ export function Home({ games, onNew, onOpen, onDelete }: { games: SavedGame[]; o
 			</header>
 			<button className="primary big" onClick={onNew}>
 				⚔ New game
+			</button>
+			<button className="big" onClick={onDecks}>
+				🂠 My decks
 			</button>
 			{games.length > 0 && (
 				<section className="panel">
@@ -68,7 +73,7 @@ const STYLES: { k: PlayStyle; label: string; text: string }[] = [
 const MODES: ('easy' | 'normal' | 'nightmare')[] = ['easy', 'normal', 'nightmare']
 const MODE_TEXT = { easy: 'Easy: the scenario without its nastiest encounter cards, and each hero starts with 1 extra resource.', normal: 'The standard game.', nightmare: 'Nightmare: the scenario plus its Nightmare deck.' }
 
-export function NewGame({ decks, onSaveDeck, onStart, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => void; onStart: (s: NewGameSetup) => void; onBack: () => void }) {
+export function NewGame({ decks, onSaveDeck, onDeleteDeck, onStart, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => boolean; onDeleteDeck: (id: string) => void; onStart: (s: NewGameSetup) => void; onBack: () => void }) {
 	const [box, setBox] = useState<number | null>(null)
 	const [quest, setQuest] = useState<number | null>(null)
 	const [mode, setMode] = useState<'easy' | 'normal' | 'nightmare'>('normal')
@@ -88,7 +93,9 @@ export function NewGame({ decks, onSaveDeck, onStart, onBack }: { decks: PlayerD
 			setPlayers(players.map((p, k) => (k === 1 ? { name: 'Your friend', deck: null } : k === 0 && mine && /^(Deck|Player) \d$/.test(p.name) ? { ...p, name: mine } : /^Deck \d$/.test(p.name) ? { ...p, name: `Player ${k + 1}` } : p)))
 		} else setPlayers(players.map((p, k) => (/^(Deck \d|Your friend)$/.test(p.name) ? { ...p, name: `Player ${k + 1}` } : p)))
 	}
-	const [players, setPlayers] = useState<{ name: string; deck: PlayerDeck | null }[]>([0, 1, 2, 3].map((k) => ({ name: `Player ${k + 1}`, deck: k === 0 ? starterDeck('coreLeadership') : null })))
+	const [seats, setPlayers] = useState<{ name: string; deck: PlayerDeck | null }[]>([0, 1, 2, 3].map((k) => ({ name: `Player ${k + 1}`, deck: k === 0 ? starterDeck('coreLeadership') : null })))
+	// a deck changed in the deck builder changes for every hand that plays it
+	const players = seats.map((p) => (p.deck?.id ? { ...p, deck: decks.find((d) => d.id === p.deck!.id) ?? p.deck } : p))
 	const [choosing, setChoosing] = useState<number | null>(null)
 	const B = box != null ? BOXES[box] : null
 	const Q = B && quest != null ? B.quests[quest] : null
@@ -99,6 +106,7 @@ export function NewGame({ decks, onSaveDeck, onStart, onBack }: { decks: PlayerD
 			<DeckPicker
 				decks={decks}
 				onSaveDeck={onSaveDeck}
+				onDeleteDeck={onDeleteDeck}
 				onPick={(d) => {
 					setPlayers(players.map((p, k) => (k === choosing ? { ...p, deck: d } : p)))
 					setChoosing(null)
@@ -242,11 +250,21 @@ export function ringsUrls(input: string): string[] {
 	return []
 }
 
-export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => void; onPick: (d: PlayerDeck) => void; onBack: () => void }) {
+/** Decks: pick one for a game (onPick), or just look after them (from the home screen). */
+export function DeckPicker({ decks, onSaveDeck, onDeleteDeck, onPick, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => boolean; onDeleteDeck: (id: string) => void; onPick?: (d: PlayerDeck) => void; onBack: () => void }) {
+	const [building, setBuilding] = useState<PlayerDeck | null>(null)
+	const freeName = (base: string) => {
+		let k = 1
+		let nm = base
+		while (decks.some((d) => d.name === nm)) nm = `${base} ${++k}`
+		return nm
+	}
+	const copy = (d: PlayerDeck, name: string): PlayerDeck => ({ id: newDeckId(), name: freeName(name), heroes: d.heroes.slice(), cards: d.cards.slice(), from: 'mine' })
 	const [url, setUrl] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [msg, setMsg] = useState('')
 	const [look, setLook] = useState<PlayerDeck | null>(null)
+	useEffect(() => void window.scrollTo(0, 0), [look, building])
 	const [browse, setBrowse] = useState<{ id: number; name: string; heroes: string[]; user?: string; likes?: number; raw: Parameters<typeof ringsDeck>[0] }[] | null>(null)
 	const upload = async (f: File | undefined) => {
 		if (!f) return
@@ -323,6 +341,17 @@ export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: Playe
 		setBusy(false)
 		setMsg((m) => m || 'RingsDB didn’t return that deck. Private decks must be shared (Deck → Share) to import them.')
 	}
+	if (building)
+		return (
+			<Builder
+				key={building.id}
+				start={building}
+				// an empty new deck isn't kept until it has something in it
+				onSave={(d) => (d.heroes.length || d.cards.length || decks.some((x) => x.id === d.id) ? onSaveDeck(d) : true)}
+				onUse={onPick}
+				onBack={() => setBuilding(null)}
+			/>
+		)
 	if (look)
 		return (
 			<div className="screen">
@@ -331,9 +360,13 @@ export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: Playe
 						← Back
 					</button>
 					<h2>{look.name}</h2>
-					<button className="primary" onClick={() => onPick(look)}>
-						Use this deck
-					</button>
+					{onPick ? (
+						<button className="primary" onClick={() => onPick(look)}>
+							Use this deck
+						</button>
+					) : (
+						<span />
+					)}
 				</div>
 				<h4>Heroes</h4>
 				<div className="hand mini">
@@ -350,9 +383,9 @@ export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: Playe
 				<p className="sub">Hold a card to read it.</p>
 			</div>
 		)
-	const DeckRow = ({ d }: { d: PlayerDeck }) => (
-		<li>
-			<button className="deck-line" onClick={() => onPick(d)}>
+	const deckRow = (d: PlayerDeck, own: boolean) => (
+		<li key={d.id ?? d.from}>
+			<button className="deck-line" onClick={() => (onPick ? onPick(d) : own ? setBuilding({ ...d, from: 'mine' }) : setLook(d))}>
 				<span className="heroes-row">
 					{d.heroes.map((h, j) => (
 						<img key={j} src={cardImg(h)} alt={card(h).name} />
@@ -361,13 +394,37 @@ export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: Playe
 				<span>
 					<b>{d.name}</b>
 					<small>
-						{d.heroes.map((h) => card(h).name).join(', ')} · {d.cards.length} cards
+						{d.heroes.map((h) => card(h).name).join(', ')} · {d.cards.length} cards{own && !checkDeck(d).ok ? ' · not finished' : ''}
 					</small>
 				</span>
 			</button>
-			<button className="ghost" onClick={() => setLook(d)} title="See the cards">
-				👁
-			</button>
+			<span className="deck-tools">
+				<button className="ghost" onClick={() => setLook(d)} aria-label={`See the cards in ${d.name}`} title="See the cards">
+					👁
+				</button>
+				{own && (
+					<button className="ghost" onClick={() => setBuilding({ ...d, from: 'mine' })} aria-label={`Change ${d.name}`} title="Change this deck">
+						✏️
+					</button>
+				)}
+				<button
+					className="ghost"
+					onClick={() => {
+						const c = copy(d, `${d.name.replace(/^(Core Set|Starter deck): /, '')} copy`)
+						if (onSaveDeck(c)) setBuilding(c)
+						else setMsg('Your browser’s storage is full. Delete an old game or deck first.')
+					}}
+					aria-label={`Copy ${d.name} and change the copy`}
+					title="Copy it and change the copy"
+				>
+					⧉
+				</button>
+				{own && (
+					<button className="ghost danger" onClick={() => confirm(`Delete “${d.name}”?`) && d.id && onDeleteDeck(d.id)} aria-label={`Delete ${d.name}`} title="Delete">
+						🗑
+					</button>
+				)}
+			</span>
 		</li>
 	)
 	return (
@@ -376,9 +433,19 @@ export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: Playe
 				<button className="ghost" onClick={onBack}>
 					← Back
 				</button>
-				<h2>Choose a deck</h2>
+				<h2>{onPick ? 'Choose a deck' : 'My decks'}</h2>
 				<span />
 			</div>
+			<button className="primary big" onClick={() => setBuilding({ id: newDeckId(), name: freeName('My deck'), heroes: [], cards: [], from: 'mine' })}>
+				🛠 Build a new deck
+			</button>
+			{decks.length > 0 && (
+				<section>
+					<h3>My decks</h3>
+					<ul className="deck-list">{decks.map((d) => deckRow(d, true))}</ul>
+					<p className="sub">{onPick ? 'Tap a deck to play it.' : 'Tap a deck to change it.'} 👁 see the cards · ✏️ change it · ⧉ copy it · 🗑 delete it</p>
+				</section>
+			)}
 			<section className="panel">
 				<h3>Import from RingsDB</h3>
 				<div className="row-input">
@@ -423,23 +490,9 @@ export function DeckPicker({ decks, onSaveDeck, onPick, onBack }: { decks: Playe
 					</ul>
 				)}
 			</section>
-			{decks.length > 0 && (
-				<section>
-					<h3>My decks</h3>
-					<ul className="deck-list">
-						{decks.map((d, k) => (
-							<DeckRow key={k} d={d} />
-						))}
-					</ul>
-				</section>
-			)}
 			<section>
 				<h3>Starter decks</h3>
-				<ul className="deck-list">
-					{starters.map((d, k) => (
-						<DeckRow key={k} d={d} />
-					))}
-				</ul>
+				<ul className="deck-list">{starters.map((d) => deckRow(d, false))}</ul>
 			</section>
 		</div>
 	)

@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**3 of 272 jobs done. 198 of 5246 cards (4%) need nothing more.**
+**4 of 272 jobs done. 198 of 5246 cards (4%) need nothing more.**
 
 For Claude, each time:
 
@@ -20,18 +20,14 @@ For Claude, each time:
 - A shared rule too big for one go: do the most common wordings first (they are listed first), update the checker and leave it open with the smaller number.
 - The checker sees text the game skips. It can't see text that is read wrongly, so the tests matter.
 
-## 1. Game features (3/5)
+## 1. Game features (4/5)
 
 These come first.
 
 - [x] **F1** ~~Play two-handed (one person, two decks)~~
 - [x] **F2** ~~Bring in decks from RingsDB: paste a link, browse new decks, or upload a deck file~~
 - [x] **F3** ~~The Fellowship of the Ring, The Two Towers, The Return of the King (6 quests each) and The Hobbit (6) can all be picked and played~~
-- [ ] **F4** Deck builder: make and change your own decks
-  - Like the Arkham game's builder (kbiben29-hue/Arklcg-: src/ui/Builder.tsx, src/data/decks.ts): pick 1-3 heroes, then filter by sphere, type, cost and box; your deck shown as cards; save, rename, copy and edit (imported decks too).
-  - Rules check: 50+ cards, 3 copies at most or the card's own limit, different heroes, and a warning for cards your heroes' spheres can't pay for.
-  - The pool must have the player cards of the Saga boxes (The Black Riders, The Road Darkens, The Treason of Saruman, The Land of Shadow, The Flame of the West, The Mountain of Fire) and both Hobbit boxes, the Fellowship and Baggins heroes included. Test that.
-  - Opens from "Choose a deck" for either hand of a two-handed game. Tap the cards themselves, no text buttons; clear of the notch.
+- [x] **F4** ~~Deck builder: make and change your own decks~~
 - [ ] **F5** Deck builder: build a deck for you, for the quest you're playing
   - Like Arkham Deck Helper (kbiben29-hue/arkham-deck-helper: js/build.js, builder-ui.js, campaign.js): tick the boxes you own once (remembered), pick the quest and a hero or a play style, then auto-build or be walked through it card by card.
   - Reads that quest's encounter cards to see what it throws at you (threat, enemies, locations, treacheries) and offers a few different decks, not only the popular cards.
@@ -51,7 +47,7 @@ One engine change each, and every card that uses the rule starts working. The nu
   - "after questing (un)successfully", "after you commit characters": the commit event only knows "X commits to a quest"
 - [ ] **R5** Destroyed, leaving play, damaged · 270
   - checkDeaths() fires for enemies only; characters never fire, nor does removeInst() ("leaves play") or dealDamage()
-- [ ] **R6** Attacking, defending and shadow cards · 153
+- [ ] **R6** Attacking, defending and shadow cards · 154
   - the attacks event covers enemies only: characters declared as attacker / defender and dealShadow() need their own
 - [ ] **R7** Engaging enemies · 90
   - engage(): "after an enemy engages you", "after you engage an enemy", optional engagement
@@ -61,7 +57,7 @@ One engine change each, and every card that uses the rule starts working. The nu
   - the remaining triggers, and Forced effects written as "If…"
 - [ ] **R10** Response events are offered from your hand · 71
   - fire() only looks at cards in play; offer the event card itself as the choice (Kris: show the card, no text buttons). "Cancel" events need a moment before the effect resolves
-- [ ] **R11** Costs that are not charged · 320
+- [ ] **R11** Costs that are not charged · 321
   - costJob() and payableCost(). Known bug: for events costJob() has no card name, so its name replacement garbles the text and every event cost is by hand
 - [ ] **R12** Abilities the reader misses because of how they are printed · 58
   - MARK in text.ts: Resolution, When Sacked, Last Gasp, misspelled headings…
@@ -77,7 +73,7 @@ One engine change each, and every card that uses the rule starts working. The nu
   - costOf(), payers(), canAfford(), pay()
 - [ ] **R18** Stat bonuses that are always on · 767
   - stat(): "each Dwarf you control gets…", "while…", "for each…", "X is…"; it only reads attachments ("gets", not "gains")
-- [ ] **R19** Keywords, traits and text gained · 319
+- [ ] **R19** Keywords, traits and text gained · 320
   - keywords() and traitsOf(); "While in the staging area, it gains: …" needs abilities() to include the quoted text
 - [ ] **R20** Winning, losing and what blocks a stage · 128
   - stageBlocked(), defeatStage(), endGame()
@@ -155,7 +151,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 23
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 39
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 45
-- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 35
+- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 36
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 16
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 30
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 12
@@ -321,7 +317,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-attack_on_dol_guldur** Campaign cards, boons and burdens: Attack on Dol Guldur · 15
 - [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 34
 - [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 296
-- [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 158
+- [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 159
 - [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 7
 - [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 41
 - [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 51

@@ -23,6 +23,10 @@ players on one device, with the rules run by the game. It's a fan project with n
 - **Decks**: the core set single-sphere decks and the four starter decks, or **import any deck from RingsDB**
   (paste a decklist link or a shared deck link, **browse the newest RingsDB decklists**, or **upload a deck file**:
   RingsDB's OCTGN .o8d or text download, or any “3x Gandalf (Core Set)” list). Imported decks are kept for next time.
+- **Deck builder** (from “My decks” on the home screen, or “Choose a deck” for any hand): pick 1–3 heroes and tap cards
+  to add them, filtered by sphere, type, cost, box or any words on the card. It checks the rules (50 cards, copy
+  limits, different heroes) and warns about cards your heroes can't pay for. Every change is saved; rename, copy,
+  change or delete your decks, imported ones too.
 - **A round follows the rulebook**, phase by phase:
   - resource (1 resource per hero, draw 1) and planning (play allies, attachments and events, paid from heroes of
     the right sphere — drag a card from your hand onto the table, or onto the card to attach it to);

@@ -26,6 +26,12 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 - `scripts/build-game-data.mjs` — compacts both into `src/data/game.json` (cards, boxes, decks, codes).
   Hero threat cost is `cost`; quest stage number is `cost`; quest points `qp` (side B).
 - `src/data/data.ts` — typed access, `starterDeck()`, `ringsDeck()` (RingsDB JSON → PlayerDeck).
+- `src/data/builder.ts` — deck building without UI: `cardPool()` (player cards, reprints folded together, no boons /
+  treasures / contracts / player side quests), `poolPacks()`, `checkDeck()`, `copyLimit()`, `cardProblem()`,
+  `heroProblem()`. `src/ui/Builder.tsx` is the screen; `DeckPicker` opens it. Decks have an `id` (store.ts);
+  `from: 'mine'` = made or changed in the builder, so importing the same deck again doesn't overwrite it.
+- RingsDB's “(MotK)” rows share an ally's octgnid; `build-game-data.mjs` skips them. Saga / Hobbit quests deal their own
+  Fellowship / Baggins hero: `startingHeroes()` in engine.ts drops a deck's copy.
 - `src/engine/text.ts` — `abilities()`: splits card text into Action / Response / Forced / When Revealed / Travel /
   Shadow / Setup / passive, with `phase`, `timing`, `cost`, `limit`; `keywordsIn()`; `sentences()`.
 - `src/engine/dsl.ts` — `parseEffect()`: sentence → `Step[]` (regex table `STEP_RE`, `refOf()`, `filterOf()`).

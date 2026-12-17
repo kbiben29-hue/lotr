@@ -15,7 +15,16 @@ const db = read('data/dragncards/card-db.json')
 const sc = read('data/dragncards/scenarios.json')
 const rings = read('data/ringsdb/cards.json')
 
-const byOctgn = new Map(rings.filter((c) => c.octgnid).map((c) => [c.octgnid.toLowerCase(), c]))
+// RingsDB lists 100 unique allies a second time as "(MotK)" heroes, for the Messenger of the King contract, with the
+// ally's own octgnid: those rows must not replace the ally (its code, its limit of 3).
+const byOctgn = new Map()
+const codesOf = new Map()
+for (const c of rings) {
+	if (!c.octgnid || c.name.startsWith('(MotK)')) continue
+	const k = c.octgnid.toLowerCase()
+	if (!byOctgn.has(k)) byOctgn.set(k, c)
+	codesOf.set(k, [...(codesOf.get(k) ?? []), c.code])
+}
 const num = (v) => {
 	if (v == null || v === '') return undefined
 	if (/^-?\d+$/.test(String(v).trim())) return Number(v)
@@ -65,7 +74,7 @@ for (const [id, c] of Object.entries(db)) {
 	const d = { id, ...A, set: c.A.encounterSet || undefined, pack: c.A.packName, back: c.A.cardBack === 'player' ? 'player' : c.A.cardBack === 'encounter' ? 'encounter' : 'multi', n: Number(c.A.numberInPack) || undefined }
 	const r = byOctgn.get(id.toLowerCase())
 	if (r) {
-		codes[r.code] = id
+		for (const code of codesOf.get(id.toLowerCase())) codes[code] = id
 		d.code = r.code
 		if (r.text) d.text = clean(r.text)
 		if (r.limit) d.limit = r.limit

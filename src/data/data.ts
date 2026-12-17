@@ -86,10 +86,12 @@ export const SPHERE_COLOR: Record<string, string> = { Leadership: '#9a4fc0', Lor
 
 /** A player deck: heroes plus the cards that are shuffled into the deck. */
 export interface PlayerDeck {
+	/** Saved decks have one, so a deck can be renamed and edited. */
+	id?: string
 	name: string
 	heroes: string[]
 	cards: string[]
-	/** Where it came from (starter key, ringsdb:<id>). */
+	/** Where it came from (starter key, ringsdb:<id>, 'mine' = made or changed in the deck builder). */
 	from?: string
 }
 export function starterDeck(key: string): PlayerDeck {

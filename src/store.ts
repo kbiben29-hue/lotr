@@ -39,8 +39,23 @@ export function saveGame(s: SavedGame): boolean {
 	return write(GAMES, [{ ...s, updated: Date.now() }, ...all])
 }
 export const deleteGame = (id: string) => write(GAMES, loadGames().filter((x) => x.id !== id))
-export const loadDecks = (): PlayerDeck[] => read<PlayerDeck[]>(DECKS, [])
-export function saveDeck(d: PlayerDeck) {
-	const all = loadDecks().filter((x) => x.name !== d.name || x.from !== d.from)
-	write(DECKS, [d, ...all])
+export const newDeckId = () => `d${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+export function loadDecks(): PlayerDeck[] {
+	const all = read<PlayerDeck[]>(DECKS, [])
+	// decks saved before the deck builder have no id yet
+	if (all.some((d) => !d.id)) {
+		for (const d of all) d.id ??= newDeckId()
+		write(DECKS, all)
+	}
+	return all
 }
+/** Saves a deck: the same deck (id) is updated in place, importing the same deck again replaces the earlier import. */
+export function saveDeck(d: PlayerDeck): boolean {
+	const all = loadDecks()
+	const at = all.findIndex((x) => (d.id ? x.id === d.id : x.name === d.name && x.from === d.from))
+	const next = { ...d, id: d.id ?? all[at]?.id ?? newDeckId() }
+	if (at >= 0) all[at] = next
+	else all.unshift(next)
+	return write(DECKS, all)
+}
+export const deleteDeck = (id: string) => write(DECKS, loadDecks().filter((x) => x.id !== id))

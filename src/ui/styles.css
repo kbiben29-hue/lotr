@@ -1426,3 +1426,175 @@ select {
 		display: none;
 	}
 }
+
+/* ---------------- deck builder */
+.deck-tools {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.deck-tools button {
+	min-width: 40px;
+	min-height: 40px;
+	padding: 0 6px;
+}
+.screen.builder {
+	padding-top: 0;
+	gap: 10px;
+}
+/* stays in view while the cards scroll; its own padding keeps it below the notch / status bar */
+.builder-top {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	background: var(--bg);
+	padding: calc(8px + env(safe-area-inset-top)) 0 8px;
+	border-bottom: 1px solid var(--line);
+	display: grid;
+	gap: 6px;
+}
+.builder-top .row-input {
+	margin: 0;
+}
+.builder-top .row-input > input {
+	min-width: 0;
+	font-weight: 700;
+}
+.builder-tabs {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 4px;
+}
+.builder-tabs button {
+	padding: 0.4em 0.2em;
+	white-space: nowrap;
+}
+.builder-check {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	text-align: left;
+	font-size: 0.85rem;
+	font-weight: 600;
+	min-height: 34px;
+}
+.builder-check > span:last-child {
+	white-space: nowrap;
+}
+.builder-check.good {
+	color: var(--prog);
+}
+.builder-check.bad {
+	color: var(--dmg);
+}
+.builder-notes {
+	margin: 0;
+	padding: 0 4px;
+	list-style: none;
+	font-size: 0.85rem;
+	display: grid;
+	gap: 4px;
+	max-height: 34vh;
+	overflow: auto;
+}
+.builder-msg {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	right: 0;
+	margin: 0 auto;
+	width: fit-content;
+	max-width: 100%;
+	background: #2a1c10;
+	color: #f6ecd2;
+	border-radius: 10px;
+	padding: 8px 14px;
+	font-size: 0.9rem;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.filters .seg button {
+	min-height: 36px;
+	padding: 0.2em 0.6em;
+	font-size: 0.88rem;
+}
+.filters .row-input > input,
+.filters .row-input > select {
+	min-width: 0;
+	font-size: 16px;
+}
+.cost-seg {
+	display: inline-flex;
+	gap: 4px;
+}
+button.link {
+	background: none;
+	border: 0;
+	padding: 0 4px;
+	min-height: 0;
+	text-decoration: underline;
+	font: inherit;
+	color: var(--deep2);
+}
+.pick-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+	gap: 10px 8px;
+	align-items: start;
+}
+.pick-grid .hand-card {
+	width: 100%;
+	touch-action: manipulation;
+}
+.pick-grid .hand-card img {
+	aspect-ratio: 0.717;
+	object-fit: cover;
+	background: #ddd2b6;
+}
+.pick-grid .hand-card.dim:not(.selected) img {
+	filter: grayscale(0.6) brightness(0.8);
+}
+.pick-grid .hand-note {
+	font-size: 0.9rem;
+	padding: 1px 8px;
+}
+.pick-card {
+	position: relative;
+}
+.pick-card .minus {
+	position: absolute;
+	left: -4px;
+	bottom: -4px;
+	width: 40px;
+	min-height: 40px;
+	padding: 0;
+	border-radius: 50%;
+	font-size: 1.4rem;
+	line-height: 1;
+	background: var(--paper);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.more-end {
+	height: 40px;
+}
+.curve {
+	display: flex;
+	gap: 8px;
+	align-items: flex-end;
+}
+.curve span {
+	display: grid;
+	justify-items: center;
+	align-content: end;
+	width: 34px;
+}
+.curve i {
+	display: block;
+	width: 24px;
+	background: var(--gold);
+	border-radius: 3px 3px 0 0;
+}
+@media (min-width: 700px) {
+	.pick-grid {
+		grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+	}
+}

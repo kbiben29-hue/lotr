@@ -43,11 +43,11 @@ export function Lobby({ title, link, status, onCancel }: { title: string; link: 
 }
 
 /** Guest: opened an invite link. */
-export function JoinScreen({ status, decks, onSaveDeck, onJoin, onCancel, busy }: { status: string; decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => void; onJoin: (name: string, deck: PlayerDeck) => void; onCancel: () => void; busy: boolean }) {
+export function JoinScreen({ status, decks, onSaveDeck, onDeleteDeck, onJoin, onCancel, busy }: { status: string; decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => boolean; onDeleteDeck: (id: string) => void; onJoin: (name: string, deck: PlayerDeck) => void; onCancel: () => void; busy: boolean }) {
 	const [name, setName] = useState(() => localStorage.getItem('lotr.name') ?? '')
 	const [deck, setDeck] = useState<PlayerDeck>(() => starterDeck('coreSpirit'))
 	const [picking, setPicking] = useState(false)
-	if (picking) return <DeckPicker decks={decks} onSaveDeck={onSaveDeck} onPick={(d) => (setDeck(d), setPicking(false))} onBack={() => setPicking(false)} />
+	if (picking) return <DeckPicker decks={decks} onSaveDeck={onSaveDeck} onDeleteDeck={onDeleteDeck} onPick={(d) => (setDeck(d), setPicking(false))} onBack={() => setPicking(false)} />
 	return (
 		<div className="screen join">
 			<header className="hero">
@@ -70,7 +70,7 @@ export function JoinScreen({ status, decks, onSaveDeck, onJoin, onCancel, busy }
 						<small>
 							{deck.heroes.map((h) => card(h).name).join(', ')} · {deck.cards.length} cards
 						</small>
-						<small className="change">Tap to change deck (starter, RingsDB or a file)</small>
+						<small className="change">Tap to change deck (build one, starter, RingsDB or a file)</small>
 					</span>
 				</button>
 				<div className="btns">
