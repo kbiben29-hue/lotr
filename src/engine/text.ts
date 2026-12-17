@@ -71,7 +71,16 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			marks.push({ at: m.index, end: m.index + m[0].length, phase: m[1]?.trim(), kind: m[2] })
 		}
 		const head = (marks.length ? t.slice(0, marks[0].at) : t).trim()
-		if (head) out.push({ kind: 'passive', body: head, raw: head })
+		if (head) {
+			// "At the end of the round, discard Gandalf from play." is a Forced effect without the word
+			const still: string[] = []
+			for (const s of sentences(head)) {
+				const tm = /^(At the (?:beginning|start|end) of (?:the|each|every) [^,]+),\s*(.*)$/i.exec(s)
+				if (tm) out.push({ kind: 'forced', timing: tm[1], body: tm[2], raw: s })
+				else still.push(s)
+			}
+			if (still.length) out.push({ kind: 'passive', body: still.join(' '), raw: still.join(' ') })
+		}
 		marks.forEach((mk, i) => {
 			const body = t.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
 			const raw = t.slice(mk.at, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
@@ -85,10 +94,19 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				a.body = a.body.replace(lim[0], '').trim()
 			}
 			if (kind === 'response' || kind === 'forced') {
-				const tm = /^((?:After|When|At the (?:beginning|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
-				if (tm) {
+				const tm = /^((?:After|When|At the (?:beginning|start|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
+				const bare = /^(At the (?:beginning|start|end) of (?:the|each) (?:round|(?:resource|planning|quest|travel|encounter|combat|refresh) phase)) (?=[a-z])(.*)$/i.exec(a.body)
+				// "If X is the active location at the end of the quest phase, …" / "Return it to the staging area at the end of the combat phase."
+				const late = /^((?:(?!\. ).)*?),? at the (end|beginning) of (?:the|each|any) (round|(?:quest|combat|encounter|planning|travel|refresh|resource) phase)(.*)$/i.exec(a.body)
+				if (bare) {
+					a.timing = bare[1]
+					a.body = bare[2]
+				} else if (tm) {
 					a.timing = tm[1]
 					a.body = tm[2]
+				} else if (late && late[1]) {
+					a.timing = `At the ${late[2]} of the ${late[3]}`
+					a.body = late[1] + late[4]
 				}
 			}
 			if (kind === 'action' || kind === 'response') {

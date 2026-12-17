@@ -83,12 +83,16 @@ export interface Job {
 	sys?: SysJob
 	/** Player choice made (for "each player" loops). */
 	who?: number
+	/** Skip it when its card has left play meanwhile. */
+	alive?: boolean
+	/** Can be cancelled: a "When Revealed" effect / a shadow effect. */
+	fx?: 'wr' | 'shadow'
 	/** "instead" alternative (if undefended). */
 	alt?: Step[]
 }
 export type SysJob =
 	| { k: 'reveal'; player: number }
-	| { k: 'questResolve' }
+	| { k: 'questResolve'; done?: boolean }
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
 	| { k: 'combat' }
@@ -97,7 +101,14 @@ export type SysJob =
 	| { k: 'playerAttacks'; player: number }
 	| { k: 'nextAttacks' }
 	| { k: 'refresh' }
-	| { k: 'phase'; to: Phase }
+	| { k: 'time' }
+	/** Leave this phase (its "at the end of" effects first) for another. */
+	| { k: 'phase'; to: Phase; done?: boolean }
+	/** What a phase does, after its "at the beginning of" effects. */
+	| { k: 'body'; phase: Phase }
+	| { k: 'askCommit' }
+	| { k: 'askDefend'; enemy: number; player: number }
+	| { k: 'playerHit'; enemy: number; player: number; attackers: number[] }
 	| { k: 'stageDone' }
 
 export type Phase = 'setup' | 'resource' | 'planning' | 'quest' | 'staging' | 'travel' | 'encounter' | 'combat' | 'refresh' | 'over'
@@ -117,6 +128,8 @@ export type Prompt =
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
 	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
+	/** Play one of these events from your hand now? */
+	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }
 	| { kind: 'gameOver'; win: boolean; reason: string }
 
@@ -137,6 +150,8 @@ export interface Game {
 	/** uid of the current quest card (side B up). */
 	quest: number | null
 	active: number | null
+	/** A side quest chosen as this round's quest (none = the main quest). */
+	current?: number | null
 	victory: string[]
 	round: number
 	phase: Phase
@@ -172,6 +187,7 @@ export type Intent =
 	| { t: 'choose'; uids: number[] }
 	| { t: 'choosePlayer'; player: number }
 	| { t: 'answer'; yes: boolean; pick?: number }
+	| { t: 'offer'; id: string | null }
 	| { t: 'peek'; bottom: boolean }
 	| { t: 'manualDone' }
 	| { t: 'travel'; uid: number | null }

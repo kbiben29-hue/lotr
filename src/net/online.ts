@@ -42,7 +42,7 @@ export function intentPlayer(g: Game, it: Intent): number | null {
 	if (it.t === 'manual' || it.t === 'manualDone' || it.t === 'gameOver') return null
 	if ('player' in it && typeof it.player === 'number') return it.player
 	const h = g.queue[0]
-	if (h && 'player' in h && ['commit', 'defend', 'undefended', 'attack', 'optEngage', 'mulligan', 'assign', 'search', 'choose', 'ask', 'peek'].includes(h.kind)) return h.player
+	if (h && 'player' in h && ['commit', 'defend', 'undefended', 'attack', 'optEngage', 'mulligan', 'assign', 'search', 'choose', 'ask', 'peek', 'offer'].includes(h.kind)) return h.player
 	if (it.t === 'pass') return g.turn
 	return null
 }

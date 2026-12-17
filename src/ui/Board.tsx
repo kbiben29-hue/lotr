@@ -635,6 +635,8 @@ function promptBanner(g: Game, h: Prompt): string {
 			return 'Do this by hand'
 		case 'peek':
 			return 'Look at the encounter deck'
+		case 'offer':
+			return 'Play an event?'
 		case 'ask':
 			return h.title
 		case 'gameOver':
@@ -869,6 +871,24 @@ function PromptPanel({
 								{g.players[p].name}
 							</button>
 						))}
+					</div>
+				</div>
+			)
+		case 'offer':
+			return (
+				<div className="panel prompt">
+					<h3>
+						{who}
+						{head.title}
+					</h3>
+					<p className="sub">Tap the event to play it. Hold it to read it.</p>
+					<div className="hand mini">
+						{head.cards.map((id) => (
+							<HandCard key={id} id={id} onClick={() => dispatch({ t: 'offer', id })} />
+						))}
+					</div>
+					<div className="btns">
+						<button onClick={() => dispatch({ t: 'offer', id: null })}>Not now</button>
 					</div>
 				</div>
 			)

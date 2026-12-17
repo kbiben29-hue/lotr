@@ -41,10 +41,13 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   Unknown sentences become `manual` steps (the "Do this by hand" pop-up). Coverage check: count `manual` steps
   over all cards (see the coverage test).
 - `src/engine/engine.ts` — the rules: `newGame()`, pure `tryApply(state, intent)`. Prompts in `g.queue`, effects
-  as jobs in `g.jobs` (`runJobs`/`runStep`), phases in `setPhase()` / `sysJob()`. `fire()` runs Forced effects
-  and offers Responses for events (commit, enter, travel, destroyed, explored, engaged, attacks). `stat()` adds
+  as jobs in `g.jobs` (`runJobs`/`runStep`), phases in `setPhase()` / `sysJob()`. `collect()` / `fire()`
+  turn an event (`Ev`) into jobs: Forced effects, Responses (asked), Response events in hand (`offer` prompt). Phases go
+  `nextPhase()` (“at the end of”) → `setPhase()` (“at the beginning of”) → `phaseBody()`; `fireThen()` = events first, then a rule.
+  Cancels remove the next job marked `fx`. Side quests: `g.current`, `currentQuest` step. `stat()` adds
   attachment boosts and temporary mods; `settle()` explores locations and defeats quest stages
   (`defeatStage`, random "proceed to one of the … stages", `stageBlocked`).
+- `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
 - `src/ui/` — `Board.tsx` (table: quest row with encounter deck / quest / active location / staging area /
   victory display, player mats with engaged enemies, heroes, allies; fanned hand with drag to play; prompts in

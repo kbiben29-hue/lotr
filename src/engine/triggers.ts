@@ -1,0 +1,298 @@
+// Reads "After an enemy engages you" / "At the end of the quest phase" into a trigger, and checks it against what
+// just happened (an Ev). engine.ts calls `collect()` / `fire()` with every Ev; tools/todo.ts asks `triggersOf()`
+// which wordings are understood.
+import { card, type Side } from '../data/data'
+import { filterOf, type Filter } from './dsl'
+import type { Ability } from './text'
+
+export type TimeOf = 'round' | 'resource' | 'planning' | 'quest' | 'staging' | 'travel' | 'encounter' | 'combat' | 'refresh'
+export type Ev =
+	| { k: 'time'; at: 'start' | 'end'; of: TimeOf }
+	| { k: 'commit'; uid: number }
+	| { k: 'commitDone'; player: number | null }
+	| { k: 'questOk' | 'questFail' }
+	/** A character that was committed when the quest resolved. */
+	| { k: 'quested'; uid: number; ok: boolean }
+	| { k: 'progress'; uid: number; quest: boolean }
+	| { k: 'travel'; uid: number }
+	| { k: 'active'; uid: number }
+	| { k: 'explored'; uid: number; active: boolean }
+	| { k: 'stageDone'; uid: number }
+	| { k: 'stageNew'; uid: number; n: number }
+	| { k: 'timeTick' | 'timeUp'; uid: number }
+	| { k: 'enter' | 'leaves' | 'staged'; uid: number }
+	| { k: 'played'; uid?: number; id: string; player: number }
+	| { k: 'revealed'; uid?: number; id: string; player: number }
+	| { k: 'drawn'; player: number }
+	| { k: 'destroyed'; uid: number; by: number[] }
+	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean }
+	| { k: 'healed' | 'ready' | 'exhaust'; uid: number }
+	| { k: 'engaged'; uid: number; player: number; optional?: boolean }
+	/** An attack by an enemy or a character: before it resolves, and after. */
+	| { k: 'attacks'; uid: number; after: boolean; player: number }
+	| { k: 'attacker' | 'defender'; uid: number; foe: number }
+	| { k: 'undefended'; uid: number; player: number }
+	| { k: 'shadowDealt' | 'shadowNone'; uid: number }
+	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean }
+	/** A "When Revealed" effect was cancelled. */
+	| { k: 'canceled'; id: string }
+	| { k: 'victory'; uid: number }
+	/** About to resolve: a "When Revealed" effect / a shadow effect (for cancels). */
+	| { k: 'wr'; id: string; uid?: number; player: number }
+	| { k: 'shadowFx'; id: string; foe: number; player: number; defender: number | null }
+export type EvKind = Ev['k']
+
+/** Who a trigger is about. */
+type Who = 'self' | 'attached' | 'active' | 'any' | Filter
+type Player = 'you' | 'any' | 'first' | 'other'
+export interface Trig {
+	k: EvKind
+	who?: Who
+	by?: Who
+	foe?: Who
+	p?: Player
+	at?: 'start' | 'end'
+	of?: TimeOf
+	after?: boolean
+	active?: boolean
+	optional?: boolean
+	ok?: boolean
+	undefended?: boolean
+	n?: number
+	quest?: boolean
+	doomed?: boolean
+	/** Only during this phase. */
+	phase?: string
+	/** "an enemy with an engagement cost higher than your threat". */
+	above?: boolean
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const PLAYER = "(you|the players?|a player|any player|each player|the first player|the engaged player|engaged player|another player|the player who controls ~|the player engaged with ~)"
+const playerOf = (s: string): Player => (/^(you|the engaged player|engaged player|the player who|the player engaged)/.test(s) ? 'you' : /first/.test(s) ? 'first' : /another/.test(s) ? 'other' : 'any')
+
+function whoOf(s0: string): Who | null {
+	const s = s0.trim().replace(/^the (?=attached|active)/, '')
+	if (/^(~|it|he|she|here|this card|this enemy|this location|this character|this hero|this ally|this stage|this quest|this quest card|this objective|this side quest)$/.test(s)) return 'self'
+	if (/^attached (hero|character|ally|enemy|location|quest|objective|card)$/.test(s)) return 'attached'
+	if (/^(active location|your active location)$/.test(s)) return 'active'
+	if (/^(a|any|an encounter) card$/.test(s)) return 'any'
+	if (!/^(a|an|any|another|each|your|1)\s/.test(s)) return null
+	const t = s.replace(/^(any|your)\s/, 'a ').replace(/^1\s/, 'a ')
+	const multi = /^an? (enemy|location) or an? (enemy|location)$/.exec(t)
+	if (multi) return null
+	const f = filterOf(t.replace(/ (enemy|location|treachery|objective) card$/, ' $1'), { name: '', players: 1 })
+	return f
+}
+type Make = (m: RegExpExecArray) => (Trig | null)[] | null
+const W = (s: string) => whoOf(s) as Who
+/** [wording, triggers]: every subject must be readable, or the whole wording counts as not understood. */
+const T: [RegExp, Make][] = [
+	[/^(?:at )?the (beginning|start|end) of (?:(?:the|each|every|any) )?(round|resource phase|planning phase|quest phase|staging step|travel phase|encounter phase|combat phase|refresh phase)(?: \((?:before|after)[^)]*\))?$/, (m) => [{ k: 'time', at: m[1] === 'end' ? 'end' : 'start', of: m[2].split(' ')[0] as TimeOf }]],
+	// questing
+	[/^(.+?) (?:exhausts to )?commits? to (?:a|the) quest(?: here)?$/, (m) => [{ k: 'commit', who: W(m[1]) }]],
+	[/^(?:the )?(?:characters (?:are|have been) committed to (?:the )?quest|committing characters to (?:the|a) quest(?: here)?|the players (?:have )?commit(?:ted)? characters to the quest)$/, () => [{ k: 'commitDone', p: 'first' }]],
+	[/^(you|a player|the first player) commits? (?:any number of )?characters to (?:the|a) quest$/, (m) => [{ k: 'commitDone', p: playerOf(m[1]) }]],
+	[/^(?:(?:the players|you) quest|questing) (un)?successfully(?: here| at this stage| this phase)?$/, (m) => [{ k: m[1] ? 'questFail' : 'questOk' }]],
+	[/^(.+?) quests (un)?successfully$/, (m) => [{ k: 'quested', who: W(m[1]), ok: !m[2] }]],
+	[/^resolving a quest to which (.+?) was committed$/, (m) => [{ k: 'quested', who: W(m[1]) }]],
+	[/^placing (?:any (?:number|amount) of |1 or more )?progress(?: tokens?)?(?: on)? (.+?)(?: (?:from|as the result of) questing successfully)?$/, (m) => [{ k: 'progress', who: W(m[1]), quest: /questing/.test(m[0]) || undefined }]],
+	[/^(?:any (?:number|amount) of |at least 1 |1 or more )?progress(?: tokens?)? (?:is|are) placed on (.+)$/, (m) => [{ k: 'progress', who: W(m[1]) }]],
+	// locations
+	[/^(?:the players explore |exploring )(.+?)( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
+	[/^(.+?) (?:is|are) explored( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
+	[/^(.+?) leaves play as an explored location$/, (m) => [{ k: 'explored', who: W(m[1]) }]],
+	[/^(?:(?:you|the players?|a player|any player) travels? (?:to )?|travell?ing to )(.+)$/, (m) => [{ k: 'travel', who: W(m[1]) }]],
+	[/^(.+?) becomes (?:the|your) active location$/, (m) => [{ k: 'active', who: W(m[1]) }]],
+	[/^placing progress (?:from|as the result of) questing successfully$/, () => [{ k: 'progress', quest: true }]],
+	// quest stages and time
+	[/^(~|this stage|this quest|this quest card|this side quest) is (?:defeated|completed)$|^(?:the players defeat|you defeat|defeating) (this stage|this quest)$/, () => [{ k: 'stageDone', who: 'self' }]],
+	[/^(?:quest )?stage (\d+)[ab]? is revealed$|^the players advance to (?:quest )?stage (\d+)[ab]?$/, (m) => [{ k: 'stageNew', n: Number(m[1] ?? m[2]) }]],
+	[/^(?:this stage is revealed|(~|this quest|this stage) (?:becomes|is chosen as) the current quest)$/, () => [{ k: 'stageNew', who: 'self' }]],
+	[/^the players advance to a (?:new )?quest stage$/, () => [{ k: 'stageNew' }]],
+	[/^the last time (?:counter|token) is removed from (.+)$/, (m) => [{ k: 'timeUp', who: W(m[1]) }]],
+	[/^(?:any number of time counters are|a time counter is) removed from the current quest$/, () => [{ k: 'timeTick', quest: true }]],
+	[/^(?:any number of time counters are|a time counter is) removed from (.+)$/, (m) => [{ k: 'timeTick', who: W(m[1]) }]],
+	// combat
+	[/^(.+?) attacks? (?:and|or) (?:destroys?|defeats?) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],
+	[/^(.+?) participates in an attack that (?:destroys|defeats) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],
+	[/^(.+?) destroys (.+)$/, (m) => (/^(you|a player)$/.test(m[1]) ? [{ k: 'destroyed', who: W(m[2]) }] : [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }])],
+	[/^(?:defeating|destroying|you destroy|you defeat) (.+)$/, (m) => [{ k: 'destroyed', who: W(m[1]) }]],
+	[/^(.+?) (?:is|are) (?:destroyed|defeated)$/, (m) => [{ k: 'destroyed', who: W(m[1]) }]],
+	[/^(.+?) (?:attacks and )?(?:damages|deals (?:any amount of )?damage to) (.+)$/, (m) => [{ k: 'damaged', by: W(m[1]), who: W(m[2]) }]],
+	[/^an attack damages (.+?)(?: but does not destroy it)?$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
+	[/^an undefended attack damages (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), undefended: true }]],
+	[/^(.+?) (?:takes|suffers|is dealt) (?:any (?:amount|number) of |1 or more )?damage( from an undefended attack)?$/, (m) => [{ k: 'damaged', who: W(m[1]), undefended: !!m[2] || undefined }]],
+	[/^(.+?) is (?:damaged|assigned any amount of damage)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
+	[/^(?:any amount of )?damage is placed on (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
+	[/^(.+?) is healed(?: by .+)?$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
+	[/^(.+?) (?:attacks|makes an attack)(?: (?:against )?(?:you|a player))?$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
+	[/^(.+?) is (?:declared an as|declared as an|declared an) attacker(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
+	[/^(.+?) declares an attack$/, (m) => [{ k: 'attacker', who: W(m[1]) }]],
+	[/^(.+?) is declared as a defender(?: against (.+))?$/, (m) => [{ k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
+	[/^(.+?) is declared as an attacker or(?: a)? defender(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }, { k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
+	[/^you declare (.+?) as a defender$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
+	[/^(.+?) attacks or defends$/, (m) => [{ k: 'attacks', who: W(m[1]) }, { k: 'defender', who: W(m[1]) }]],
+	[/^(.+?) defends$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
+	[/^(.+?) (?:defends|exhausts to defend) (?:against )?an (?:enemy )?attack$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
+	[/^(.+?) defends against (.+)$/, (m) => [{ k: 'defender', who: W(m[1]), foe: W(m[2]) }]],
+	[/^(.+?) is attacked$/, (m) => [{ k: 'attacker', foe: W(m[1]) }]],
+	[/^the player who controls ~ lets an attack go undefended$/, () => [{ k: 'undefended', p: 'you' }]],
+	[/^(.+?) is dealt (?:a|any) shadow cards?( with no (?:shadow )?effect)?$/, (m) => [{ k: m[2] ? 'shadowNone' : 'shadowDealt', who: W(m[1]) }]],
+	// engagement
+	[/^you engage (.+?) with an? (?:engagement cost higher|higher engagement cost) than your threat$/, (m) => [{ k: 'engaged', p: 'you', who: W(m[1]), above: true }]],
+	[new RegExp(`^${PLAYER} (optionally )?engaged? (.+)$`), (m) => [{ k: 'engaged', p: playerOf(m[1]), who: W(m[3]), optional: !!m[2] || undefined }]],
+	[new RegExp(`^${PLAYER} (optionally )?engages? (.+)$`), (m) => [{ k: 'engaged', p: playerOf(m[1]), who: W(m[3]), optional: !!m[2] || undefined }]],
+	[/^(.+?) (?:optionally )?engages (you|a player|any player|the first player|another player)(?: from the staging area)?$/, (m) => [{ k: 'engaged', who: W(m[1]), p: playerOf(m[2]) }]],
+	[/^engaging (.+)$/, (m) => [{ k: 'engaged', who: W(m[1]) }]],
+	[/^(.+?) is (optionally )?engaged$/, (m) => [{ k: 'engaged', who: W(m[1]), optional: !!m[2] || undefined }]],
+	// coming and going
+	[new RegExp(`^${PLAYER} plays? (.+?)(?: from (?:you|your|his|their|the) hand)?(?: during the planning phase)?$`), (m) => [{ k: 'played', p: playerOf(m[1]), who: W(m[2]) }]],
+	[/^(.+?) is played$/, (m) => [{ k: 'played', who: W(m[1]) }]],
+	[/^(.+?) enters or leaves play$/, (m) => [{ k: 'enter', who: W(m[1]) }, { k: 'leaves', who: W(m[1]) }]],
+	[/^(.+?) enters (?:play|your play area)(?: under your control)?$/, (m) => [{ k: 'enter', who: W(m[1]) }]],
+	[/^(.+?) (?:enters|is added to|is revealed and added to) the staging area$/, (m) => [{ k: 'staged', who: W(m[1]) }]],
+	[/^(.+?) (?:leaves play|is discarded from play)$/, (m) => [{ k: 'leaves', who: W(m[1]) }]],
+	[/^(.+?) is revealed(?: from the encounter deck)?$/, (m) => [{ k: 'revealed', who: W(m[1]) }]],
+	[new RegExp(`^${PLAYER} draws? (?:any number of cards|1 or more cards|a card|cards?)$`), (m) => [{ k: 'drawn', p: playerOf(m[1]) }]],
+	[/^(.+?) is added to the victory display$/, (m) => [{ k: 'victory', who: W(m[1]) }]],
+	[/^(.+?) (?:readies|is readied)$/, (m) => [{ k: 'ready', who: W(m[1]) }]],
+	[/^(.+?) (?:exhausts|is exhausted)$/, (m) => [{ k: 'exhaust', who: W(m[1]) }]],
+	[/^(?:the |a )?'when revealed' effects?(?: of (a|an) (treachery|enemy|location))? is cancel+ed$/, (m) => [{ k: 'canceled', who: m[2] ? ({ type: m[2] } as Filter) : 'any' }]],
+	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat from the doomed keyword$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]), doomed: true }]],
+	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat(?: by any amount)?$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]) }]],
+	[new RegExp(`^${PLAYER} (?:reduces?|lowers?) (?:your|his|their) threat$`), (m) => [{ k: 'threatDown', p: playerOf(m[1]) }]],
+]
+
+const bare = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'")
+const memo = new Map<string, Trig[] | null>()
+/** The moments an ability waits for (null = the wording isn't understood). `name` = the card's own name. */
+export function triggersOf(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[] | null {
+	const key = `${a.timing ?? '¬' + a.body}|${name}`
+	const hit = memo.get(key)
+	if (hit !== undefined) return hit
+	const out = read(a, name)
+	memo.set(key, out)
+	return out
+}
+function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[] | null {
+	if (!a.timing) {
+		const b = a.body
+		if (a.kind === 'response' && /^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card/i.test(b)) return [{ k: 'wr', who: /treachery/i.test(b.slice(0, 70)) ? { type: 'treachery' } : 'any' }]
+		if (a.kind === 'response' && /^cancel (?:a|the) shadow effect/i.test(b)) return [{ k: 'shadowFx' }]
+		return null
+	}
+	const first = bare(name).split(/[ ,]/)[0]
+	let t = a.timing.toLowerCase().replace(/\s+/g, ' ').replace(/ +$/, '')
+	const nm = bare(name)
+	t = bare(t).split(nm).join('~')
+	// "After Aragorn commits…" on "Aragorn, son of…", "After Beorn…"
+	if (!t.includes('~') && first.length > 3 && !/^(the|this|after|when|captain|guard|old|great|black|dark|lord|orc|goblin|wild|king)$/i.test(first)) t = t.replace(new RegExp(`\\b${esc(first.toLowerCase())}\\b`, 'g'), '~')
+	const when = /^when\b/.test(t)
+	t = t.replace(/^(after|when)\s+/, '').replace(/^the ~/, '~').replace(/\bthe ~/g, '~')
+	// "… during the quest phase"
+	let phase: string | undefined
+	const ph = / during the (resource|planning|quest|staging|travel|encounter|combat|refresh) (?:phase|step)$/.exec(t)
+	if (ph) {
+		phase = ph[1]
+		t = t.slice(0, ph.index)
+	}
+	for (const [re, make] of T) {
+		const m = re.exec(t)
+		if (!m) continue
+		const out = make(m)
+		if (!out || out.some((x) => !x || x.who === null || x.by === null || x.foe === null)) continue
+		return (out as Trig[]).map((x) => ({ ...x, ...(x.k === 'attacks' ? { after: !when } : {}), ...(phase ? { phase } : {}) }))
+	}
+	return null
+}
+
+/** What the matcher needs to know about the table (given by engine.ts). */
+export interface Look {
+	matches: (uid: number, f: Filter, you: number) => boolean
+	attachedTo: (uid: number) => number | null
+	active: () => number | null
+	quest: () => number | null
+	first: () => number
+	phase: () => string
+	/** Engagement cost of an enemy, threat of a player. */
+	eng: (uid: number) => number
+	threat: (p: number) => number
+	/** The card (uid) is still in play. */
+	has: (uid: number) => boolean
+}
+const typeFits = (c: Side, f: Filter) => {
+	if (f.trait && !f.trait.split('|').some((x) => (c.traits ?? '').split('.').some((y) => y.trim() === x))) return false
+	if (f.unique && !c.unique) return false
+	const t = c.type
+	switch (f.type) {
+		case 'ally':
+			return /Ally/.test(t)
+		case 'hero':
+			return /Hero/.test(t)
+		case 'character':
+			return /Ally|Hero/.test(t)
+		case 'enemy':
+			return /Enemy/.test(t)
+		case 'location':
+			return t === 'Location'
+		case 'attachment':
+			return t === 'Attachment'
+		case 'treachery':
+			return t === 'Treachery'
+		case 'objective':
+			return /Objective/.test(t)
+		case 'event':
+			return t === 'Event'
+		default:
+			return true
+	}
+}
+export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L: Look): boolean {
+	if (x.k !== ev.k) return false
+	if (x.phase && L.phase() !== x.phase && !(x.phase === 'quest' && L.phase() === 'staging')) return false
+	const is = (w: Who | undefined, uid: number | undefined, id?: string): boolean => {
+		if (w === undefined || w === 'any') return true
+		if (w === 'self') return uid != null && uid === self
+		if (w === 'attached') return uid != null && self != null && L.attachedTo(self) === uid
+		if (w === 'active') return uid != null && uid === L.active()
+		if (uid != null && L.has(uid)) return L.matches(uid, w, you) && !(w.other && uid === self)
+		// not on the table (a treachery, an event): only what's printed, nobody's "you control"
+		return id != null && !w.zone && typeFits(card(id), w)
+	}
+	const uid = 'uid' in ev ? ev.uid : undefined
+	const id = 'id' in ev ? ev.id : undefined
+	if (!is(x.who, uid, id)) return false
+	if (x.by !== undefined && !('by' in ev && ev.by.some((b) => is(x.by, b)))) return false
+	if (x.foe !== undefined && !('foe' in ev && is(x.foe, ev.foe))) return false
+	if (x.p && x.p !== 'any') {
+		const p = 'player' in ev ? ev.player : null
+		if (x.p === 'first') {
+			if (p != null && p !== L.first()) return false
+		} else if (x.p === 'you' ? p !== you : p === you) return false
+	}
+	switch (ev.k) {
+		case 'time':
+			return x.at === ev.at && x.of === ev.of
+		case 'explored':
+			return !x.active || ev.active
+		case 'quested':
+			return x.ok === undefined || x.ok === ev.ok
+		case 'progress':
+			return !x.quest || ev.quest
+		case 'stageNew':
+			return x.n === undefined || x.n === ev.n
+		case 'timeTick':
+			return !x.quest || ev.uid === L.quest()
+		case 'damaged':
+			return !x.undefended || !!ev.undefended
+		case 'engaged':
+			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
+		case 'threatUp':
+			return !x.doomed || !!ev.doomed
+		case 'attacks':
+			return x.after === ev.after
+		default:
+			return true
+	}
+}

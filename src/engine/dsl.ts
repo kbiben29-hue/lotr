@@ -6,7 +6,7 @@ import { sentences } from './text'
 
 export type Who = 'you' | 'each' | 'first' | 'highest' | 'defending' | 'choose' | 'controller' | 'eachOther' | 'that'
 export interface Filter {
-	type?: 'character' | 'hero' | 'ally' | 'enemy' | 'location' | 'attachment' | 'card' | 'treachery'
+	type?: 'character' | 'hero' | 'ally' | 'enemy' | 'location' | 'attachment' | 'card' | 'treachery' | 'event' | 'objective'
 	/** Whose: the acting player ("you"), defending player, any. */
 	ctl?: 'you' | 'defending' | 'any' | 'encounter'
 	exhausted?: boolean
@@ -19,6 +19,8 @@ export interface Filter {
 	nonObjective?: boolean
 	/** Controlled by a player whose threat is at least this. */
 	threatAtLeast?: number
+	/** "another …": not the card itself. */
+	other?: boolean
 	/** Not committed to the quest. */
 	notCommitted?: boolean
 }
@@ -80,6 +82,14 @@ export type Step =
 	| { s: 'shuffleDeck'; who: Who }
 	| { s: 'peekEnc'; n: number; mayBottom: boolean }
 	| { s: 'note'; text: string }
+	/** Side quests: choose which quest to work on this round. */
+	| { s: 'currentQuest' }
+	/** Marks a limited ability as used ("Limit once per round"). */
+	| { s: 'used'; key: string }
+	/** Response events in a player's hand that fit this moment. */
+	| { s: 'offer'; ids: string[]; that: number[] }
+	/** Cancels the effect about to resolve. */
+	| { s: 'cancel'; what: 'wr' | 'shadow' }
 
 export interface Ctx {
 	/** The card's name (its own references become "this"). */
@@ -99,7 +109,7 @@ const num = (s: string | undefined): number | null => (s == null ? null : NUM[s.
 const STAT: Record<string, Stat> = { willpower: 'will', attack: 'atk', defense: 'def', threat: 'threat', 'hit points': 'hp' }
 
 /** "each exhausted character you control" → Filter. */
-function filterOf(t: string, ctx: Ctx): Filter | null {
+export function filterOf(t: string, ctx: Ctx): Filter | null {
 	let s = t.trim().toLowerCase()
 	const f: Filter = {}
 	const strip = (re: RegExp, set: () => void) => {
@@ -131,11 +141,12 @@ function filterOf(t: string, ctx: Ctx): Filter | null {
 	strip(/\bdamaged\b/, () => (f.damaged = true))
 	strip(/\bunique\b/, () => (f.unique = true))
 	strip(/\bnon-objective\b/, () => (f.nonObjective = true))
-	strip(/^(the|a|an|each|target|1|one|another)\s+/, () => {})
-	const tm = /^(?:([a-z][\w'-]*(?: or [a-z][\w'-]*)?)\s+)?(characters?|heroe?s?|allies|ally|enemies|enemy|locations?|attachments?|cards?)$/i.exec(s)
+	strip(/^another\s+/, () => (f.other = true))
+	strip(/^(the|a|an|each|target|1|one)\s+/, () => {})
+	const tm = /^(?:([a-z][\w'-]*(?: or [a-z][\w'-]*)?)\s+)?(characters?|heroe?s?|allies|ally|enemies|enemy|locations?|attachments?|treachery|treacheries|events?|objectives?|cards?)$/i.exec(s)
 	if (!tm) return null
 	const noun = tm[2].toLowerCase()
-	f.type = noun.startsWith('char') ? 'character' : noun.startsWith('her') ? 'hero' : noun.startsWith('all') ? 'ally' : noun.startsWith('enem') ? 'enemy' : noun.startsWith('loc') ? 'location' : noun.startsWith('att') ? 'attachment' : 'card'
+	f.type = noun.startsWith('char') ? 'character' : noun.startsWith('her') ? 'hero' : noun.startsWith('all') ? 'ally' : noun.startsWith('enem') ? 'enemy' : noun.startsWith('loc') ? 'location' : noun.startsWith('att') ? 'attachment' : noun.startsWith('trea') ? 'treachery' : noun.startsWith('eve') ? 'event' : noun.startsWith('obj') ? 'objective' : 'card'
 	if (tm[1]) {
 		const w = tm[1].toLowerCase()
 		if (w === 'questing') f.committed = true
@@ -194,6 +205,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 		return { s: 'pick', to: { r: 'choose', f: by === 'each' && f.type !== 'enemy' && f.type !== 'location' ? { ...f, ctl: f.ctl ?? 'you' } : f, n: 1, by } }
 	}],
 	[/^choose a player$/i, () => ({ s: 'pickPlayer', who: 'choose' })],
+	[/^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card(?: that was)?(?: just)?(?: revealed)?(?: (?:from|by) the encounter deck)?$/i, () => ({ s: 'cancel', what: 'wr' })],
+	[/^cancel (?:a|the) shadow effect(?: just)?(?: triggered)?(?: during (?:combat|an attack))?$/i, () => ({ s: 'cancel', what: 'shadow' })],
 	[/^any player may trigger this (?:action|ability|response)$/i, () => ({ s: 'note', text: '' })],
 	[/^(?:discard|remove) this (?:card )?(?:from play|from the game)$/i, () => ({ s: 'discard', to: { r: 'self' } })],
 	[/^(?:then,? )?shuffle (?:your deck|the (?:other|remaining|rest of the) (?:searched )?cards back into (?:your|his|their owners'?) decks?)$/i, () => ({ s: 'shuffleDeck', who: 'you' })],

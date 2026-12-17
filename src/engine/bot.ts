@@ -40,6 +40,8 @@ export function botMove(g: Game): Intent | null {
 			return { t: 'choosePlayer', player: h.options[0] }
 		case 'ask':
 			return { t: 'answer', yes: true, pick: 0 }
+		case 'offer':
+			return { t: 'offer', id: h.cards[0] ?? null }
 		case 'peek':
 			return { t: 'peek', bottom: false }
 		case 'manual':

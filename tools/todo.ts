@@ -5,11 +5,12 @@
 //   npm run todo -- done [R3 F4 …] → recount, cross off finished jobs, rewrite CARD-TODO.md
 // Card jobs cross themselves off when nothing is left. Rule jobs (R…) are ticked by naming them after `done`;
 // whatever the checker still finds for a ticked rule moves to the card jobs, so nothing gets lost.
-// Teach the checker what the engine now does: liveEvents() for triggers, LIVE_KEYWORDS and LIVE_TEXT for the rest.
+// Teach the checker what the engine now does: triggers come from src/engine/triggers.ts, canHappen() says which cards can do them, LIVE_KEYWORDS and LIVE_TEXT for the rest.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { BOXES, CARDS, DECKS, STARTERS, type CardDef, type Side } from '../src/data/data'
 import { parseEffect } from '../src/engine/dsl'
-import { costJob, setupLeft, timingMatches, type Ev } from '../src/engine/engine'
+import { costJob, setupLeft } from '../src/engine/engine'
+import { triggersOf, type Trig } from '../src/engine/triggers'
 import { abilities, keywordsIn, plain, sentences, type Ability } from '../src/engine/text'
 import type { Game } from '../src/engine/types'
 
@@ -68,7 +69,7 @@ const RULES: Omit<Rule, 'id'>[] = [
 const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 
 // ───────── what the engine already does ─────────
-const LIVE_KEYWORDS = /^(surge|sentinel|ranged|doomed \d+|archery \d+|indestructible|unique)$/i
+const LIVE_KEYWORDS = /^(surge|time \d+|sentinel|ranged|doomed \d+|archery \d+|indestructible|unique)$/i
 const ST = String.raw`(?:\[(?:willpower|attack|defense|threat)\]|hit points?)`
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
@@ -93,14 +94,19 @@ const FINE = /^(limit \d+( cop(y|ies))? (per|of .* per) deck|\(|unique|setup: |v
 const ARAGORN = '51223bd0-ffd1-11df-a976-0801200c9001'
 /** A table with this card (uid 1) and a hero (uid 2), enough to ask the engine's own matchers. */
 const table = (id: string, side: 'A' | 'B') => ({ inst: { 1: { uid: 1, id, side, zone: 'play' }, 2: { uid: 2, id: ARAGORN, side: 'A', zone: 'play' } } }) as unknown as Game
-/** Every event fire() is really called with today, as this card would see it. Add a line when a new event is fired. */
-function liveEvents(c: CardDef, s: Side): [Ev, number | null][] {
-	const out: [Ev, number | null][] = [[{ k: 'commit', uid: 2 }, 1], [{ k: 'travel', uid: 2 }, 1], [{ k: 'destroyed', uid: 2, id: ARAGORN, ctl: null }, 1]]
-	if (/Hero|Ally/.test(s.type)) out.push([{ k: 'commit', uid: 1 }, 1])
-	if (c.back === 'player' && /Ally|Attachment/.test(s.type)) out.push([{ k: 'enter', uid: 1 }, 1])
-	if (s.type === 'Location') out.push([{ k: 'travel', uid: 1 }, 1], [{ k: 'explored', uid: 1, id: c.id }, null])
-	if (/Enemy/.test(s.type)) out.push([{ k: 'engaged', uid: 1, player: 0 }, 1], [{ k: 'destroyed', uid: 1, id: c.id, ctl: null }, 1], [{ k: 'attacks', uid: 1, after: false }, 1], [{ k: 'attacks', uid: 1, after: true }, 1])
-	return out
+/** Is this trigger ever announced for this card? (All kinds are fired by engine.ts; "self" only for cards that can do it.) */
+function canHappen(t: Trig, c: CardDef, s: Side): boolean {
+	const self = t.who === 'self'
+	const ch = /Hero|Ally/.test(s.type)
+	const en = /Enemy/.test(s.type)
+	if (self && /^(commit|quested|defender)$/.test(t.k)) return ch
+	if (self && /^(explored|active|travel)$/.test(t.k)) return s.type === 'Location'
+	if (self && /^(stageDone|stageNew)$/.test(t.k)) return /^(Side )?Quest$/.test(s.type)
+	if (self && /^(destroyed|damaged|attacks)$/.test(t.k)) return ch || en
+	if (self && t.k === 'engaged') return en
+	if (self && t.k === 'played') return c.back === 'player' && s.type !== 'Event'
+	if (self && t.k === 'revealed') return s.type !== 'Treachery'
+	return true
 }
 
 // ───────── what is still wrong with a card ─────────
@@ -145,10 +151,11 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 		if (live(a.body)) return // special code in the engine follows it
 		const body = a.kind === 'travel' ? a.body.replace(/\s*to travel here\.?$/i, '.') : a.body
 		for (const t of deepManual(parseEffect(body, { ...ctx, shadow: a.kind === 'shadow' }))) add(null, 'by hand', t)
-		if (a.kind === 'response' && s.type === 'Event') add('event', 'never offered', a.timing ?? a.body)
+		if (a.kind === 'response' && s.type === 'Event') {
+			if (!triggersOf(a, s.name)) add('event', 'never offered', a.timing ?? a.body)
+		}
 		else if (a.kind === 'response' || a.kind === 'forced') {
-			const g = table(c.id, side)
-			const fires = !(quest && side === 'A') && !!a.timing && liveEvents(c, s).some(([ev, me]) => timingMatches(g, a, ev, me, s.name))
+			const fires = !(quest && side === 'A') && s.type !== 'Event' && !!triggersOf(a, s.name)?.some((t) => canHappen(t, c, s))
 			if (!fires) add('trigger', 'never triggers', a.timing ?? a.body)
 		}
 		if (a.kind === 'whenRevealed' && quest && side === 'A') add(null, 'side A is never resolved', a.body)
@@ -284,7 +291,7 @@ function render() {
 		'6. How many per go (Kris\'s request): whatever is cheapest in tokens. Do jobs together when they touch the same code or text (say which and why); do a single one when the next needs different code to be read.',
 		'',
 		'- A card that works through special code, or can only be done by hand, goes in `HANDLED` in `tools/todo.ts` with the reason.',
-		'- When a shared rule works, teach the checker in the same commit (`liveEvents`, `LIVE_KEYWORDS`, `LIVE_TEXT` in `tools/todo.ts`), then cross it off. Odd cards it doesn\'t cover move to their own card\'s job.',
+		'- When a shared rule works, teach the checker in the same commit (`canHappen()`, `LIVE_KEYWORDS`, `LIVE_TEXT` in `tools/todo.ts`), then cross it off. Odd cards it doesn\'t cover move to their own card\'s job.',
 		'- A shared rule too big for one go: do the most common wordings first (they are listed first), update the checker and leave it open with the smaller number.',
 		'- The checker sees text the game skips. It can\'t see text that is read wrongly, so the tests matter.',
 	]
