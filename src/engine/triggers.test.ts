@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { card, CARDS, starterDeck } from '../data/data'
 import { botMove } from './bot'
 import { heroes, newGame, tryApply } from './engine'
+import { readCost } from './costs'
+import { abilities } from './text'
 import { triggersOf } from './triggers'
 import type { Game, Intent } from './types'
 
@@ -97,4 +99,24 @@ test('time counters run out, and a side quest can be worked on and completed', (
 	g.inst[v].res = 2
 	g = until(g, (x) => x.round === 2 && x.phase === 'planning')
 	assert.ok(!g.inst[v] || g.inst[v].res === 1)
+})
+
+test('costs: read, checked and paid', () => {
+	const j = (t: string, name = 'Bob') => JSON.stringify(readCost(t, name))
+	assert.equal(j('Exhaust Bob and raise your threat by 1'), JSON.stringify([{ s: 'exhaust', to: { r: 'self' } }, { s: 'threat', who: 'you', n: 1 }]))
+	assert.match(j('Exhaust a Ranger or Scout character'), /"trait":"Ranger\|Scout","ctl":"you"/)
+	assert.equal(readCost('Sing a song', 'Bob'), null)
+	// Éowyn: discard 1 card from your hand → +1 willpower, once per round
+	let g = table()
+	const e = heroes(g, 0).find((h) => card(h.id).name === 'Éowyn')!
+	const line = abilities(card(e.id).text).findIndex((a) => a.kind === 'action')
+	const hand = g.players[0].hand.length
+	g = ok(g, { t: 'ability', player: 0, uid: e.uid, line })
+	assert.equal(g.queue[0].kind, 'search')
+	g = ok(g, { t: 'search', picks: [0] })
+	assert.equal(g.players[0].hand.length, hand - 1)
+	assert.equal(g.players[0].discard.length >= 1, true)
+	g = table()
+	g.players[0].hand = []
+	assert.match(tryApply(g, { t: 'ability', player: 0, uid: e.uid, line }).err!, /can’t pay/)
 })

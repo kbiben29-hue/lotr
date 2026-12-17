@@ -650,7 +650,7 @@ function StatLine({ g, uid }: { g: Game; uid: number }) {
 	const t = typeOf(g, uid)
 	const parts: string[] = []
 	if (isCharacter(g, uid)) parts.push(`☀${stat(g, uid, 'will')}`, `⚔${stat(g, uid, 'atk')}`, `🛡${stat(g, uid, 'def')}`, `♥${stat(g, uid, 'hp') - g.inst[uid].damage}/${stat(g, uid, 'hp')}`)
-	else if (isEnemy(g, uid)) parts.push(`engage ${sideDef(g, uid).eng ?? '–'}`, `◉${stat(g, uid, 'threat')}`, `⚔${stat(g, uid, 'atk')}`, `🛡${stat(g, uid, 'def')}`, `♥${stat(g, uid, 'hp') - g.inst[uid].damage}/${stat(g, uid, 'hp')}`)
+	else if (isEnemy(g, uid)) parts.push(`engage ${typeof sideDef(g, uid).eng === 'number' ? stat(g, uid, 'eng') : sideDef(g, uid).eng ?? '–'}`, `◉${stat(g, uid, 'threat')}`, `⚔${stat(g, uid, 'atk')}`, `🛡${stat(g, uid, 'def')}`, `♥${stat(g, uid, 'hp') - g.inst[uid].damage}/${stat(g, uid, 'hp')}`)
 	else if (isLocation(g, uid)) parts.push(`◉${stat(g, uid, 'threat')}`, `quest points ${sideDef(g, uid).qp ?? '–'}`)
 	const kw = keywords(g, uid)
 	if (!parts.length && !kw.length) return <small className="sub">{t}</small>
@@ -833,7 +833,7 @@ function PromptPanel({
 					<p className="sub">You may engage one enemy in the staging area now (optional). After this, enemies with an engagement cost at or below your threat ({g.players[head.player].threat}) engage you anyway.</p>
 					<div className="hand mini">
 						{head.options.map((u) => (
-							<HandCard key={u} id={g.inst[u].id} note={`${sideDef(g, u).eng ?? '–'}`} onClick={() => dispatch({ t: 'engage', uid: u })} />
+							<HandCard key={u} id={g.inst[u].id} note={`${typeof sideDef(g, u).eng === 'number' ? stat(g, u, 'eng') : sideDef(g, u).eng ?? '–'}`} onClick={() => dispatch({ t: 'engage', uid: u })} />
 						))}
 					</div>
 					<button onClick={() => dispatch({ t: 'engage', uid: null })}>No</button>
@@ -996,15 +996,15 @@ function Search1({ g, head, dispatch }: { g: Game; head: Extract<Prompt, { kind:
 		<div className="panel prompt">
 			<h3>{head.title}</h3>
 			<p className="sub">
-				{head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
+				{head.to === 'discard' ? `Tap the ${head.pick === 1 ? 'card' : `${head.pick} cards`} to discard.` : head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
 			</p>
 			<div className="hand mini pile-list">
 				{head.cards.map((id, k) => (
 					<HandCard key={k} id={id} selected={sel.includes(k)} onClick={() => setSel(sel.includes(k) ? sel.filter((x) => x !== k) : sel.length < head.pick ? [...sel, k] : [k])} />
 				))}
 			</div>
-			<button className="primary" onClick={() => dispatch({ t: 'search', picks: sel })}>
-				{sel.length ? 'Take it' : 'Take nothing'}
+			<button className="primary" disabled={head.to === 'discard' && sel.length < head.pick} onClick={() => dispatch({ t: 'search', picks: sel })}>
+				{head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
 			</button>
 		</div>
 	)

@@ -1,0 +1,269 @@
+// Applies the always-on rules (constants.ts) to the table: what a card's numbers, keywords, traits and text are right
+// now, and what can't be done. engine.ts asks; nothing here changes the game.
+import { card, n, sideOf, type Side } from '../data/data'
+import { attachments, hasKw, isEnemyType, matches, sideDef, stat } from './engine'
+import { readConstant, type Act, type Amount, type Count, type Eff, type Rule, type StatKey } from './constants'
+import type { Filter } from './dsl'
+import { abilities, sentences, type Ability } from './text'
+import type { Game } from './types'
+
+const memo = new WeakMap<Side, Rule[]>()
+const textMemo = new WeakMap<Side, Ability[]>()
+const printedAbilities = (s: Side) => textMemo.get(s) ?? (textMemo.set(s, abilities(s.text)), textMemo.get(s)!)
+/** The always-on rules printed on a side, with the plain text of "it gains: …" unfolded. */
+export function rulesOf(s: Side): Rule[] {
+	const hit = memo.get(s)
+	if (hit) return hit
+	const out: Rule[] = []
+	const add = (text: string, cond: Rule['cond'], t?: Rule['t']) => {
+		for (const a of abilities(text))
+			if (a.kind === 'passive')
+				for (const x of sentences(a.body))
+					for (const r of readConstant(x, s.name) ?? []) {
+						const rule = { ...r, cond: [...cond, ...r.cond], t: t && r.t === 'self' ? t : r.t }
+						out.push(rule)
+						for (const e of r.eff) if (e.e === 'text') add(e.text, rule.cond, rule.t)
+					}
+	}
+	if (s.text && s.type !== 'Event' && s.type !== 'Rules') add(s.text, [])
+	memo.set(s, out)
+	return out
+}
+const ON = new Set(['play', 'attached', 'staging', 'active', 'engaged', 'quest'])
+let depth = 0
+/** Every rule in force, with its source. */
+function* inForce(g: Game): Generator<{ src: number; r: Rule }> {
+	for (const i of Object.values(g.inst)) {
+		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A')) continue
+		const rs = rulesOf(sideDef(g, i.uid))
+		for (const r of rs) if (r.eff.length) yield { src: i.uid, r }
+	}
+}
+const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
+
+function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
+	if (t === 'self') return uid === src
+	if (t === 'attached') return g.inst[src]?.attachedTo === uid
+	if (t === 'active') return g.active === uid
+	if (t === 'quest') return uid === (g.current ?? g.quest)
+	if (typeof t === 'string') return false
+	return fit(g, src, t, uid)
+}
+const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
+
+export function countOf(g: Game, src: number, c: Count, on = src): number {
+	const i = g.inst[src]
+	const first = g.players[g.first]
+	switch (c.o) {
+		case 'players':
+			return g.players.filter((p) => !p.out).length
+		case 'stage':
+			return g.stage
+		case 'activeThreat':
+			return g.active != null && g.active !== src ? stat(g, g.active, 'threat') : 0
+		case 'res':
+			return (g.inst[on] ?? i)?.res ?? 0
+		case 'hostRes':
+			return i?.attachedTo != null ? g.inst[i.attachedTo]?.res ?? 0 : 0
+		case 'damage':
+			return (g.inst[on] ?? i)?.damage ?? 0
+		case 'progress':
+			return i?.progress ?? 0
+		case 'questProgress':
+			return g.quest != null ? g.inst[g.quest]?.progress ?? 0 : 0
+		case 'hand':
+			return g.players[youOf(g, src)]?.hand.length ?? 0
+		case 'firstHand':
+			return first?.hand.length ?? 0
+		case 'vp':
+			return g.victory.reduce((k, id) => k + n(sideOf(id).vp), 0)
+		case 'yourTens':
+			return Math.floor((g.players[youOf(g, src)]?.threat ?? 0) / 10)
+		case 'firstTens':
+			return Math.floor((first?.threat ?? 0) / 10)
+		case 'attached': {
+			const at = c.host ? i?.attachedTo ?? on : on
+			return attachments(g, at).filter((a) => fit(g, src, { ...c.f, other: undefined }, a.uid)).length
+		}
+		case 'victory':
+			return g.victory.filter((id) => printed(sideOf(id), c.f) || (card(id).B && printed(card(id).B!, c.f))).length
+		case 'cards':
+			return Object.values(g.inst).filter((x) => ON.has(x.zone) && fit(g, src, c.f, x.uid)).length
+	}
+}
+/** Does a card that isn't in play fit, going by what's printed? */
+export function printed(c: Side, f: Filter): boolean {
+	if (f.name && c.name.toLowerCase().replace(/^the /, '') !== f.name.toLowerCase().replace(/^the /, '')) return false
+	if (f.trait && !f.trait.split('|').some((x) => (c.traits ?? '').split('.').some((y) => y.trim() === x))) return false
+	if (f.unique && !c.unique) return false
+	const t = c.type
+	if (f.type === 'character') return /Ally|Hero/.test(t)
+	if (f.type === 'enemy') return isEnemyType(t)
+	if (f.type && f.type !== 'card') return t.toLowerCase().includes(f.type)
+	return true
+}
+export const amountOf = (g: Game, src: number, a: Amount, on = src): number => a.base + (a.per ?? 0) * g.players.filter((p) => !p.out).length + (a.of ? (a.mul ?? 1) * countOf(g, src, a.of, on) : 0)
+
+/** Are a rule's conditions met? */
+export function holds(g: Game, src: number, r: Rule): boolean {
+	return r.cond.every(({ x, not }) => {
+		const some = (test: (uid: number) => boolean, t: Rule['t']) => {
+			if (t === 'self') return !!g.inst[src] && test(src)
+			if (t === 'attached') {
+				const a = g.inst[src]?.attachedTo
+				return a != null && !!g.inst[a] && test(a)
+			}
+			return Object.values(g.inst).some((i) => targetUid(g, src, t, i.uid) && test(i.uid))
+		}
+		const ok = (() => {
+			switch (x.c) {
+				case 'noActive':
+					return g.active == null
+				case 'free':
+					return !Object.values(g.inst).some((i) => i.guards === src)
+				case 'threat': {
+					const ts = x.who === 'any' ? g.players.filter((p) => !p.out).map((p) => p.threat) : [g.players[x.who === 'first' ? g.first : youOf(g, src)]?.threat ?? 0]
+					return ts.some((t) => (x.op === '>=' ? t >= x.n : t <= x.n))
+				}
+				case 'count': {
+					const k = countOf(g, src, x.of)
+					return x.op === '>=' ? k >= x.n : x.op === '<=' ? k <= x.n : k === x.n
+				}
+				case 'zone': {
+					if (x.z === 'victory') return typeof x.t === 'object' ? g.victory.some((id) => printed(sideOf(id), x.t as Filter)) : false
+					if (x.z === 'quest') return some((u) => u === (g.current ?? g.quest), x.t)
+					return some((u) => (x.z === 'play' ? ON.has(g.inst[u].zone) : g.inst[u].zone === x.z), x.t)
+				}
+				case 'is':
+					return some((u) => matches(g, u, { ...x.f, ctl: undefined }, youOf(g, src)), x.t)
+				case 'kw':
+					return some((u) => hasKw(g, u, x.kw), x.t)
+				case 'state':
+					return some((u) => {
+						const i = g.inst[u]
+						switch (x.s) {
+							case 'exhausted':
+								return i.exhausted
+							case 'ready':
+								return !i.exhausted
+							case 'damaged':
+								return i.damage > 0
+							case 'questing':
+								return !!i.committed
+							case 'attacking':
+								return g.fight?.attackers.includes(u) ?? false
+							case 'defending':
+								return g.fight?.defender === u
+						}
+					}, x.t)
+			}
+		})()
+		return not ? !ok : ok
+	})
+}
+/** Effects on one card right now. `own`: only rules aimed at the card itself or what it's attached to (avoids going round in circles). */
+function* on(g: Game, uid: number, want: Eff['e'], own = false): Generator<{ src: number; e: Eff }> {
+	if (depth > 3) return
+	depth++
+	try {
+		for (const { src, r } of inForce(g)) {
+			if (!r.eff.some((e) => e.e === want)) continue
+			if (own && typeof r.t === 'object') continue
+			if (!targetUid(g, src, r.t, uid) || !holds(g, src, r)) continue
+			for (const e of r.eff) if (e.e === want) yield { src, e }
+		}
+	} finally {
+		depth--
+	}
+}
+export function statBonus(g: Game, uid: number, s: StatKey): number {
+	let v = 0
+	for (const { src, e } of on(g, uid, 'stat')) if (e.e === 'stat' && e.stat === s) v += amountOf(g, src, e.n, uid)
+	return v
+}
+/** The value of X printed on a card ("X is the number of players"). */
+export function xOf(g: Game, uid: number): number {
+	if (depth > 3) return 0
+	depth++
+	try {
+		const rs = rulesOf(sideDef(g, uid)).filter((r) => r.x)
+		const r = rs.find((r) => r.cond.length && holds(g, uid, r)) ?? rs.find((r) => !r.cond.length)
+		return r ? Math.max(0, amountOf(g, uid, r.x!)) : 0
+	} finally {
+		depth--
+	}
+}
+export function kwGains(g: Game, uid: number): { gain: string[]; lose: string[] } {
+	const gain: string[] = []
+	const lose: string[] = []
+	for (const { e } of on(g, uid, 'kw')) if (e.e === 'kw') (e.lose ? lose : gain).push(e.kw)
+	return { gain, lose }
+}
+export const traitGains = (g: Game, uid: number): string[] => [...on(g, uid, 'trait', true)].map(({ e }) => (e.e === 'trait' ? e.trait : ''))
+export const icons = (g: Game, uid: number): string[] => [...on(g, uid, 'icon')].map(({ e }) => (e.e === 'icon' ? e.sphere : ''))
+/** A card's abilities: printed, then gained ("While in the staging area, it gains: …"). */
+export function abilitiesOf(g: Game, uid: number): Ability[] {
+	const own = printedAbilities(sideDef(g, uid))
+	let more: Ability[] | null = null
+	for (const { e } of on(g, uid, 'text')) if (e.e === 'text') more = [...(more ?? []), ...abilities(e.text).filter((a) => a.kind !== 'passive')]
+	return more ? [...own, ...more] : own
+}
+/** Is this forbidden for a card right now? */
+export function forbidden(g: Game, act: Act, uid: number): boolean {
+	for (const { e } of on(g, uid, 'no')) if (e.e === 'no' && e.act === act) return true
+	return false
+}
+/** …and for a player. */
+export function barred(g: Game, act: Act, p: number): boolean {
+	for (const { src, r } of inForce(g)) if (forPlayer(g, src, r, p) && r.eff.some((e) => e.e === 'no' && e.act === act) && holds(g, src, r)) return true
+	return false
+}
+const forPlayer = (g: Game, src: number, r: Rule, p: number) => r.t === 'players' || (r.t === 'you' && youOf(g, src) === p) || (r.t === 'first' && p === g.first)
+export function extra(g: Game, what: 'draw' | 'reveal', p: number): number {
+	let k = 0
+	for (const { src, r } of inForce(g)) for (const e of r.eff) if (e.e === 'extra' && e.what === what && forPlayer(g, src, r, p) && holds(g, src, r)) k += e.n
+	return k
+}
+export function extraRes(g: Game, uid: number): number {
+	let k = 0
+	for (const { e } of on(g, uid, 'extra')) if (e.e === 'extra' && e.what === 'resource') k += e.n
+	return k
+}
+export const mustTravel = (g: Game) => [...inForce(g)].some(({ src, r }) => r.eff.some((e) => e.e === 'mustTravel') && holds(g, src, r))
+export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 'start'): Eff | null => {
+	for (const r of rulesOf(sideDef(g, uid))) if (r.t === 'self' && holds(g, uid, r)) for (const e of r.eff) if (e.e === want) return e
+	return null
+}
+/** "If there are no enemies in play, the players win": what always-on text says about the end of the game or stage. */
+export function verdict(g: Game, want: 'end' | 'block' | 'advance'): { src: number; win: boolean } | null {
+	for (const { src, r } of inForce(g)) for (const e of r.eff) if (e.e === want && holds(g, src, r)) return { src, win: e.e === 'end' && e.win }
+	return null
+}
+/** What a card costs a player more (or less) right now. `played`: ids this player played this round. */
+export function costChange(g: Game, p: number, id: string): number {
+	let k = 0
+	const c = card(id)
+	for (const r of rulesOf(c)) {
+		// "Reduce the cost to play X by 1 for each …": the card is still in hand
+		for (const e of r.eff)
+			if (e.e === 'cost' && r.t === 'self') {
+				const u = -1
+				g.inst[u] = { uid: u, id, side: 'A', zone: 'attached', ctl: p, owner: p, exhausted: false, damage: 0, progress: 0, res: 0, attachedTo: null, shadows: [], mods: [], enc: false }
+				try {
+					if (holds(g, u, r)) k += amountOf(g, u, e.n)
+				} finally {
+					delete g.inst[u]
+				}
+			}
+	}
+	for (const { src, r } of inForce(g)) {
+		if (typeof r.t !== 'object' || !r.eff.some((e) => e.e === 'cost')) continue
+		// "you play" on your own cards; encounter cards mean everyone
+		if (!g.inst[src].enc && youOf(g, src) !== p) continue
+		if (!printed(c, r.t) || (r.t.common && c.unique) || !holds(g, src, r)) continue
+		for (const e of r.eff) if (e.e === 'cost' && !(e.first && (g.players[p].played ?? []).some((x) => printed(card(x), r.t as Filter)))) k += amountOf(g, src, e.n)
+	}
+	const sec = /\bSecrecy (\d+)/.exec(`${c.kw ?? ''} ${c.text ?? ''}`)
+	if (sec && g.players[p].threat <= 20) k -= Number(sec[1])
+	return k
+}

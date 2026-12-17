@@ -165,14 +165,13 @@ const T: [RegExp, Make][] = [
 ]
 
 const bare = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'")
-const memo = new Map<string, Trig[] | null>()
+const memo = new WeakMap<object, Trig[] | null>()
 /** The moments an ability waits for (null = the wording isn't understood). `name` = the card's own name. */
 export function triggersOf(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[] | null {
-	const key = `${a.timing ?? '¬' + a.body}|${name}`
-	const hit = memo.get(key)
+	const hit = memo.get(a)
 	if (hit !== undefined) return hit
 	const out = read(a, name)
-	memo.set(key, out)
+	memo.set(a, out)
 	return out
 }
 function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[] | null {

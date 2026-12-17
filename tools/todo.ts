@@ -9,10 +9,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { BOXES, CARDS, DECKS, STARTERS, type CardDef, type Side } from '../src/data/data'
 import { parseEffect } from '../src/engine/dsl'
-import { costJob, setupLeft } from '../src/engine/engine'
+import { readAttach, readConstant, readPlayIf } from '../src/engine/constants'
+import { readCost } from '../src/engine/costs'
+import { setupLeft } from '../src/engine/engine'
 import { triggersOf, type Trig } from '../src/engine/triggers'
 import { abilities, keywordsIn, plain, sentences, type Ability } from '../src/engine/text'
-import type { Game } from '../src/engine/types'
 
 const FILE = new URL('../CARD-TODO.md', import.meta.url)
 
@@ -52,7 +53,7 @@ const RULES: Omit<Rule, 'id'>[] = [
 	{ on: 'trigger', re: /\bplay|enters?|put into|joins?|drawn?|draws|discard|reveal|staging|added? to|resource|spend|gains? control|attach|search|shuffle/i, title: 'Cards played, entering play, drawn, discarded, revealed, resources', hint: 'the played event is never fired; encounter cards entering play never fire enter; draw() and reveal() fire nothing' },
 	{ on: 'trigger', re: /./, title: 'Readied, exhausted, healed, threat raised, cards flipped…', hint: 'the remaining triggers, and Forced effects written as "If…"' },
 	{ on: 'event', re: /./, title: 'Response events are offered from your hand', hint: 'fire() only looks at cards in play; offer the event card itself as the choice (Kris: show the card, no text buttons). "Cancel" events need a moment before the effect resolves' },
-	{ on: 'cost', re: /./, title: 'Costs that are not charged', hint: 'costJob() and payableCost(). Known bug: for events costJob() has no card name, so its name replacement garbles the text and every event cost is by hand' },
+	{ on: 'cost', re: /./, title: 'Costs that are not charged', hint: 'readCost() in src/engine/costs.ts; canPay() and the payment steps in engine.ts' },
 	{ on: 'constant', re: /^(?:\([^)]*\) ?)?[A-Z][\w' ]{2,25}:/, title: 'Abilities the reader misses because of how they are printed', hint: 'MARK in text.ts: Resolution, When Sacked, Last Gasp, misspelled headings…' },
 	{ on: 'keyword', re: /^(restricted|immune|secrecy|doomed x|archery x|peril|ambush|devoted|permanent|encounter)/i, title: 'Keywords: Restricted, Immune, Secrecy, Peril, Doomed X and others', hint: 'attachTargetOk(), matches(), costOf(), reveal(). keywordsIn() also misses a keyword that comes after "Attach to…"' },
 	{ on: 'keyword', re: /^(battle|siege|toughness|regenerate|hide|time|hinder|assault|prowl)/i, title: 'Keywords: Battle, Siege, Toughness, Time and others', hint: 'questTotals() always counts willpower; dealDamage() ignores Toughness' },
@@ -69,20 +70,13 @@ const RULES: Omit<Rule, 'id'>[] = [
 const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 
 // ───────── what the engine already does ─────────
-const LIVE_KEYWORDS = /^(surge|time \d+|sentinel|ranged|doomed \d+|archery \d+|indestructible|unique)$/i
-const ST = String.raw`(?:\[(?:willpower|attack|defense|threat)\]|hit points?)`
+const LIVE_KEYWORDS = /^(surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|toughness (\d+|x)|regenerate \d+|guarded.*)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
-	[new RegExp(String.raw`^attached (hero|character|ally|enemy|location) gets [+\-−]\d+ ${ST}(,? (and )?[+\-−]\d+ ${ST})*\.?$`, 'i'), () => true],
-	[/^attached (hero|character|ally) gains (ranged|sentinel)( and (ranged|sentinel))?\.?$/i, () => true],
-	[/^attached hero gains an? \[\w+\] resource icon\.?$/i, () => true],
-	[/^attach to an? ((?!unique|non)[a-z]+ (or [a-z]+ )?)?(hero|character|ally|location)\.?$/i, (c, s) => s.type === 'Attachment' && c.back === 'player'],
-	[/^attach to an? enemy\.?$/i, (c, s) => s.type === 'Attachment' && c.back === 'player'],
-	[/^limit 1 per (hero|character)\.?$/i, (c, s) => s.type === 'Attachment' && c.back === 'player'],
-	[/gets \+\d+ \[\w+\] for each resource token on (him|her|it|~)\.?$/i, () => true],
-	[/does not exhaust to commit to (a|the) quest\.?$/i, (_c, s) => /Hero|Ally/.test(s.type)],
+	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
+	[/^limit 1 cop(y|ies) of .+ in play\.?$/i, () => true],
 	[/use resources from (\d|three|two) different heroes/i, () => true],
-	[/^(if )?the players (have )?(defeat|defeated) this stage,? .*(win|won) the game\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^(if |when )?(the players (have )?(defeat|defeated) this stage|this stage is defeated),? .*(win|won) the game\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/cannot (defeat|advance past) this stage (while|if) [^,]+ (is|are) in play\.?$|cannot defeat this stage unless (they have|there are) \d+ victory points\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/must (find and )?defeat [^,]+ to win( this game)?\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/proceed to one of the \w+ .* stages,? at random\.?$/i, (_c, s) => s.type === 'Quest'],
@@ -91,9 +85,6 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */
 const FINE = /^(limit \d+( cop(y|ies))? (per|of .* per) deck|\(|unique|setup: |victory \d|you are playing|campaign mode only|[\d\W]*$|do not read|note:|begin with the standard|its effect remains|finally, flip|flip this (setup )?card over)/i
 
-const ARAGORN = '51223bd0-ffd1-11df-a976-0801200c9001'
-/** A table with this card (uid 1) and a hero (uid 2), enough to ask the engine's own matchers. */
-const table = (id: string, side: 'A' | 'B') => ({ inst: { 1: { uid: 1, id, side, zone: 'play' }, 2: { uid: 2, id: ARAGORN, side: 'A', zone: 'play' } } }) as unknown as Game
 /** Is this trigger ever announced for this card? (All kinds are fired by engine.ts; "self" only for cards that can do it.) */
 function canHappen(t: Trig, c: CardDef, s: Side): boolean {
 	const self = t.who === 'self'
@@ -131,12 +122,13 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 	const ctx = { name: s.name, players: 2, player: c.back === 'player' }
 	const self = (t: string) => t.split(s.name).join('~')
 	for (const k of keywordsIn(s.kw, s.text)) if (!LIVE_KEYWORDS.test(k)) add('keyword', 'keyword', k)
-	const live = (t: string) => LIVE_TEXT.some(([re, ok]) => re.test(self(t).trim()) && ok(c, s))
+	const live = (t: string) => !!readConstant(t, s.name) || (/^attach/i.test(t) && s.type === 'Attachment' && c.back === 'player' && !!readAttach(t)) || (/^play only/i.test(t) && !!readPlayIf(t)) || LIVE_TEXT.some(([re, ok]) => re.test(self(t).trim()) && ok(c, s))
 	const constant = (t: string) => {
 		const u = self(t).trim()
 		// keywords that come after other text ("Attach to a hero. Restricted.")
 		const kw = keywordsIn(undefined, t)
-		if (kw.length && plain(t).length < 45) return kw.forEach((k) => add('keyword', 'keyword', k))
+		if (/^(restricted|surge)\.?$/i.test(u)) return
+		if (kw.length && plain(t).length < 45) return // counted above
 		if (FINE.test(u) || live(t)) return
 		add('constant', 'ignored', t)
 	}
@@ -159,8 +151,7 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 			if (!fires) add('trigger', 'never triggers', a.timing ?? a.body)
 		}
 		if (a.kind === 'whenRevealed' && quest && side === 'A') add(null, 'side A is never resolved', a.body)
-		if (a.cost && !(s.type !== 'Event' && a.kind === 'action' && /^spend \d+ resources?/i.test(a.cost)))
-			if (deepManual(costJob(table(c.id, side), a.cost, s.type === 'Event' ? null : 1, 0, '', c.id).steps).length) add('cost', 'cost by hand', a.cost)
+		if (a.cost && !readCost(a.cost, s.name)) add('cost', 'cost by hand', a.cost)
 	})
 	return out
 }

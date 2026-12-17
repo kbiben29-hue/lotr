@@ -6,7 +6,7 @@ import { sentences } from './text'
 
 export type Who = 'you' | 'each' | 'first' | 'highest' | 'defending' | 'choose' | 'controller' | 'eachOther' | 'that'
 export interface Filter {
-	type?: 'character' | 'hero' | 'ally' | 'enemy' | 'location' | 'attachment' | 'card' | 'treachery' | 'event' | 'objective'
+	type?: 'side quest' | 'quest' | 'character' | 'hero' | 'ally' | 'enemy' | 'location' | 'attachment' | 'card' | 'treachery' | 'event' | 'objective'
 	/** Whose: the acting player ("you"), defending player, any. */
 	ctl?: 'you' | 'defending' | 'any' | 'encounter'
 	exhausted?: boolean
@@ -16,6 +16,15 @@ export interface Filter {
 	zone?: 'staging' | 'engaged' | 'play'
 	trait?: string
 	unique?: boolean
+	/** A card by its name. */
+	name?: string
+	/** "non-unique". */
+	common?: boolean
+	/** The first player's. */
+	first?: boolean
+	sphere?: string
+	/** Has this keyword. */
+	kw?: string
 	nonObjective?: boolean
 	/** Controlled by a player whose threat is at least this. */
 	threatAtLeast?: number
@@ -49,7 +58,12 @@ export type Step =
 	| { s: 'mod'; to: Ref; stat: Stat; n: Amt; until: 'phase' | 'round' | 'game'; alt?: Amt }
 	| { s: 'progress'; to: Ref; n: Amt }
 	| { s: 'unprogress'; to: Ref; n: Amt | 'all' }
-	| { s: 'discard'; to: Ref }
+	| { s: 'discard'; to: Ref; gone?: boolean }
+	| { s: 'toHand'; to: Ref }
+	/** Pay from any of your heroes (of a sphere). */
+	| { s: 'pay'; n: number; sphere?: string }
+	/** Choose cards from a hand to discard (what: "Harad ally", "event"…). */
+	| { s: 'discardHand'; who: Who; n: number; what?: string }
 	| { s: 'discardEvents'; who: Who }
 	| { s: 'discardRandom'; who: Who; n: Amt }
 	| { s: 'reveal'; n: Amt; perPlayer?: boolean; eachOther?: boolean }
@@ -82,12 +96,17 @@ export type Step =
 	| { s: 'shuffleDeck'; who: Who }
 	| { s: 'peekEnc'; n: number; mayBottom: boolean }
 	| { s: 'note'; text: string }
+	/** A guarded attachment is free: its owner attaches it. */
+	| { s: 'claim' }
 	/** Side quests: choose which quest to work on this round. */
 	| { s: 'currentQuest' }
 	/** Marks a limited ability as used ("Limit once per round"). */
 	| { s: 'used'; key: string }
 	/** Response events in a player's hand that fit this moment. */
 	| { s: 'offer'; ids: string[]; that: number[] }
+	| { s: 'end'; win: boolean }
+	/** A player is out of the game. */
+	| { s: 'eliminate'; who: Who }
 	/** Cancels the effect about to resolve. */
 	| { s: 'cancel'; what: 'wr' | 'shadow' }
 
@@ -135,10 +154,21 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		f.zone = 'engaged'
 		f.ctl = 'you'
 	})
+	strip(/\bwith (?:the )?(ranged|sentinel)(?: keyword)?\b|^(?:an? )?(?=(?:ranged|sentinel) character)/, () => {
+		f.kw = /ranged/.test(s) ? 'Ranged' : 'Sentinel'
+		s = s.replace(/\b(ranged|sentinel) (?=character)/, '')
+	})
 	strip(/\bcurrently committed to (a|the) quest\b|\bcommitted to (a|the|that) quest\b|\bquesting\b/, () => (f.committed = true))
 	strip(/\bexhausted\b/, () => (f.exhausted = true))
 	strip(/\bready\b/, () => (f.ready = true))
 	strip(/\bdamaged\b/, () => (f.damaged = true))
+	strip(/\bnon-unique\b/, () => (f.common = true))
+	strip(/\[(leadership|lore|spirit|tactics)\]/, () => {
+		const sp = /\[(leadership|lore|spirit|tactics)\]/.exec(s)![1]
+		f.sphere = sp[0].toUpperCase() + sp.slice(1)
+	})
+	strip(/\bcontrolled by the (?:first|1st) player\b|\bthe first player controls\b/, () => (f.first = true))
+	strip(/\bthe players control\b/, () => {})
 	strip(/\bunique\b/, () => (f.unique = true))
 	strip(/\bnon-objective\b/, () => (f.nonObjective = true))
 	strip(/^another\s+/, () => (f.other = true))
@@ -207,6 +237,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^choose a player$/i, () => ({ s: 'pickPlayer', who: 'choose' })],
 	[/^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card(?: that was)?(?: just)?(?: revealed)?(?: (?:from|by) the encounter deck)?$/i, () => ({ s: 'cancel', what: 'wr' })],
 	[/^cancel (?:a|the) shadow effect(?: just)?(?: triggered)?(?: during (?:combat|an attack))?$/i, () => ({ s: 'cancel', what: 'shadow' })],
+	[/^(?:the players|you|they) (?:have )?(win|won|lose|lost) the game$/i, (m) => ({ s: 'end', win: /^w/i.test(m[1]) })],
+	[/^(?:its controller|the controlling player) is eliminated(?: from the game)?$/i, () => ({ s: 'eliminate', who: 'you' })],
 	[/^any player may trigger this (?:action|ability|response)$/i, () => ({ s: 'note', text: '' })],
 	[/^(?:discard|remove) this (?:card )?(?:from play|from the game)$/i, () => ({ s: 'discard', to: { r: 'self' } })],
 	[/^(?:then,? )?shuffle (?:your deck|the (?:other|remaining|rest of the) (?:searched )?cards back into (?:your|his|their owners'?) decks?)$/i, () => ({ s: 'shuffleDeck', who: 'you' })],

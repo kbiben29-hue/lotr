@@ -37,6 +37,8 @@ export interface Inst {
 	used?: Record<string, boolean>
 	/** Encounter / quest card (goes to the encounter discard / victory display). */
 	enc: boolean
+	/** Guarded: the objective this encounter card is put with. */
+	guards?: number
 	/** An enemy that attacked this round (engagement order: lower = engaged first). */
 	order?: number
 }
@@ -54,6 +56,8 @@ export interface Player {
 	passed?: boolean
 	/** Took a mulligan already (or kept). */
 	kept?: boolean
+	/** Cards played this round (ids). */
+	played?: string[]
 	/** Card list the deck was built from. */
 	heroes: string[]
 }
@@ -127,7 +131,7 @@ export type Prompt =
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
-	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }
@@ -163,6 +167,8 @@ export interface Game {
 	log: string[]
 	/** Combat: which player's attacks are being resolved, enemies still to attack. */
 	combat?: { player: number; enemies: number[]; stage: 'enemy' | 'player' }
+	/** The attack being resolved: "while attacking / defending". */
+	fight?: { attackers: number[]; defender: number | null }
 	/** Cards revealed during this staging step (uids or ids for treacheries). */
 	revealed?: number
 	/** Engagement counter (order enemies engaged). */

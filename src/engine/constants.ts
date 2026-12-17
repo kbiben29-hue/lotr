@@ -1,0 +1,535 @@
+// Text that is always on ("Each Dwarf character you control gets +1 [willpower]", "While X is the active location,
+// enemies cannot be optionally engaged"): read once into rules, then asked for by engine.ts (`ruled()`).
+import { CARDS } from '../data/data'
+import { filterOf, type Filter } from './dsl'
+
+export type StatKey = 'will' | 'atk' | 'def' | 'hp' | 'threat' | 'qp' | 'eng'
+/** base + per × players + mul × count(of) */
+export interface Amount {
+	base: number
+	per?: number
+	mul?: number
+	of?: Count
+}
+export type Count =
+	| { o: 'players' | 'stage' | 'activeThreat' | 'res' | 'hostRes' | 'damage' | 'progress' | 'questProgress' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
+	| { o: 'cards'; f: Filter }
+	| { o: 'victory'; f: Filter }
+	| { o: 'attached'; f: Filter; host?: boolean }
+export type Target = 'self' | 'attached' | 'active' | 'quest' | 'stage' | Filter
+export type Act =
+	| 'attack' | 'defend' | 'commit' | 'ready' | 'damage' | 'heal' | 'optEngage' | 'engage' | 'leaveStaging' | 'shadow' | 'progress' | 'travel' | 'trigger' | 'cancel' | 'attach' | 'attachRestricted' | 'attachPlayer' | 'attachNonObjective'
+	/** "does not exhaust to…" / "does not ready during the refresh phase". */
+	| 'tireQuest' | 'tireDefend' | 'tireAttack' | 'refresh' | 'check'
+	/** Players. */
+	| 'draw' | 'lowerThreat' | 'travelAny' | 'optEngageAny' | 'events' | 'gain' | 'noTravel'
+export type Eff =
+	| { e: 'stat'; stat: StatKey; n: Amount }
+	| { e: 'kw'; kw: string; lose?: boolean }
+	| { e: 'trait'; trait: string }
+	| { e: 'icon'; sphere: string }
+	| { e: 'text'; text: string }
+	| { e: 'no'; act: Act }
+	| { e: 'cost'; n: Amount; first?: boolean }
+	| { e: 'start'; exhausted?: boolean; res?: number; damage?: number }
+	| { e: 'extra'; what: 'draw' | 'resource' | 'reveal'; n: number; first?: boolean }
+	| { e: 'mustTravel' }
+	/** The first player controls it. */
+	| { e: 'control' }
+	| { e: 'end'; win: boolean }
+	/** This stage can't be defeated. */
+	| { e: 'block' }
+	| { e: 'advance' }
+	/** An enemy that engages the first player by itself. */
+	| { e: 'engageFirst' }
+export type Cond =
+	| { c: 'zone'; t: Target; z: 'staging' | 'active' | 'play' | 'victory' | 'engaged' | 'quest' }
+	| { c: 'is'; t: Target; f: Filter }
+	| { c: 'state'; t: Target; s: 'attacking' | 'defending' | 'questing' | 'exhausted' | 'ready' | 'damaged' }
+	| { c: 'count'; of: Count; op: '>=' | '<=' | '='; n: number }
+	| { c: 'threat'; who: 'you' | 'any' | 'first'; op: '>=' | '<='; n: number }
+	| { c: 'kw'; t: Target; kw: string }
+	| { c: 'noActive' }
+	| { c: 'free' }
+export interface Rule {
+	cond: { x: Cond; not?: boolean }[]
+	t: Target | 'you' | 'players' | 'first'
+	eff: Eff[]
+	/** The value of X on this card. */
+	x?: Amount
+}
+
+const NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
+const num = (s: string) => NUM[s.toLowerCase()] ?? Number(s)
+const bare = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'")
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+let names: Set<string> | null = null
+/** Is this the name of a card? (for "While Erebor is in play") */
+export const isCardName = (s: string) => {
+	names ??= new Set(Object.values(CARDS).flatMap((c) => [c.name, c.B?.name ?? c.name]).map((n) => bare(n).toLowerCase().replace(/^the /, '')))
+	return names.has(bare(s).toLowerCase().replace(/^the /, ''))
+}
+const STAT: Record<string, StatKey> = { '[willpower]': 'will', '[attack]': 'atk', '[defense]': 'def', '[threat]': 'threat', 'hit point': 'hp', 'hit points': 'hp', 'quest point': 'qp', 'quest points': 'qp', 'engagement cost': 'eng' }
+
+const filter = (s: string): Filter | null => {
+	const t = s.trim().replace(/^(?:other) /i, 'another ').replace(/^(?:any|all|each) /i, 'a ').replace(/ cards?$/i, (m) => (/(enemy|location|treachery|event|ally|attachment|objective)$/i.test(s.slice(0, -m.length)) ? '' : m))
+	const f = filterOf(t, { name: '', players: 1 })
+	if (f) return f
+	// "each Dwarf", "each Reanimated Dead": a trait on its own
+	const w = /^(?:an? |another )?([A-Z][\w-]+)s?$/.exec(t)
+	return w && TRAITS().has(w[1]) ? { type: 'card', trait: w[1] } : null
+}
+let traitSet: Set<string> | null = null
+const TRAITS = () => (traitSet ??= new Set(Object.values(CARDS).flatMap((c) => (c.traits ?? '').split('.').map((t) => t.trim()).filter(Boolean))))
+
+function target(s0: string): Target | null {
+	const s = s0.trim().replace(/^the (?=attached|active|current)/i, '')
+	if (/^(~|it|he|she|him|her|here|this (card|enemy|location|stage|quest|quest card|ally|hero|objective|character))$/i.test(s)) return 'self'
+	if (/^attached (hero|character|characters|ally|enemy|location|quest)$/i.test(s)) return 'attached'
+	if (/^active location$/i.test(s)) return 'active'
+	if (/^(current quest|the main quest|main quest|current quest card)$/i.test(s)) return 'quest'
+	if (/^(you|players?|the players?|each player|the first player|the engaged player|that player)$/i.test(s)) return null
+	const f = /^(each|all|other|another|every|non-|un|[A-Z[]|enem|loc|char|all(y|ies)|hero|a |an |any )/.test(s) ? filter(s) : null
+	if (f) return f
+	return isCardName(s) ? { type: 'card', name: s.replace(/^the /i, '') } : null
+}
+export function count(s0: string): Count | null {
+	const s = s0.trim().replace(/\.$/, '').replace(/^the number of /i, '')
+	if (/^players?(?: in the game)?$/i.test(s)) return { o: 'players' }
+	if (/^(?:the )?stage number of the (?:main|current) quest$/i.test(s)) return { o: 'stage' }
+	if (/^(?:the )?\[threat\] of the active location$/i.test(s)) return { o: 'activeThreat' }
+	if (/^resources?(?: tokens?)? (?:on (?:~|it|him|her|this \w+)|here|in (?:his|her|its) resource pool)$/i.test(s)) return { o: 'res' }
+	if (/^resources? (?:on|in) attached hero(?:'s)?(?: resource)?(?: pool)?$/i.test(s)) return { o: 'hostRes' }
+	if (/^(?:point of )?damage(?: tokens?)? (?:on (?:~|it|him|her)|here)$/i.test(s)) return { o: 'damage' }
+	if (/^(?:the amount of )?progress(?: tokens?)? (?:on (?:~|it|this (?:stage|quest))|here)$/i.test(s)) return { o: 'progress' }
+	if (/^progress(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questProgress' }
+	if (/^cards? in your hand$/i.test(s)) return { o: 'hand' }
+	if (/^cards? in the first player's hand$/i.test(s)) return { o: 'firstHand' }
+	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
+	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
+	if (/^the tens digit of the first player's threat$/i.test(s)) return { o: 'firstTens' }
+	let m = /^(.+?) in (?:the|a) victory display$/i.exec(s)
+	if (m) {
+		const q = /^(?:(\w+) )?(side quest|quest)(?:s| stages?| cards?)?$/i.exec(m[1])
+		if (q) return { o: 'victory', f: { type: q[2].toLowerCase() as 'quest', ...(q[1] ? { trait: q[1] } : {}) } }
+		const f = filter(m[1]) ?? (isCardName(m[1]) ? { type: 'card' as const, name: m[1] } : null)
+		return f && { o: 'victory', f }
+	}
+	m = /^(.*?)\s?(?:attachments?|cards?)? ?(?:attached to|on) (~|it|him|her|attached (?:hero|character))$/i.exec(s) ?? /^(.*?)\s?attachments? (?:it|he|she) has$/i.exec(s)
+	if (m) {
+		const f = m[1] ? filter(`a ${m[1]} attachment`) : { type: 'attachment' as const }
+		return f && { o: 'attached', f, host: /^attached/i.test(m[2] ?? '') }
+	}
+	const f = filter(s)
+	return f && { o: 'cards', f }
+}
+/** "3 plus 2[pp]", "1 more than the number of players", "twice the number of …", "the [threat] of the active location". */
+export function amount(s0: string): Amount | null {
+	const s = s0.trim().replace(/\.$/, '').replace(/^equal to /i, '').replace(/, /g, ' ')
+	let m = /^(\d+) plus (\d+) ?(?:\[pp\]|per player|for each player(?: in the game)?)$/i.exec(s)
+	if (m) return { base: Number(m[1]), per: Number(m[2]) }
+	if ((m = /^(\d+) ?(?:\[pp\]|per player)$/i.exec(s))) return { base: 0, per: Number(m[1]) }
+	if ((m = /^(\d+)$/.exec(s))) return { base: Number(m[1]) }
+	if ((m = /^(\d+|one) (more|less) than (.+)$/i.exec(s))) {
+		const of = count(m[3])
+		return of && { base: (m[2].toLowerCase() === 'less' ? -1 : 1) * num(m[1]), mul: 1, of }
+	}
+	if ((m = /^(\d+) plus (.+)$/i.exec(s))) {
+		const of = count(m[2])
+		return of && { base: Number(m[1]), mul: 1, of }
+	}
+	if ((m = /^twice (.+)$/i.exec(s))) {
+		const of = count(m[1])
+		return of && { base: 0, mul: 2, of }
+	}
+	if ((m = /^(.+) times (\d+)$/i.exec(s))) {
+		const of = count(m[1])
+		return of && { base: 0, mul: Number(m[2]), of }
+	}
+	if (!/^(the |\[)/i.test(s)) return null
+	const of = count(s)
+	return of && { base: 0, mul: 1, of }
+}
+
+type C = { x: Cond; not?: boolean }
+function condition(s0: string): C[] | null {
+	const s = s0.trim()
+	const both = /^(.+?) and (.+)$/.exec(s)
+	let m: RegExpExecArray | null
+	if (/^(?:(?:~|he|it|she) is )?free of encounters$/i.test(s)) return [{ x: { c: 'free' } }]
+	if ((m = /^there is no active location$/i.exec(s))) return [{ x: { c: 'noActive' } }]
+	if ((m = /^your threat is (?:less than (\d+)|(\d+) or (less|lower|higher|greater|more))$/i.exec(s))) return [{ x: { c: 'threat', who: 'you', op: m[1] || /less|lower/.test(m[3]) ? '<=' : '>=', n: m[1] ? Number(m[1]) - 1 : Number(m[2]) } }]
+	if ((m = /^any player(?:'s threat is|s? has (?:a )?threat of) (\d+) or (?:higher|greater|more)$/i.exec(s))) return [{ x: { c: 'threat', who: 'any', op: '>=', n: Number(m[1]) } }]
+	if ((m = /^(.+?) (?:is|are) (not )?(in the staging area|(?:the|your) active location|in play|in the victory display|engaged with (?:a player|you)|(?:the|your) current quest)$/i.exec(s))) {
+		const neg = !!m[2]
+		const z = /staging/i.test(m[3]) ? 'staging' : /active/i.test(m[3]) ? 'active' : /victory/i.test(m[3]) ? 'victory' : /engaged/i.test(m[3]) ? 'engaged' : /quest/i.test(m[3]) ? 'quest' : 'play'
+		const thereIs = /^there (is|are)/i.test(s)
+		const t = thereIs ? null : target(m[1])
+		if (t) return [{ x: { c: 'zone', t, z }, not: neg }]
+	}
+	if ((m = /^(?:there (?:is|are)|you control|the players control|the first player controls|you are engaged with) (no|at least \d+|at least one|an?|\d+ or more|\d+ or fewer|exactly \d+|any) (.+?)$/i.exec(s))) {
+		const q = m[1].toLowerCase()
+		const mine = /^you control/i.test(s)
+		const tail = /^there/i.test(s) ? m[2] : mine ? `${m[2]} you control` : /engaged/i.test(s) ? `${m[2]} engaged with you` : m[2]
+		const of = count(tail) ?? (isCardName(m[2]) ? ({ o: 'cards', f: { type: 'card', name: m[2], ...(mine ? { ctl: 'you' as const } : {}) } } as Count) : null)
+		if (of) {
+			const k = /\d+/.exec(q)
+			const n = k ? Number(k[0]) : 1
+			if (q === 'no') return [{ x: { c: 'count', of, op: '<=', n: 0 } }]
+			if (/fewer/.test(q)) return [{ x: { c: 'count', of, op: '<=', n } }]
+			if (/exactly/.test(q)) return [{ x: { c: 'count', of, op: '=', n } }]
+			return [{ x: { c: 'count', of, op: '>=', n } }]
+		}
+	}
+	if ((m = /^you control ([A-Z].+)$/.exec(s)) && isCardName(m[1])) return [{ x: { c: 'count', of: { o: 'cards', f: { type: 'card', name: m[1], ctl: 'you' } }, op: '>=', n: 1 } }]
+	if ((m = /^(~|it|he|she|this location|this enemy) has (no|at least \d+|\d+ or more) (resources?(?: tokens?)?|damage|progress(?: tokens?)?)(?: (?:on (?:it|him|her)|here|in (?:his|her|its) resource pool))?$/i.exec(s))) {
+		const of: Count = { o: /res/i.test(m[3]) ? 'res' : /dam/i.test(m[3]) ? 'damage' : 'progress' }
+		return [{ x: m[2] === 'no' ? { c: 'count', of, op: '<=', n: 0 } : { c: 'count', of, op: '>=', n: Number(/\d+/.exec(m[2])![0]) } }]
+	}
+	if ((m = /^(.+?) is (?:an? )?(attacking|defending|questing|exhausted|ready|damaged|committed to (?:a|the) quest)$/i.exec(s))) {
+		const t = target(m[1])
+		return t && [{ x: { c: 'state', t, s: (/committed/i.test(m[2]) ? 'questing' : m[2].toLowerCase()) as 'ready' } }]
+	}
+	if ((m = /^(.+?) (?:has|have) (?:the )?(battle|siege|ranged|sentinel|surge)$/i.exec(s))) {
+		const t = target(m[1])
+		return t && [{ x: { c: 'kw', t, kw: m[2] } }]
+	}
+	if ((m = /^(.+?) has the (?:printed )?([A-Z][\w-]+) trait$/i.exec(s))) {
+		const t = target(m[1])
+		return t && [{ x: { c: 'is', t, f: { type: 'card', trait: m[2] } } }]
+	}
+	if ((m = /^attached (?:hero|character) is (.+)$/i.exec(s))) {
+		if (isCardName(m[1])) return [{ x: { c: 'is', t: 'attached', f: { type: 'card', name: m[1] } } }]
+		const f = filter(m[1])
+		return f && [{ x: { c: 'is', t: 'attached', f } }]
+	}
+	if (both) {
+		const a = condition(both[1])
+		const b = condition(both[2])
+		if (a && b) return [...a, ...b]
+	}
+	return null
+}
+
+const MINUS = '[-–−]'
+const KWS = 'ranged|sentinel|surge|doomed \\d+|archery \\d+|indestructible|battle|siege|toughness \\d+|regenerate \\d+|ambush|devoted|immune to player card effects'
+/** What follows "gets / gains / cannot": a list of effects. */
+function effects(s0: string, verb: string): Eff[] | null {
+	let s = s0.trim()
+	const out: Eff[] = []
+	let each: Amount | null = null
+	// "+1 [attack] for each X", "+3 hit points per player", "+X [threat], where X is …"
+	let m = /,? where X is (.+)$/i.exec(s)
+	let X: Amount | null = null
+	if (m) {
+		X = amount(m[1])
+		if (!X) return null
+		s = s.slice(0, m.index)
+	}
+	if ((m = / for each (.+)$/i.exec(s))) {
+		const of = count(m[1])
+		if (!of) return null
+		each = { base: 0, mul: 1, of }
+		s = s.slice(0, m.index)
+	} else if ((m = /(?: per player|\[pp\])$/i.exec(s))) {
+		each = { base: 0, per: 1 }
+		s = s.slice(0, m.index)
+	}
+	let v = verb
+	while (s) {
+		const j = /^(?:,? and |, )/i.exec(s)
+		if (j) s = s.slice(j[0].length)
+		const nv = !/^(cannot|do)/.test(v) && /^(gets?|gains?|has|have|loses?|cannot|does not|do not|is|are) /i.exec(s)
+		if (nv) {
+			v = nv[1].toLowerCase()
+			s = s.slice(nv[0].length)
+		}
+		if (/^(cannot|does not|do not)/.test(v)) {
+			const a = acts(s, v)
+			if (!a) return null
+			out.push(...a)
+			s = ''
+			break
+		}
+		if ((m = new RegExp(`^(\\+|${MINUS}) ?(\\d+|X)(\\[pp\\])? ?(\\[(?:willpower|attack|defense|threat)\\]|hit points?|quest points?|engagement cost)`, 'i').exec(s))) {
+			const sign = m[1] === '+' ? 1 : -1
+			let n: Amount
+			if (m[2] === 'X') {
+				if (!X) return null
+				n = { base: X.base * sign, ...(X.per ? { per: X.per * sign } : {}), ...(X.of ? { mul: (X.mul ?? 1) * sign, of: X.of } : {}) }
+			} else {
+				const k = Number(m[2]) * sign
+				if (m[3]) each = { base: 0, per: 1 }
+				n = each ? { base: 0, ...(each.per ? { per: k } : {}), ...(each.of ? { mul: k, of: each.of } : {}) } : { base: k }
+			}
+			out.push({ e: 'stat', stat: STAT[m[4].toLowerCase()], n })
+			s = s.slice(m[0].length)
+			continue
+		}
+		if ((m = new RegExp(`^(${KWS})(?![\\w])`, 'i').exec(s))) {
+			out.push({ e: 'kw', kw: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), ...(/^lose/.test(v) ? { lose: true } : {}) })
+			s = s.slice(m[0].length)
+			continue
+		}
+		if ((m = /^the ([A-Z][\w-]+)(?:(?:,|,? and) ([A-Z][\w-]+))* traits?/.exec(s)) && /^gain/.test(v)) {
+			for (const t of m[0].replace(/^the | traits?$/g, '').split(/,? and |, /)) out.push({ e: 'trait', trait: t })
+			s = s.slice(m[0].length)
+			continue
+		}
+		if ((m = /^an? \[(\w+)\] (?:resource )?icon/i.exec(s))) {
+			out.push({ e: 'icon', sphere: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })
+			s = s.slice(m[0].length)
+			continue
+		}
+		if ((m = /^:?,? ?["'](.+?)["']?$/.exec(s)) && /^gain/.test(v)) {
+			out.push({ e: 'text', text: m[1] })
+			s = ''
+			continue
+		}
+		return null
+	}
+	return out.length ? out : null
+}
+const ACTS: [RegExp, Act][] = [
+	[/^attack$/, 'attack'],
+	[/^defend$/, 'defend'],
+	[/^(?:commit to (?:a |the )?quests?|quest|be committed to (?:a|the) quest)$/, 'commit'],
+	[/^(?:ready|be readied)(?: (?:from|by) (?:player )?card effects)?$/, 'ready'],
+	[/^(?:take damage|be damaged|be dealt damage)$/, 'damage'],
+	[/^be healed(?: by (?:player )?card effects)?$/, 'heal'],
+	[/^be optionally engaged$/, 'optEngage'],
+	[/^be engaged$/, 'engage'],
+	[/^leave the staging area$/, 'leaveStaging'],
+	[/^be dealt shadow cards?$/, 'shadow'],
+	[/^trigger (?:effects|abilities)$/, 'trigger'],
+	[/^be cancel+ed$/, 'cancel'],
+	[/^have (?:any )?attachments$/, 'attach'],
+	[/^have restricted attachments$/, 'attachRestricted'],
+	[/^have player (?:card )?attachments$/, 'attachPlayer'],
+	[/^have non-objective (?:player card )?attachments$/, 'attachNonObjective'],
+]
+function acts(s0: string, verb: string): Eff[] | null {
+	const s = s0.trim().replace(/\.$/, '')
+	const out: Eff[] = []
+	if (/^do/.test(verb)) {
+		if (/^ready during the refresh phase$/i.test(s)) return [{ e: 'no', act: 'refresh' }]
+		const m = /^exhaust to (.+)$/i.exec(s)
+		if (!m) return null
+		for (const p of m[1].split(/, or |, | or /)) {
+			const a = /^(?:commit to (?:a|the) )?quest$/i.test(p) ? 'tireQuest' : /^defend$/i.test(p) ? 'tireDefend' : /^attack$/i.test(p) ? 'tireAttack' : null
+			if (!a) return null
+			out.push({ e: 'no', act: a })
+		}
+		return out
+	}
+	for (const p of s.split(/,? or |,? and cannot |,? and |, /)) {
+		const q = p.trim().toLowerCase()
+		const hit = ACTS.find(([re]) => re.test(q)) ?? ACTS.find(([re]) => re.test('be ' + q) || re.test('have ' + q))
+		if (!hit) return null
+		out.push({ e: 'no', act: hit[1] })
+	}
+	return out
+}
+const PLAYER_ACTS: [RegExp, Act][] = [
+	[/^draw cards(?: (?:from|by|through) (?:player )?card effects)?$/, 'draw'],
+	[/^(?:reduce|lower) (?:their|his|your) threat$/, 'lowerThreat'],
+	[/^travel$/, 'travelAny'],
+	[/^optionally engage enemies$/, 'optEngageAny'],
+	[/^play events?(?: cards)?$/, 'events'],
+	[/^gain resources(?: from (?:player )?card effects)?$/, 'gain'],
+]
+
+const memo = new Map<string, Rule[] | null>()
+/** One always-on sentence → rules (null = not understood). `name`: the card's own name. */
+export function readConstant(sentence: string, name: string): Rule[] | null {
+	const key = `${name}|${sentence}`
+	const hit = memo.get(key)
+	if (hit !== undefined) return hit
+	let t = bare(sentence).trim().replace(/\s+/g, ' ')
+	const nm = bare(name).trim()
+	if (nm.length > 1) t = t.replace(new RegExp(`(?:\\b[Tt]he )?(?<![\\w])${esc(nm.replace(/^The /, ''))}(?![\\w])`, 'g'), '~')
+	const out = read(t.replace(/(?<!["'])\.$/, ''), [])
+	memo.set(key, out)
+	return out
+}
+function read(t: string, cond: C[]): Rule[] | null {
+	let m: RegExpExecArray | null
+	if ((m = /^(?:While|If|As long as) /i.exec(t))) {
+		// the condition ends at one of the commas
+		for (let i = t.indexOf(', '); i > 0; i = t.indexOf(', ', i + 2)) {
+			const c = condition(t.slice(m[0].length, i))
+			if (!c) continue
+			const r = read(t.slice(i + 2), [...cond, ...c])
+			if (r) return r
+		}
+		// "While ~ is in the staging area it gains: …"
+		const g = / (?:it|he|she|is) gains/i.exec(t)
+		if (g) {
+			const c = condition(t.slice(m[0].length, g.index))
+			if (c) return read('it gains' + t.slice(g.index + g[0].length), [...cond, ...c])
+		}
+		return null
+	}
+	const one = (tg: Rule['t'], eff: Eff[], more: Partial<Rule> = {}): Rule[] => [{ cond, t: tg, eff, ...more }]
+	if ((m = /^X is (.+)$/.exec(t))) {
+		const x = amount(m[1])
+		return x && one('self', [], { x })
+	}
+	if ((m = /^(?:the players|players|they) (?:have )?(win|won|lose|lost) the game$/i.exec(t))) return cond.length ? one('players', [{ e: 'end', win: /^w/i.test(m[1]) }]) : null
+	if (/^(?:the )?players cannot (?:advance(?: from this stage| to the next stage)?|defeat this stage|win(?: the game)?)$|^this stage cannot be (?:defeated|completed)$/i.test(t)) return one('players', [{ e: 'block' }])
+	if (/^(?:immediately )?advance to the next (?:quest )?stage$/i.test(t)) return cond.length ? one('players', [{ e: 'advance' }]) : null
+	// what your opponents on the table can't do
+	if (/^(?:during the travel phase, )?the players must travel to a location, if able$/i.test(t)) return one('players', [{ e: 'mustTravel' }])
+	if (/^the first player gains control of (?:~|it|him|her)$/i.test(t)) return one('self', [{ e: 'control' }])
+	if (/^~ engages the first player$/i.test(t)) return one('self', [{ e: 'engageFirst' }])
+	if (/^(?:'when revealed'|shadow|encounter card) effects cannot be cancel+ed$/i.test(t)) return one('players', [{ e: 'no', act: 'cancel' }])
+	if ((m = /^(?:the )?players cannot travel (?:here|to ~)$/i.exec(t))) return one('self', [{ e: 'no', act: 'travel' }])
+	if ((m = /^enters play exhausted$/i.exec(t)) || (m = /^~ enters play exhausted$/i.exec(t))) return one('self', [{ e: 'start', exhausted: true }])
+	if ((m = /^~ enters play with (\d+) (resource|damage)(?: tokens?)? (?:on (?:it|him|her)|in (?:his|her) resource pool)$/i.exec(t))) return one('self', [{ e: 'start', ...(m[2] === 'damage' ? { damage: Number(m[1]) } : { res: Number(m[1]) }) }])
+	if ((m = /^(?:(you|the first player|each player) )?draws? (\d+) additional cards? (?:during|in|at the beginning of) the resource phase$/i.exec(t))) return one(/first/i.test(m[1] ?? '') ? 'first' : /each/i.test(m[1] ?? '') ? 'players' : 'you', [{ e: 'extra', what: 'draw', n: Number(m[2]) }])
+	if ((m = /^(?:the first player )?reveals? (\d+) additional (?:encounter )?cards?(?: from the encounter deck)?(?: and adds? it to the staging area)? during the (?:staging step|quest phase)(?: each round)?$/i.exec(t))) return one('players', [{ e: 'extra', what: 'reveal', n: Number(m[1]) }])
+	if ((m = /^(.+?) collects (\d+|an) additional resources? (?:during|in|each) (?:the )?resource phase$/i.exec(t)) || (m = /^add (\d+) additional resource to (.+?)'s resource pool when you collect resources during the resource phase$/i.exec(t))) {
+		const [who, n] = /^add/i.test(t) ? [m[2], m[1]] : [m[1], m[2]]
+		const tg = target(who)
+		return tg && one(tg, [{ e: 'extra', what: 'resource', n: num(n) }])
+	}
+	// costs
+	if ((m = /^(?:reduce|lower) the cost (?:to play|of) (~|this card) by (\d+)(?: for each (.+?))?(?: if (.+))?$/i.exec(t))) {
+		const of = m[3] ? count(m[3].replace(/ with a printed \[(\w+)\] resource icon$/, '').replace(/^hero you control$/, (x) => (/printed \[(\w+)\]/.test(t) ? `[${/printed \[(\w+)\]/.exec(t)![1]}] hero you control` : x))) : undefined
+		const c = m[4] ? condition(m[4]) : []
+		if (of === null || !c) return null
+		const k = -Number(m[2])
+		return [{ cond: [...cond, ...c], t: 'self', eff: [{ e: 'cost', n: of ? { base: 0, mul: k, of } : { base: k } }] }]
+	}
+	if ((m = /^(?:reduce|lower) the cost (?:of|to play) (the first|each) (.+?) (?:you play|played by the players)(?: each round)? by (\d+)$/i.exec(t)) || (m = /^increase the cost (?:of|to play) (the first|each) (.+?) by (\d+)$/i.exec(t)) || (m = /^the cost to play (the first|each) (.+?) is increased by (\d+)$/i.exec(t))) {
+		const f = /^player card$/i.test(m[2]) ? ({ type: 'card' } as Filter) : filter('a ' + m[2])
+		if (!f) return null
+		const k = Number(m[3]) * (/^(reduce|lower)/i.test(t) ? -1 : 1)
+		return one(f, [{ e: 'cost', n: { base: k }, ...(/first/i.test(m[1]) ? { first: true } : {}) }])
+	}
+	// progress and threat
+	if ((m = /^progress(?: tokens?)? cannot be placed (?:on (.+?)|(here))( while .+| unless .+)?$/i.exec(t))) {
+		const tg = m[2] ? 'self' : target(m[1]) ?? filter('each ' + m[1].replace(/^(other )?/, '$1'))
+		if (!tg) return null
+		let c: C[] = []
+		if (m[3]) {
+			const k = condition(m[3].replace(/^ (while|unless) /, ''))
+			if (!k || (/unless/.test(m[3]) && k.length > 1)) return null
+			c = /unless/.test(m[3]) ? k.map((x) => ({ ...x, not: !x.not })) : k
+		}
+		return [{ cond: [...cond, ...c], t: tg, eff: [{ e: 'no', act: 'progress' }] }]
+	}
+	if (/^each player's threat cannot be reduced$/i.test(t)) return one('players', [{ e: 'no', act: 'lowerThreat' }])
+	if (/^no attachments can be played on ~$/i.test(t)) return one('self', [{ e: 'no', act: 'attachPlayer' }])
+	if (/^players cannot declare defenders against ~$/i.test(t)) return null
+	if ((m = /^(players|the players|each player|you|the engaged player|that player|the first player)(?:, as a group,)? cannot (.+)$/i.exec(t))) {
+		const who = /^(you|the engaged|that)/i.test(m[1]) ? 'you' : /first/i.test(m[1]) ? 'first' : 'players'
+		const eff: Eff[] = []
+		for (const p of m[2].split(/ or (?!more)/)) {
+			const a = PLAYER_ACTS.find(([re]) => re.test(p.toLowerCase()))
+			if (!a) return null
+			eff.push({ e: 'no', act: a[1] })
+		}
+		return one(who, eff)
+	}
+	if (/^(?:enemies|players) do not make engagement checks$|^no engagement checks are made$/i.test(t)) return one({ type: 'enemy' }, [{ e: 'no', act: 'check' }])
+	if (/^cannot /i.test(t)) t = '~ ' + t[0].toLowerCase() + t.slice(1)
+	// "(+2 [attack] instead if X)"
+	if ((m = /^(.+?) \((\+.+?)(?: instead)? if (.+?)\.?\)\.?$/i.exec(t))) {
+		const c = condition(m[3])
+		const a = read(m[1], cond)
+		const v = /^(.+?) (gets?|gains?) /i.exec(m[1])
+		const b = v && read(`${v[1]} gets ${m[2]}`, [])
+		if (!c || c.length !== 1 || !a || !b) return null
+		return [...a.map((r) => ({ ...r, cond: [...r.cond, { ...c[0], not: !c[0].not }] })), ...b.map((r) => ({ ...r, cond: [...cond, ...c] }))]
+	}
+	// a condition at the end: "… while your threat is 40 or higher"
+	if ((m = /^((?:(?!["']).)+?) (while|if|unless) (.+)$/i.exec(t)) && !/^(while|if)/i.test(t)) {
+		const c = condition(m[3])
+		if (c && (m[2] !== 'unless' || c.length === 1)) {
+			const r = read(m[1], [...cond, ...(m[2] === 'unless' ? c.map((x) => ({ ...x, not: !x.not })) : c)])
+			if (r) return r
+		}
+		return null
+	}
+	if (/^immune to player card effects$/i.test(t)) return one('self', [{ e: 'kw', kw: 'Immune to player card effects' }])
+	// WHO gets / gains / cannot WHAT
+	const re = / (gets?|gains?|loses?|cannot|does not|do not|is|are|has|have)(?: also)?(?::|,)? /gi
+	while ((m = re.exec(t))) {
+		const who = t.slice(0, m.index)
+		const verb = m[1].toLowerCase()
+		const rest = t.slice(m.index + m[0].length)
+		if (/^(is|are)$/.test(verb) && !/^immune/i.test(rest)) continue
+		if (/^(has|have)$/.test(verb) && !/^([+-]|a \[|ranged|sentinel)/.test(rest)) continue
+		const tg = target(who.replace(/ also$/, ''))
+		if (!tg) continue
+		const eff = effects(rest, verb)
+		if (eff) return one(tg, eff)
+	}
+	return null
+}
+
+/** Who an attachment goes on ("Attach to a [lore] or Noldor hero", "Attach to Elrond"): any of these filters. null = not understood. */
+export interface Place {
+	f?: Filter
+	quest?: boolean
+	active?: boolean
+	/** Holder of this attachment ("the hero with The One Ring"). */
+	holds?: string
+}
+const placeMemo = new Map<string, Place[] | null>()
+export function readAttach(sentence: string): Place[] | null {
+	const hit = placeMemo.get(sentence)
+	if (hit !== undefined) return hit
+	const out = places(bare(sentence).trim().replace(/\.$/, ''))
+	placeMemo.set(sentence, out)
+	return out
+}
+function places(t: string): Place[] | null {
+	const m = /^Attach(?: ~)? (?:to )?(.+)$/i.exec(t)
+	if (!m) return null
+	const s = m[1].replace(/\bhero hero\b/, 'hero')
+	if (/^a quest(?: card)?(?: in play)?$|^the (?:main|current) quest$/i.test(s)) return [{ quest: true }]
+	if (/^(?:the|an) active location$/i.test(s)) return [{ active: true }]
+	if (/^the ring-bearer$/i.test(s)) return [{ holds: 'The One Ring' }]
+	const h = /^the hero with (.+)$/i.exec(s)
+	if (h) return isCardName(h[1]) ? [{ holds: h[1] }] : null
+	const whole = filterOf(s, { name: '', players: 1 })
+	if (whole && !/ or /.test(s)) return [{ f: whole }]
+	// "a [spirit] or Noldor hero", "Tom Bombadil or a Hobbit character"
+	const noun = /\b(hero|character|ally|enemy|location)\b(.*)$/i.exec(s)
+	const out: Place[] = []
+	for (const p of s.split(/,? or |, /)) {
+		const q = p.trim().replace(/^the /, '')
+		if (/^[A-Z]/.test(q) && isCardName(q)) {
+			out.push({ f: { type: 'character', name: q } })
+			continue
+		}
+		const f = filterOf(/\b(hero|character|ally|enemy|location)\b/i.test(q) ? q : `${q} ${noun?.[0] ?? ''}`, { name: '', players: 1 })
+		if (!f || !noun) return null
+		out.push({ f })
+	}
+	return out.length ? out : null
+}
+/** "Play only if you control a Noldor hero", "… no other copies of X have been played this round". */
+export type PlayIf = { has: Filter[] } | { onceRound: true } | { when: 'quest' | 'planning' | 'combat' | 'encounter' }
+const playMemo = new Map<string, PlayIf | null>()
+export function readPlayIf(sentence: string): PlayIf | null {
+	const hit = playMemo.get(sentence)
+	if (hit !== undefined) return hit
+	const t = bare(sentence).trim().replace(/\.$/, '')
+	let out: PlayIf | null = null
+	let m: RegExpExecArray | null
+	if (/^play only if (?:no other cop(?:y|ies) of .+ ha(?:s|ve) been played|you have not played a copy of .+) this round$/i.test(t)) out = { onceRound: true }
+	else if ((m = /^play only (?:during|in) the (quest|planning|combat|encounter) phase$/i.exec(t))) out = { when: m[1].toLowerCase() as 'quest' }
+	else if ((m = /^play only if you control (.+)$/i.exec(t))) {
+		const fs = m[1].split(/ and (?=another|an? )/).map((x) => {
+			const w = /^(.*?)(?: with the (?:printed )?([A-Z][\w-]+) trait)?$/.exec(x)!
+			const f = filterOf(w[1].replace(/^another /, 'a '), { name: '', players: 1 })
+			return f && { ...f, ...(w[2] ? { trait: w[2] } : {}), ctl: 'you' as const }
+		})
+		if (fs.every(Boolean)) out = { has: fs as Filter[] }
+	}
+	playMemo.set(sentence, out)
+	return out
+}
