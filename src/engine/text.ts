@@ -59,7 +59,7 @@ export function keywordsIn(kw?: string, text?: string): string[] {
 /** Text gained by a card is in quotes, sometimes single ones: make them double. */
 const quoted = (t: string) => t.replace(/((?:gains?|text)[:,]?:?) '((?:[^']|'(?=when revealed)|(?<=when revealed)'|(?<=[a-z])'(?=[a-z]))+)'/gi, '$1 "$2"').replace(/(gains)(:?) "/g, '$1: "')
 
-const MARK = /\b((?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valour|Setup)\s+)?(Action|Response|Forced|When Revealed|When revealed|Last Gasp|Resolution|Travel|Shadow|Setup|Valour Action|Valour Response):\s*/g
+const MARK = /\b((?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valour|Setup)\s+)?(Action|Response|Forced|When Revealed|When revealed|When Sacked|Last Gasp|Resolution|Travel|Shadow|Setup|Valour Action|Valour Response):\s*/g
 
 /** "Exhaust X to ready Y": what comes before the first "to <do something>" in the first sentence is the cost. */
 const DO = '(?:add|attach|attack|cancel|change|choose|commit|count|deal|declare|discard|discover|draw|engage|exhaust|explore|flip|gain|give|have|heal|increase|look|lower|make|move|name|place|play|prevent|put|raise|ready|reduce|remove|reset|resolve|return|reveal|search|shuffle|switch|swap|take|target|travel|treat|trigger|use|immediately|allow|force|redirect|optionally|reorder|examine|set|skip|spend|pay|turn|double|apply|copy|claim|rescue|pass|lose|unattach|transfer)'
@@ -122,7 +122,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			}
 			const raw = t.slice(mk.at, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
 			const k = mk.kind.toLowerCase()
-			const kind: AbilityKind = k.includes('action') ? 'action' : k.includes('response') ? 'response' : k === 'forced' || k === 'last gasp' || k === 'resolution' ? 'forced' : k === 'when revealed' ? 'whenRevealed' : k === 'travel' ? 'travel' : k === 'shadow' ? 'shadow' : 'setup'
+			const kind: AbilityKind = k.includes('action') ? 'action' : k.includes('response') ? 'response' : k === 'forced' || k === 'last gasp' || k === 'resolution' ? 'forced' : k === 'when revealed' || k === 'when sacked' ? 'whenRevealed' : k === 'travel' ? 'travel' : k === 'shadow' ? 'shadow' : 'setup'
 			const a: Ability = { kind, body, raw }
 			if (k === 'last gasp') a.timing = 'When this enemy is destroyed'
 			if (k === 'resolution') a.timing = 'When this stage is defeated'

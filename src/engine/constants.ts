@@ -13,6 +13,8 @@ export interface Amount {
 }
 export type Count =
 	| { o: 'players' | 'stage' | 'activeThreat' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
+	/** About what the effect just touched: "that enemy's [threat]", "the discarded card's cost". */
+	| { o: 'that' | 'found'; stat: StatKey | 'cost' }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
@@ -39,6 +41,8 @@ export type Eff =
 	| { e: 'end'; win: boolean }
 	/** This stage can't be defeated. */
 	| { e: 'block' }
+	/** No more than this much progress each round. */
+	| { e: 'cap'; n: Amount }
 	| { e: 'advance' }
 	/** An enemy that engages the first player by itself. */
 	| { e: 'engageFirst' }
@@ -63,7 +67,7 @@ export type Cond =
 	| { c: 'hands'; who: 'any' | 'each'; op: '>=' | '<='; n: number }
 	| { c: 'decksEmpty'; both: boolean }
 /** What effects do, counted (`g.tally`). */
-export type Tally = 'attack' | 'discard' | 'damage' | 'exhaust' | 'stage' | 'reveal' | 'progress' | 'resource' | 'engage' | 'kill' | 'killAlly' | 'killHero' | 'return'
+export type Tally = 'attack' | 'discard' | 'damage' | 'exhaust' | 'stage' | 'reveal' | 'progress' | 'resource' | 'engage' | 'kill' | 'killAlly' | 'killHero' | 'return' | 'pass' | 'fail'
 export interface Rule {
 	cond: { x: Cond; not?: boolean }[]
 	t: Target | 'you' | 'players' | 'first'
@@ -91,7 +95,7 @@ export const isCardName = (s: string) => {
 const STAT: Record<string, StatKey> = { '[willpower]': 'will', '[attack]': 'atk', '[defense]': 'def', '[threat]': 'threat', 'hit point': 'hp', 'hit points': 'hp', 'quest point': 'qp', 'quest points': 'qp', 'engagement cost': 'eng' }
 
 export const filter = (s: string): Filter | null => {
-	const t = s.trim().replace(/^(?:other) /i, 'another ').replace(/^(?:any|all|each) /i, 'a ').replace(/ cards?$/i, (m) => (/(enemy|location|treachery|event|ally|attachment|objective)$/i.test(s.slice(0, -m.length)) ? '' : m))
+	const t = s.trim().replace(/ (?:currently )?(?:at|in) (?:this|your|the current) (?:quest )?(?:stage|staging area)$/i, (m) => (/staging area/i.test(m) ? ' in the staging area' : '')).replace(/ in any staging area$/i, ' in the staging area').replace(/^(?:other) /i, 'another ').replace(/^(?:any|all|each) /i, 'a ').replace(/ cards?$/i, (m) => (/(enemy|location|treachery|event|ally|attachment|objective)$/i.test(s.slice(0, -m.length)) ? '' : m))
 	const f = filterOf(t, { name: '', players: 1 })
 	if (f) return f
 	// "each Dwarf", "each Reanimated Dead": a trait on its own
@@ -128,6 +132,8 @@ export function count(s0: string): Count | null {
 	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
 	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
 	if (/^the tens digit of the first player's threat$/i.test(s)) return { o: 'firstTens' }
+	const own = /^(that (?:enemy|location|character|ally|hero)|the (?:enemy|location|character)|the discarded (?:card|enemy|location|ally)|that card|the revealed card)'s (?:printed )?(\[\w+\]|(?:resource )?cost|engagement cost|hit points|quest points)(?: strength)?$/i.exec(s)
+	if (own) return { o: /card|discarded/i.test(own[1]) ? 'found' : 'that', stat: STAT[own[2].toLowerCase()] ?? 'cost' }
 	let m = /^(.+?) in (?:the|a) victory display$/i.exec(s)
 	if (m) {
 		const q = /^(?:(\w+) )?(side quest|quest)(?:s| stages?| cards?)?$/i.exec(m[1])
@@ -166,8 +172,8 @@ export function amount(s0: string): Amount | null {
 		const of = count(m[1])
 		return of && { base: 0, mul: Number(m[2]), of }
 	}
-	if (!/^(the |\[)/i.test(s)) return null
-	const of = count(s)
+	if (!/^(the |that |\[)/i.test(s)) return null
+	const of = count(s.replace(/^the (?:total )?(?:amount|number) of (?=(?:resource|damage|progress))/i, ''))
 	return of && { base: 0, mul: 1, of }
 }
 
@@ -434,6 +440,10 @@ function read(t: string, cond: C[]): Rule[] | null {
 	}
 	if ((m = /^(?:the players|players|they) (?:have )?(win|won|lose|lost) the game$/i.exec(t))) return cond.length ? one('players', [{ e: 'end', win: /^w/i.test(m[1]) }]) : null
 	if (/^(?:the )?players cannot (?:advance(?: from this stage| to the next stage)?|defeat this stage|win(?: the game)?)$|^this stage cannot be (?:defeated|completed)$/i.test(t)) return one('players', [{ e: 'block' }])
+	if ((m = /^no more than (\d+(?:\[pp\]| per player)?) progress(?: tokens?)? can be placed (?:on (?:this stage|this quest(?: stage| card)?|~)|here) (?:each|per|this) round$/i.exec(t))) {
+		const n = amount(m[1])
+		return n && one('self', [{ e: 'cap', n }])
+	}
 	if (/^(?:immediately )?advance to the next (?:quest )?stage$/i.test(t)) return cond.length ? one('players', [{ e: 'advance' }]) : null
 	// what your opponents on the table can't do
 	if (/^(?:during the travel phase, )?the players must travel to a location, if able$/i.test(t)) return one('players', [{ e: 'mustTravel' }])

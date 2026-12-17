@@ -60,6 +60,8 @@ function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 }
 const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
 
+/** What the effect being carried out just touched (set by engine.ts while it works out a number). */
+export const about: { that: number[]; found: string[] } = { that: [], found: [] }
 export function countOf(g: Game, src: number, c: Count, on = src): number {
 	const i = g.inst[src]
 	const first = g.players[g.first]
@@ -84,6 +86,14 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.quest != null ? g.inst[g.quest]?.res ?? 0 : 0
 		case 'x':
 			return xOf(g, src)
+		case 'that': {
+			const u = about.that.find((u) => g.inst[u])
+			return u == null ? 0 : c.stat === 'cost' ? n(sideDef(g, u).cost) : stat(g, u, c.stat)
+		}
+		case 'found': {
+			const s = about.found.length ? sideOf(about.found[about.found.length - 1]) : undefined
+			return s ? n(c.stat === 'cost' ? s.cost : (s as unknown as Record<string, number | string | undefined>)[c.stat]) : 0
+		}
 		case 'hand':
 			return g.players[youOf(g, src)]?.hand.length ?? 0
 		case 'firstHand':
@@ -207,6 +217,11 @@ export function statBonus(g: Game, uid: number, s: StatKey): number {
 	let v = 0
 	for (const { src, e } of on(g, uid, 'stat')) if (e.e === 'stat' && e.stat === s) v += amountOf(g, src, e.n, uid)
 	return v
+}
+/** How much progress a card can get each round, if there's a limit. */
+export function cap(g: Game, uid: number): number | null {
+	for (const { src, e } of on(g, uid, 'cap', true)) if (e.e === 'cap') return amountOf(g, src, e.n)
+	return null
 }
 export const definesX = (s?: Side | null) => !!s && rulesOf(s).some((r) => r.x)
 /** The value of X printed on a card ("X is the number of players"). */

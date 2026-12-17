@@ -80,6 +80,9 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/cannot (defeat|advance past) this stage (while|if) [^,]+ (is|are) in play\.?$|cannot defeat this stage unless (they have|there are) \d+ victory points\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/must (find and )?defeat [^,]+ to win( this game)?\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/proceed to one of the \w+ .* stages,? at random\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^if (this sack card|~) is (removed|discarded), (shuffle it into the sack deck|add it to the staging area)\.?$/i, () => true],
+	[/^if ~ is unattached and in the staging area, attach it to an? [^.]+, if able\.?$/i, () => true],
+	[/would be destroyed, shuffle it (back )?into the encounter deck instead\.?$/i, (_c, s) => /Enemy/.test(s.type)],
 	[/^players cannot draw cards\.?$/i, (_c, s) => s.type === 'Location'],
 ]
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */
@@ -150,7 +153,6 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 			const fires = !(quest && side === 'A') && s.type !== 'Event' && !!triggersOf(a, s.name)?.some((t) => canHappen(t, c, s))
 			if (!fires) add('trigger', 'never triggers', a.timing ?? a.body)
 		}
-		if (a.kind === 'whenRevealed' && quest && side === 'A') add(null, 'side A is never resolved', a.body)
 		if (a.cost && !readCost(a.cost, s.name)) add('cost', 'cost by hand', a.cost)
 	})
 	return out

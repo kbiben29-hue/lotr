@@ -2,7 +2,8 @@
 // Anything it doesn't understand becomes a `manual` step: the game shows the sentence and asks the
 // players to do it by hand with the card tools.
 import type { Stat } from '../data/data'
-import { amount, isCardName, isTrait, type Amount, type C, type Eff } from './constants'
+import { amount, isCardName, isTrait, type Amount, type C, type Eff, type StatKey } from './constants'
+import { readCost } from './costs'
 import { readGeneral } from './grammar'
 import { sentences } from './text'
 
@@ -32,6 +33,10 @@ export interface Filter {
 	threatAtLeast?: number
 	/** "another …": not the card itself. */
 	other?: boolean
+	/** Without an attachment like this. */
+	without?: { trait?: string; name?: string }
+	/** "excluding Gandalf". */
+	not?: string
 	/** Not committed to the quest. */
 	notCommitted?: boolean
 }
@@ -47,6 +52,8 @@ export type Ref =
 	| { r: 'quest' }
 	| { r: 'choose'; f: Filter; n?: number; by?: Who }
 	| { r: 'each'; f: Filter }
+	/** The one with the highest / lowest number (ties: the first player picks). */
+	| { r: 'most'; f: Filter; stat: StatKey | 'cost' | 'res' | 'atts'; low?: boolean; printed?: boolean }
 	| { r: 'named'; name: string }
 
 /** A number, or one worked out when it happens ("X", "for each …"). */
@@ -113,7 +120,13 @@ export type Step =
 	/** A player is out of the game. */
 	| { s: 'eliminate'; who: Who }
 	/** If it's so (the game can check it), do this. */
-	| { s: 'when'; cond: C[]; then: Step[] }
+	| { s: 'when'; cond: C[]; then: Step[]; else?: Step[] }
+	/** "X may pay … to cancel this effect." */
+	| { s: 'buyOff'; who: Who; cost: Step[]; text: string; then: Step[] }
+	/** Put the top card of the Sack deck on somebody. */
+	| { s: 'sack'; n: Amt }
+	/** Hide X test: exhaust characters, discard X encounter cards, compare [willpower] with [threat]. */
+	| { s: 'hide'; n: Amt; fail?: Step[]; pass?: Step[] }
 	/** When the attack is over (and it destroyed a character). */
 	| { s: 'after'; kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; then: Step[] }
 	/** Each of these players does it as "you". */
@@ -169,6 +182,11 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		f.threatAtLeast = Number(/threat of (\d+)/.exec(s)![1])
 	})
 	strip(/\bhe controls\b|\bthey control\b|\byou control\b|\bthat player controls\b|\bcontrolled by that player\b|\bhe owns\b/, () => (f.ctl = 'you'))
+	strip(/\s?\(?\bexcluding ([a-z]+)\)?/, () => (f.not = /excluding ([a-z]+)/.exec(s)![1]))
+	strip(/\bwithout an? (?:attached )?([a-z]+)(?: card)?(?: attached)?\b/, () => {
+		const w = /\bwithout an? (?:attached )?([a-z]+)/.exec(s)![1]
+		f.without = { trait: w }
+	})
 	strip(/\bin play\b|\bcurrently\b/, () => {})
 	strip(/\bthat (?:is|are) not (?:currently )?committed to (?:a|the) quest\b|\bnot committed to (?:a|the) quest\b/, () => (f.notCommitted = true))
 	strip(/\bthe defending player controls\b|\bcontrolled by the defending player\b/, () => (f.ctl = 'defending'))
@@ -507,6 +525,23 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 	let list = sentences(t)
 	const xs = list.find((s) => /^X is /.test(s))
 	if (xs && amount(xs.replace(/^X is /, '').replace(new RegExp(`\\b${ctx.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), '~'))) list = list.filter((s) => s !== xs).map((s) => (/\bX\b/.test(s) && !/where X is/.test(s) ? s.replace(/\.?$/, `, where ${xs}`) : s))
+	// "(The first player may spend 2 [baggins] resources to cancel this effect.)"
+	const off = list.findIndex((s) => /^\(?(?:the )?.+? may .+ to cancel (?:this|these) (?:shadow )?effects?\.?\)?$/i.test(s))
+	if (off > 0) {
+		const m = /^\(?(?:the )?(first player|engaged player|defending player|you) may (.+?) to cancel/i.exec(list[off])
+		const cost = m && readCost(m[2].replace(/\b(his|their)\b/g, 'your'), ctx.name)
+		if (m && cost) {
+			const then = parseEffect(list.filter((_, i) => i !== off).join(' '), ctx)
+			return [{ s: 'buyOff', who: /first/i.test(m[1]) ? 'first' : /def/i.test(m[1]) ? 'defending' : 'you', cost, text: m[2], then }]
+		}
+	}
+	// "Deal 1 damage to it. (2 damage instead if X.)"
+	list = list.reduce<string[]>((a, s) => {
+		const p = a.length - 1
+		if (p >= 0 && /^\(.+ instead(?: if .+)?\.?\)\.?$/i.test(s) && !/undefended/i.test(s)) a[p] = `${a[p].replace(/\.$/, '')} ${s.replace(/\.?\)\.?$/, ')')}`
+		else a.push(s)
+		return a
+	}, [])
 	for (const s of list) {
 		// "(X instead if this attack is undefended.)" / "(If this attack is undefended, also X.)"
 		const un1 = /^\((.+?) instead if this attack is undefended\.?\)$/i.exec(s)
@@ -537,11 +572,33 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 				continue
 			}
 		}
-		const st = parseSentence(s, ctx)
+		const st = instead(s, ctx) ?? parseSentence(s, ctx)
 		if (st) out.push(...st.filter((x) => !(x.s === 'note' && !x.text)))
 		else out.push({ s: 'manual', text: s })
 	}
 	return out
+}
+
+/** "Attacking enemy gets +1 [attack]. (+3 [attack] instead if it is a Troll.)" */
+function instead(s: string, ctx: Ctx): Step[] | null {
+	const m = /^(.+?)\.? \((.+?) instead if (.+?)\.?\)\.?$/i.exec(s)
+	if (!m || /undefended/i.test(m[3])) return null
+	const c = parseSentence(`If ${m[3]}, surge`, ctx)
+	const a = parseSentence(m[1], ctx)
+	const num2 = /^([+−–-]?(?:\d+|an?|one|two|three|X))\b ?(.*)$/i.exec(m[2])
+	let alt = m[2]
+	if (num2) {
+		// the same sentence with the other number
+		const unit = num2[2].replace(/s\b.*$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+		const re = new RegExp(`[+−–-]?\\b(?:\\d+|an?|one|two|three|X)(?= ${unit || '[a-z\\[]'})`, 'i')
+		const re2 = new RegExp(`[+−–-](?:\\d+|X)(?= ${unit || '[a-z\\[]'})`, 'i')
+		const hit = re2.test(m[1]) ? re2 : re
+		if (!hit.test(m[1])) return null
+		alt = m[1].replace(hit, num2[1])
+	}
+	const b = parseSentence(alt, ctx)
+	if (!a || !b || !c || c[0].s !== 'when' || [...a, ...b].some((x) => x.s === 'manual')) return null
+	return [{ s: 'when', cond: c[0].cond, then: b, else: a }]
 }
 
 /** The same step with its number worked out. */

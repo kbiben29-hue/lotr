@@ -1,6 +1,7 @@
 // The general sentence reader behind dsl.ts: "Each player must choose and discard 1 ally he controls" is read as
 // "for each player: discard 1 ally you control". One imperative ("you") grammar, whoever the sentence is about.
 import { isTrait, acts, amount, condition, count, effects, filter, isCardName, target, type Amount, type C, type Tally } from './constants'
+import { readCost } from './costs'
 import { filterOf, type Ctx, type Filter, type Ref, type Step, type Who } from './dsl'
 
 const NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, ten: 10, another: 1, 'an additional': 1 }
@@ -17,7 +18,7 @@ const WHO: [RegExp, Who][] = [
 /** "discards" → "discard", "his hand" → "your hand". */
 function toYou(s: string): string {
 	return s
-		.replace(/^(?:must|may) (?:either )?/i, '')
+		.replace(/^(?:must|may) (?!either|choose)/i, '')
 		.replace(/^(\w+?)(?:es|s)\b/i, (m, v) => VERB3[m.toLowerCase()] ?? v)
 		.replace(/ and (\w+s)\b/gi, (m, v) => (VERB3[v.toLowerCase()] ? ` and ${VERB3[v.toLowerCase()]}` : m))
 		.replace(/\b(?:he or she|he|she|they|that player) (?:controls?|owns?)\b/gi, 'you control')
@@ -48,6 +49,12 @@ function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 	if (/^(?:the )?attached (hero|character|ally|enemy|location)$/i.test(s)) return { r: 'attached' }
 	if (/^(?:the |each )?active location$/i.test(s)) return { r: 'active' }
 	if (/^(?:the )?(?:current|main) quest(?: card)?$|^this (?:stage|quest)(?: card)?$|^the current main quest$/i.test(s)) return { r: 'quest' }
+	const most = /^(?:the |a |an )?(.+?) with the (highest|lowest|most|fewest) (?:printed )?(\[\w+\]|(?:printed )?cost|resources|attachments|engagement cost|(?:remaining )?hit points)( .+)?$/i.exec(s) ?? ((q) => (q ? [q[0], q[3], q[1], q[2], ''] : null))(/^the (highest|lowest) (\[\w+\]|cost|engagement cost) (.+)$/i.exec(s))
+	if (most && !/^each|^all/i.test(s)) {
+		const f = filter('a ' + most[1] + (most[4] ?? ''))
+		const w = most[3].toLowerCase().replace(/^(printed|remaining) /, '')
+		return f && { r: 'most', f, stat: ({ '[willpower]': 'will', '[attack]': 'atk', '[defense]': 'def', '[threat]': 'threat', cost: 'cost', resources: 'res', attachments: 'atts', 'engagement cost': 'eng', 'hit points': 'hp' } as const)[w] ?? 'cost', ...(/lowest|fewest/i.test(most[2]) ? { low: true } : {}), ...(/ printed /i.test(s) ? { printed: true } : {}) }
+	}
 	const each = /^(?:each|all|every|all of the) (.+)$/i.exec(s)
 	if (each) {
 		const two = /^enemy and (?:each )?location(.*)$/i.exec(each[1])
@@ -108,6 +115,7 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 			if (then) return [{ s: 'when', cond: m[2].toLowerCase() === 'if' ? c : [{ ...c[0], not: !c[0].not }], then }]
 		}
 	}
+	// "If he fails this test, raise his threat by 3"
 	// lasting effects: "Until the end of the round, that enemy cannot take damage."
 	const span = /^until the end of the (phase|round|game),? (.+)$/i.exec(t) ?? (/^(.+?) (?:until the end|for the remainder) of the (phase|round|game)$/i.exec(t) && ((x) => [x[0], x[2], x[1]] as unknown as RegExpExecArray)(/^(.+?) (?:until the end|for the remainder) of the (phase|round|game)$/i.exec(t)!))
 	if (span) {
@@ -139,6 +147,8 @@ function cond(s: string): C[] | null {
 	const t = s.trim()
 	let c: RegExpExecArray | null
 	if (/^(?:this attack|the attack|it) is undefended$|^this is an undefended attack$/i.test(t)) return [{ x: { c: 'undefended' } }]
+	if (/^(?:(?:you|he|the first player|that player|this|the) )*(?:fails?|is failed)(?: (?:this|the)(?: hide)? test)?$|^this test is failed$|^the (?:hide )?test fails$/i.test(t)) return [{ x: { c: 'did', what: 'fail' } }]
+	if (/^(?:you|he|the first player|that player) (?:pass(?:es)?|succeeds?)(?: (?:this|the)(?: hide)? test)?$/i.test(t)) return [{ x: { c: 'did', what: 'pass' } }]
 	if ((c = /^(?:no|there (?:are|were) no) (.+?) (?:is|are|was|were) (\w+)(?: (?:from|to|into|in|on|engaged|from|here) .+?)? ?(?:(?:in )?this way|(?:by|as a result of) (?:this|the) effect)$/i.exec(t))) {
 		const w = /^enters?$/i.test(c[2]) ? 'stage' : DID[c[2].toLowerCase()]
 		const what2 = /attack/i.test(c[1]) ? 'attack' : w
@@ -189,6 +199,15 @@ function lasting(s0: string, until: 'phase' | 'round' | 'game', ctx: Ctx): Step[
 }
 function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): Step[] | null {
 	let m: RegExpExecArray | null
+	if ((m = /^(?:must )?choose(?: one| 1)?:? (?:either )?(.+)$/i.exec(t) ?? /^either (.+)$/i.exec(t)) && / or /.test(m[1])) {
+		const body = m[1]
+		for (const x of body.matchAll(/,? or /g)) {
+			const a = again(cap(body.slice(0, x.index)))
+			const b = a && again(cap(body.slice(x.index + x[0].length)))
+			if (a && b) return [{ s: 'options', labels: [body.slice(0, x.index), body.slice(x.index + x[0].length)], opts: [a, b] }]
+		}
+		if (/^either/i.test(t) || /^(?:must )?choose(?: one| 1)?:/i.test(t)) return null
+	}
 	const x0 = /,? where X is (.+)$/i.exec(t)
 	const X = x0 ? amount(x0[1].replace(/\bthis\b/g, '~')) : ctx.x ? ({ base: 0, mul: 1, of: { o: 'x' } } as Amount) : null
 	if (x0) {
@@ -250,7 +269,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if (/^resolve this card's "?'?when revealed'?"? effects?$/i.test(t)) return one({ s: 'asRevealed' })
 
 	// ── searching ──
-	if ((m = /^search the encounter deck(,? (?:and|or) (?:the )?(?:encounter )?discard pile)?,? for (.+?),? and (add (?:it|them) to the staging area|put (?:it|them) into the staging area|put it into play(?: in the staging area)?|put it into play engaged with you|reveal it|make it the active location|reveal it and add it to the staging area)$/i.exec(t))) {
+	if ((m = /^(?:the first player )?search the encounter deck(,? (?:and|or) (?:the )?(?:encounter )?discard pile)?,? for (.+?),? and (add (?:it|them|him|her) to the staging area|(?:put|bring) (?:it|him|her) into play,? engaged with (?:the first player|you|him|that player)|put (?:it|them) into the staging area|put it into play(?: in the staging area)?|put it into play engaged with you|reveal it|make it the active location|reveal it,? and add it to the staging area)$/i.exec(t))) {
 		const f = what(m[2])
 		const dest = /engaged/i.test(m[3]) ? 'engaged' : /active/i.test(m[3]) ? 'active' : 'staging'
 		return f && one({ s: 'fetchEnc', f, discardToo: !!m[1], to: dest })
@@ -265,6 +284,14 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 		return f && one({ s: 'putFromHand', f })
 	}
 
+	if ((m = /^(spend|pay) /i.exec(t))) {
+		const c = readCost(t, ctx.name)
+		if (c) return c
+	}
+	if ((m = new RegExp(`^(.+?) (?:gains?|gets?) ${NW} resources?$`, 'i').exec(t)) && (k = val(m[2])) != null && (to = R(m[1]))) return one({ s: 'token', what: 'res', to, n: k })
+	if ((m = new RegExp(`^"?sack ${NW}"?$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'sack', n: k })
+	if ((m = new RegExp(`^makes? a hide ${NW} test$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'hide', n: k })
+	if (/^\(?deal (?:and resolve )?a shadow card (?:for|to) (?:this|that|each) (?:attack|enemy)(?: as normal)?\)?$|^\(?deal and resolve a shadow card.*$/i.test(t)) return one({ s: 'note', text: '' })
 	// ── damage, tokens ──
 	if ((m = new RegExp(`^deal ${NW} (?:points? of )?damage to (.+)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'damage', to, n: k })
 	if ((m = new RegExp(`^(?:assign|deal|divide) ${NW} damage(?: divided)? among (?:any number of )?(.+)$`, 'i').exec(t)) && (k = val(m[1])) != null) {
@@ -301,7 +328,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if ((m = /^return (.+?) to (?:your|its owner's|their owners?'?s?'?) hands?$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'toHand', to })
 	if ((m = /^(?:add|place) (.+?) (?:to|in) the victory display$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'victory', to })
 	if ((m = /^remove (.+?) from the quest$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'removeFromQuest', to })
-	if ((m = /^attach (?:this|it|this card) to (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'attachSelf', to })
+	if ((m = /^attach (?:this |it |this card )?to (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'attachSelf', to })
 	if ((m = /^make (.+?) the active location$/i.exec(t))) return /^(it|this|that location)$/i.test(m[1]) ? one({ s: 'activate', to: /^that/i.test(m[1]) ? { r: 'that' } : /^it/i.test(m[1]) ? { r: 'it' } : { r: 'self' } }) : (to = R(m[1])) && (to.r === 'named' ? one({ s: 'addNamed', name: to.name, to: 'active' }) : one({ s: 'activate', to }))
 	if (/^(?:the players )?(?:immediately )?advance to the next (?:quest )?stage$/i.test(t)) return one({ s: 'advance' })
 	if ((m = /^(?:the players )?(?:immediately )?advance to (?:a (?:random|different) )?stage (\d+)[AB]?(?:,? at random)?$/i.exec(t))) return one({ s: 'advance', n: Number(m[1]), ...(/random|different/i.test(t) ? { random: true } : {}) })
@@ -309,6 +336,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	// ── enemies ──
 	if ((m = /^engage (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'engage', to, who: 'you' })
 	if ((m = /^(.+?) engages? (you|the defending player|that player|the first player|the player with the highest threat|the next player)$/i.exec(t)) && !/next/i.test(m[2]) && (to = R(m[1]))) return one({ s: 'engage', to, who: /first/i.test(m[2]) ? 'first' : /highest/i.test(m[2]) ? 'highest' : /that/i.test(m[2]) ? 'that' : /def/i.test(m[2]) ? 'defending' : 'you' })
+	if (ctx.shadow && /^(?:it|(?:the )?attacking enemy|this enemy) (?:immediately )?makes an? (?:immediate |additional )+attack(?: against you)?(?: immediately)?(?: after (?:this one|this attack))?$/i.test(t)) return one({ s: 'extraAttack' })
 	if ((m = /^(.+?) makes? an? (?:immediate|additional) attack(?: against (you|the engaged player|the first player|the defending player|that player|its controller|the player engaged with it))?(?: after this one)?(?: \(deal and resolve a shadow card.*\))?$/i.exec(t)) && (to = R(m[1]))) return ctx.shadow && to.r === 'attacker' ? one({ s: 'extraAttack' }) : one({ s: 'immediateAttack', to, who: /first/i.test(m[2] ?? '') ? 'first' : /that/i.test(m[2] ?? '') ? 'that' : 'you' })
 	if ((m = new RegExp(`^deal ${NW} (?:additional |facedown )?shadow cards? to (.+)$`, 'i').exec(t)) && (to = R(m[2]))) {
 		k = nOf(m[1], X)

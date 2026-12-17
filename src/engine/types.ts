@@ -36,6 +36,8 @@ export interface Inst {
 	gains?: string[]
 	/** Limit once per phase / round: ability index → used. */
 	used?: Record<string, boolean>
+	/** Progress placed on it in this round ("no more than 5 each round"). */
+	got?: { round: number; n: number }
 	/** Encounter / quest card (goes to the encounter discard / victory display). */
 	enc: boolean
 	/** Guarded: the objective this encounter card is put with. */
