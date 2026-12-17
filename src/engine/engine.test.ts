@@ -90,7 +90,7 @@ test('every scenario sets up and plays a few rounds', () => {
 				if (stuck && !/over 40/.test(stuck)) bad.push(`${q.name}: ${stuck}`)
 				void g
 			} catch (e) {
-				bad.push(`${q.name}: ${(e as Error).message}`)
+				bad.push(`${q.name}: ${(e as Error).stack?.split('\n').slice(0, 5).join(' ')}`)
 			}
 		}
 	assert.ok(bad.length === 0, bad.join('\n'))

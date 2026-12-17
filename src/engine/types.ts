@@ -1,4 +1,5 @@
 import type { Stat } from '../data/data'
+import type { Rule, Tally } from './constants'
 import type { Step } from './dsl'
 
 /** Where a card in play sits. */
@@ -85,6 +86,10 @@ export interface Job {
 	attack?: number
 	/** System job. */
 	sys?: SysJob
+	/** Part of another effect ("each player …"): goes on counting with it. */
+	sub?: boolean
+	/** `g.tally` when the effect began. */
+	base?: Partial<Record<Tally, number>>
 	/** Player choice made (for "each player" loops). */
 	who?: number
 	/** Skip it when its card has left play meanwhile. */
@@ -101,6 +106,7 @@ export type SysJob =
 	| { k: 'engageChecks' }
 	| { k: 'combat' }
 	| { k: 'enemyAttack'; enemy: number; player: number }
+	| { k: 'afterAttack'; enemy: number; base: Partial<Record<Tally, number>> }
 	| { k: 'attackDamage'; enemy: number; player: number; defender: number | null }
 	| { k: 'playerAttacks'; player: number }
 	| { k: 'nextAttacks' }
@@ -131,7 +137,7 @@ export type Prompt =
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
-	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }
@@ -167,6 +173,14 @@ export interface Game {
 	log: string[]
 	/** Combat: which player's attacks are being resolved, enemies still to attack. */
 	combat?: { player: number; enemies: number[]; stage: 'enemy' | 'player' }
+	/** What has happened so far, counted: "if no cards were discarded this way". */
+	tally?: Partial<Record<Tally, number>>
+	/** Cards the current effect has discarded from a deck. */
+	found?: string[]
+	/** "After this attack" / "if this attack destroys a character": waits for the attack to be over. */
+	later?: { kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; enemy: number; job: Job }[]
+	/** "Until the end of the round, …": rules for these cards. */
+	lasting?: { src: number; uids: number[]; rule: Rule; until: 'phase' | 'round' | 'game' }[]
 	/** The attack being resolved: "while attacking / defending". */
 	fight?: { attackers: number[]; defender: number | null }
 	/** Cards revealed during this staging step (uids or ids for treacheries). */

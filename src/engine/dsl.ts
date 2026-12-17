@@ -2,6 +2,8 @@
 // Anything it doesn't understand becomes a `manual` step: the game shows the sentence and asks the
 // players to do it by hand with the card tools.
 import type { Stat } from '../data/data'
+import { amount, isCardName, isTrait, type Amount, type C, type Eff } from './constants'
+import { readGeneral } from './grammar'
 import { sentences } from './text'
 
 export type Who = 'you' | 'each' | 'first' | 'highest' | 'defending' | 'choose' | 'controller' | 'eachOther' | 'that'
@@ -35,6 +37,8 @@ export interface Filter {
 }
 export type Ref =
 	| { r: 'self' }
+	/** "it": the card just spoken of, else this card. */
+	| { r: 'it' }
 	| { r: 'that' }
 	| { r: 'attached' }
 	| { r: 'attacker' }
@@ -45,7 +49,8 @@ export type Ref =
 	| { r: 'each'; f: Filter }
 	| { r: 'named'; name: string }
 
-export type Amt = number
+/** A number, or one worked out when it happens ("X", "for each …"). */
+export type Amt = number | Amount
 export type Step =
 	| { s: 'manual'; text: string }
 	| { s: 'draw'; who: Who; n: Amt }
@@ -63,7 +68,7 @@ export type Step =
 	/** Pay from any of your heroes (of a sphere). */
 	| { s: 'pay'; n: number; sphere?: string }
 	/** Choose cards from a hand to discard (what: "Harad ally", "event"…). */
-	| { s: 'discardHand'; who: Who; n: number; what?: string }
+	| { s: 'discardHand'; who: Who; n: Amt; what?: string }
 	| { s: 'discardEvents'; who: Who }
 	| { s: 'discardRandom'; who: Who; n: Amt }
 	| { s: 'reveal'; n: Amt; perPlayer?: boolean; eachOther?: boolean }
@@ -78,7 +83,7 @@ export type Step =
 	| { s: 'searchEnc'; what: string; to: 'staging'; who: Who; discardToo: boolean }
 	| { s: 'extraAttack'; who?: 'you' }
 	| { s: 'immediateAttack'; to: Ref; who: Who }
-	| { s: 'extraShadow'; to: Ref }
+	| { s: 'extraShadow'; to: Ref; n?: Amt }
 	| { s: 'victory'; to: Ref }
 	| { s: 'removeFromQuest'; to: Ref }
 	| { s: 'endPhase' }
@@ -92,7 +97,7 @@ export type Step =
 	| { s: 'threatPer'; who: Who; n: number; per: 'uncommitted' | 'engaged' | 'enemiesEngaged' }
 	| { s: 'noDefense'; to: Ref }
 	| { s: 'stagingThreat'; n: number }
-	| { s: 'discardTop'; who: Who; n: number }
+	| { s: 'discardTop'; who: Who; n: Amt }
 	| { s: 'shuffleDeck'; who: Who }
 	| { s: 'peekEnc'; n: number; mayBottom: boolean }
 	| { s: 'note'; text: string }
@@ -107,6 +112,27 @@ export type Step =
 	| { s: 'end'; win: boolean }
 	/** A player is out of the game. */
 	| { s: 'eliminate'; who: Who }
+	/** If it's so (the game can check it), do this. */
+	| { s: 'when'; cond: C[]; then: Step[] }
+	/** When the attack is over (and it destroyed a character). */
+	| { s: 'after'; kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; then: Step[] }
+	/** Each of these players does it as "you". */
+	| { s: 'perPlayer'; who: Who; steps: Step[] }
+	/** Until the end of the phase / round. */
+	| { s: 'lasting'; to: Ref; eff: Eff[]; until: 'phase' | 'round' | 'game' }
+	| { s: 'discardEnc'; n: Amt }
+	| { s: 'until'; f: Filter; n: Amt }
+	| { s: 'found'; to: 'staging' | 'engaged' | 'reveal' | 'hand'; f?: Filter }
+	| { s: 'shuffleSelf' }
+	| { s: 'asRevealed' }
+	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active' }
+	| { s: 'putFromHand'; f: Filter }
+	| { s: 'assign'; n: Amt; f: Filter }
+	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
+	| { s: 'move'; what: 'res' | 'damage' | 'progress'; from: Ref; to: Ref; n: Amt }
+	| { s: 'activate'; to: Ref }
+	| { s: 'advance'; n?: number; random?: boolean }
+	| { s: 'setUndefended' }
 	/** Cancels the effect about to resolve. */
 	| { s: 'cancel'; what: 'wr' | 'shadow' }
 
@@ -119,6 +145,8 @@ export interface Ctx {
 	player?: boolean
 	/** The card is an attachment ("attached hero"). */
 	attachment?: boolean
+	/** The card defines X somewhere in its text. */
+	x?: boolean
 	/** Number of players (for "X is the number of players"). */
 	players: number
 }
@@ -182,7 +210,10 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		if (w === 'questing') f.committed = true
 		else if (['current', 'other', 'single', 'different', 'non-unique'].includes(w)) {
 			/* ignore */
-		} else f.trait = w
+		} else if (w === 'engaged') f.zone = 'engaged'
+		else if (w === 'restricted') f.kw = 'Restricted'
+		else if (!w.split(' or ').every(isTrait)) return null
+		else f.trait = w
 				.split(' or ')
 				.map((x) => x[0].toUpperCase() + x.slice(1))
 				.join('|')
@@ -195,7 +226,8 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 function refOf(t0: string, ctx: Ctx): Ref | null {
 	const t = t0.trim().replace(/^the\s+/i, (m) => m).replace(/\.$/, '')
 	const lo = t.toLowerCase()
-	if (lo === 'this' || lo === 'it' || lo === 'him' || lo === 'her' || lo === 'this card' || lo === 'this enemy' || lo === 'this location' || lo === 'this character' || lo === 'this hero' || lo === 'this ally' || lo === 'itself' || lo === 'himself') return { r: 'self' }
+	if (/^(it|him|her|them)$/.test(lo)) return { r: 'it' }
+	if (lo === 'this' || lo === 'this card' || lo === 'this enemy' || lo === 'this location' || lo === 'this character' || lo === 'this hero' || lo === 'this ally' || lo === 'itself' || lo === 'himself') return { r: 'self' }
 	if (/^(that|the chosen|the same) (character|hero|ally|enemy|location|card)$/.test(lo) || lo === 'them' || lo === 'those characters') return { r: 'that' }
 	if (/^(the )?attached (hero|character|ally|enemy|location|card)$/.test(lo)) return { r: 'attached' }
 	if (/^(the )?attacking enemy$/.test(lo)) return { r: 'attacker' }
@@ -374,22 +406,24 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^discard this card$/i, () => ({ s: 'note', text: 'Discard this card.' })],
 	[/^(?:then, )?each player reveals (?:an|1) encounter card$/i, () => ({ s: 'reveal', n: 1, perPlayer: true })],
 	// staging / engagement
-	[/^return (?:the )?attacking enemy to the staging area(?: after (?:this attack|it attacks))?$/i, () => ({ s: 'toStaging', to: { r: 'attacker' } })],
+	[/^return (?:the )?attacking enemy to the staging area$/i, () => ({ s: 'toStaging', to: { r: 'attacker' } })],
 	[/^(?:add|put) (.+?) (?:in|into|to) the staging area$/i, (m, c) => {
-		if (/^(this|it|this card|this enemy|this location)$/i.test(m[1])) return { s: 'toStaging', to: { r: 'self' } }
+		if (/^(this|it|this card|this enemy|this location)$/i.test(m[1])) return { s: 'toStaging', to: { r: /^it$/i.test(m[1]) ? 'it' : 'self' } }
 		const nm = m[1].replace(/^(the )?set[- ]aside (copy of )?/i, '').replace(/^1 copy of /i, '')
-		return { s: 'addNamed', name: nm.replace(/^the /i, ''), to: 'staging' }
+		const all = isCardName(nm) ? [nm] : nm.split(/,? and (?:the )?|, (?:the )?/)
+		if (!all.every(isCardName)) return null
+		return all.map((x) => ({ s: 'addNamed', name: x.replace(/^the /i, ''), to: 'staging' }) as Step)
 	}],
-	[/^reveal the set[- ]aside (.+)$/i, (m) => ({ s: 'addNamed', name: m[1].replace(/^copy of /i, ''), to: 'staging' })],
-	[/^(?:it|this enemy) engages (?:you|the defending player)$/i, () => ({ s: 'engage', to: { r: 'self' }, who: 'you' })],
-	[/^(?:it|this enemy|this card) engages the (?:first player|player with the highest threat)$/i, (m) => ({ s: 'engage', to: { r: 'self' }, who: /highest/i.test(m[0]) ? 'highest' : 'first' })],
+	[/^reveal the set[- ]aside (.+)$/i, (m) => (isCardName(m[1].replace(/^copy of /i, '')) ? { s: 'addNamed', name: m[1].replace(/^copy of /i, ''), to: 'staging' } : null)],
+	[/^(?:it|this enemy) engages (?:you|the defending player)$/i, (m) => ({ s: 'engage', to: { r: /^it/i.test(m[0]) ? 'it' : 'self' }, who: 'you' })],
+	[/^(?:it|this enemy|this card) engages the (?:first player|player with the highest threat)$/i, (m) => ({ s: 'engage', to: { r: /^it/i.test(m[0]) ? 'it' : 'self' }, who: /highest/i.test(m[0]) ? 'highest' : 'first' })],
 	[/^attacking enemy makes an additional attack(?: against you)? after this one$/i, () => ({ s: 'extraAttack' })],
 	[/^deal (?:the )?(?:attacking enemy|it) (?:another|an additional|1 additional) shadow card$/i, () => ({ s: 'extraShadow', to: { r: 'attacker' } })],
-	[/^(?:it|this enemy) makes an immediate attack(?: against (?:you|the first player))?$/i, () => ({ s: 'immediateAttack', to: { r: 'self' }, who: 'first' })],
+	[/^(?:it|this enemy) makes an immediate attack(?: against (?:you|the first player))?$/i, (m) => ({ s: 'immediateAttack', to: { r: /^it/i.test(m[0]) ? 'it' : 'self' }, who: 'first' })],
 	[/^discard (?:an|1|a) (non-objective )?attachment you control$/i, (m) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending', nonObjective: !!m[1] }, n: 1, by: 'defending' } })],
 	[/^(?:the )?defending player (?:must )?(?:choose and )?discards? (?:1|an|a|one) (non-objective )?attachments? he controls$/i, (m) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending', nonObjective: !!m[1] }, n: 1, by: 'defending' } })],
 	[/^choose and discard (?:1|an|a) attachment from the defending character(?: \(.*\))?$/i, () => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending' }, n: 1, by: 'defending' } })],
-	[/^add (?:this card|it|this enemy|this location|(.+?)) to the victory display$/i, () => ({ s: 'victory', to: { r: 'self' } })],
+	[/^add (?:this card|it|this enemy|this location) to the victory display$/i, (m) => ({ s: 'victory', to: { r: /^add it/i.test(m[0]) ? 'it' : 'self' } })],
 	[/^(?:the )?(?:player with the highest threat(?: level)?|first player|defending player|each player) (?:must )?attach(?:es)? this card to (?:one of his heroes|a hero he controls)(?: \(.*)?$/i, (m) => {
 		const by: Who = /highest/i.test(m[0]) ? 'highest' : /first/i.test(m[0]) ? 'first' : /defending/i.test(m[0]) ? 'defending' : 'each'
 		const t = /"(.*)"/.exec(m[0])
@@ -438,6 +472,8 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 			if (out) return Array.isArray(out) ? out : [out]
 		}
 	}
+	const whole = readGeneral(t, ctx, (x) => parseSentence(x, ctx))
+	if (whole && whole.every((x) => x.s !== 'manual')) return whole
 	// "If X, Y." → ask, then Y
 	const cond = /^if ([^,]+),\s*(.+)$/i.exec(t)
 	if (cond) {
@@ -445,7 +481,7 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 		if (then && then.every((s) => s.s !== 'manual')) return [{ s: 'if', cond: cond[1], then }]
 	}
 	// "A and B" with two simple verbs
-	const and = /^(.+?) and (draw|ready|heal|deal|raise|add|exhaust|place) (.+)$/i.exec(t)
+	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|it |that |this |each |attach) ?(.+)$/i.exec(t)
 	if (and) {
 		const a = parseSentence(and[1], ctx)
 		const b = parseSentence(`${and[2]} ${and[3]}`, ctx)
@@ -467,7 +503,11 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		const opts = parts.map((x) => parseSentence(x, ctx))
 		if (parts.length > 1 && opts.every((o) => o && o.length)) return [{ s: 'options', labels: parts, opts: opts as Step[][] }]
 	}
-	for (const s of sentences(t)) {
+	// "Deal X damage to each enemy. X is the number of …"
+	let list = sentences(t)
+	const xs = list.find((s) => /^X is /.test(s))
+	if (xs && amount(xs.replace(/^X is /, '').replace(new RegExp(`\\b${ctx.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), '~'))) list = list.filter((s) => s !== xs).map((s) => (/\bX\b/.test(s) && !/where X is/.test(s) ? s.replace(/\.?$/, `, where ${xs}`) : s))
+	for (const s of list) {
 		// "(X instead if this attack is undefended.)" / "(If this attack is undefended, also X.)"
 		const un1 = /^\((.+?) instead if this attack is undefended\.?\)$/i.exec(s)
 		const un2 = /^\(if this attack is undefended,\s*(also\s+)?(.+?)\.?\)$/i.exec(s)
@@ -504,5 +544,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 	return out
 }
 
+/** The same step with its number worked out. */
+export type Fixed = Step extends infer S ? (S extends { n: infer N } ? Omit<S, 'n'> & { n: Exclude<N, Amount> } : S) : never
 /** How much of an effect runs by itself (for coverage checks): 1 = all, 0 = none. */
 export const autoShare = (steps: Step[]) => (steps.length ? steps.filter((s) => s.s !== 'manual').length / steps.length : 1)

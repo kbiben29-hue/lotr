@@ -106,7 +106,20 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			if (still.length) out.push({ kind: 'passive', body: still.join(' '), raw: still.join(' ') })
 		}
 		marks.forEach((mk, i) => {
-			const body = t.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
+			let body = t.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
+			// "… If Arador leaves play, the players lose the game." at the end is a rule of its own
+			const lose = / If ([^,"]+? (?:leaves play|is destroyed|is ever destroyed)),\s*((?:the players lose|you are eliminated)[^."]*\.)$/.exec(body)
+			if (lose) {
+				out.push({ kind: 'forced', timing: 'When ' + lose[1].replace(' ever', ''), body: lose[2], raw: lose[0].trim() })
+				body = body.slice(0, lose.index).trim()
+			}
+			// "If the players defeat this stage, they win the game."
+			const win = /(?:^| )If the players defeat this stage, (?:they|the players)[^."]* (?:won|win) the game\.$/.exec(body)
+			if (win) {
+				out.push({ kind: 'forced', timing: 'When this stage is defeated', body: 'The players win the game.', raw: win[0].trim() })
+				body = body.slice(0, win.index).trim()
+				if (!body) return
+			}
 			const raw = t.slice(mk.at, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
 			const k = mk.kind.toLowerCase()
 			const kind: AbilityKind = k.includes('action') ? 'action' : k.includes('response') ? 'response' : k === 'forced' || k === 'last gasp' || k === 'resolution' ? 'forced' : k === 'when revealed' ? 'whenRevealed' : k === 'travel' ? 'travel' : k === 'shadow' ? 'shadow' : 'setup'

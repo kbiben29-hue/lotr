@@ -25,7 +25,7 @@ export function rulesOf(s: Side): Rule[] {
 						for (const e of r.eff) if (e.e === 'text') add(e.text, rule.cond, rule.t)
 					}
 	}
-	if (s.text && s.type !== 'Event' && s.type !== 'Rules') {
+	if (s.text && s.type !== 'Rules') {
 		add(s.text, [])
 		// '(Counts as a Condition attachment with the text: "Attached hero …")'
 		for (const m of plain(s.text).replace(/(text:?,?) '((?:[^']|'(?=[a-z]))+)'/gi, '$1 "$2"').matchAll(/counts as an? [\w ,]+ attachment with the text:?,? "([^"]+)"/gi)) {
@@ -40,7 +40,8 @@ export function rulesOf(s: Side): Rule[] {
 const ON = new Set(['play', 'attached', 'staging', 'active', 'engaged', 'quest'])
 let depth = 0
 /** Every rule in force, with its source. */
-function* inForce(g: Game): Generator<{ src: number; r: Rule }> {
+function* inForce(g: Game): Generator<{ src: number; r: Rule; uids?: number[] }> {
+	for (const l of g.lasting ?? []) yield { src: l.src, r: l.rule, uids: l.uids }
 	for (const i of Object.values(g.inst)) {
 		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A')) continue
 		const rs = rulesOf(sideDef(g, i.uid))
@@ -81,6 +82,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.quest != null ? g.inst[g.quest]?.progress ?? 0 : 0
 		case 'questRes':
 			return g.quest != null ? g.inst[g.quest]?.res ?? 0 : 0
+		case 'x':
+			return xOf(g, src)
 		case 'hand':
 			return g.players[youOf(g, src)]?.hand.length ?? 0
 		case 'firstHand':
@@ -115,7 +118,7 @@ export function printed(c: Side, f: Filter): boolean {
 export const amountOf = (g: Game, src: number, a: Amount, on = src): number => a.base + (a.per ?? 0) * g.players.filter((p) => !p.out).length + (a.of ? (a.mul ?? 1) * countOf(g, src, a.of, on) : 0)
 
 /** Are a rule's conditions met? */
-export function holds(g: Game, src: number, r: Rule): boolean {
+export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 	return r.cond.every(({ x, not }) => {
 		const some = (test: (uid: number) => boolean, t: Rule['t']) => {
 			if (t === 'self') return !!g.inst[src] && test(src)
@@ -129,6 +132,20 @@ export function holds(g: Game, src: number, r: Rule): boolean {
 			switch (x.c) {
 				case 'noActive':
 					return g.active == null
+				case 'undefended':
+				case 'did':
+				case 'found':
+				case 'fighter':
+					// about the effect being carried out: engine.ts `jobCond()`
+					return false
+				case 'phase':
+					return g.phase === x.phase
+				case 'hands': {
+					const hs = g.players.filter((p) => !p.out).map((p) => (x.op === '>=' ? p.hand.length >= x.n : p.hand.length <= x.n))
+					return x.who === 'any' ? hs.some(Boolean) : hs.every(Boolean)
+				}
+				case 'decksEmpty':
+					return !g.encounter.length && (!x.both || !g.encDiscard.length)
 				case 'free':
 					return !Object.values(g.inst).some((i) => i.guards === src)
 				case 'threat': {
@@ -136,7 +153,7 @@ export function holds(g: Game, src: number, r: Rule): boolean {
 					return ts.some((t) => (x.op === '>=' ? t >= x.n : t <= x.n))
 				}
 				case 'count': {
-					const k = countOf(g, src, x.of)
+					const k = countOf(g, src, x.of) - (x.per ?? 0) * g.players.filter((p) => !p.out).length
 					return x.op === '>=' ? k >= x.n : x.op === '<=' ? k <= x.n : k === x.n
 				}
 				case 'zone': {
@@ -176,10 +193,10 @@ function* on(g: Game, uid: number, want: Eff['e'], own = false): Generator<{ src
 	if (depth > 3) return
 	depth++
 	try {
-		for (const { src, r } of inForce(g)) {
+		for (const { src, r, uids } of inForce(g)) {
 			if (!r.eff.some((e) => e.e === want)) continue
-			if (own && typeof r.t === 'object') continue
-			if (!targetUid(g, src, r.t, uid) || !holds(g, src, r)) continue
+			if (uids ? !uids.includes(uid) : own && typeof r.t === 'object') continue
+			if (!uids && (!targetUid(g, src, r.t, uid) || !holds(g, src, r))) continue
 			for (const e of r.eff) if (e.e === want) yield { src, e }
 		}
 	} finally {
@@ -191,6 +208,7 @@ export function statBonus(g: Game, uid: number, s: StatKey): number {
 	for (const { src, e } of on(g, uid, 'stat')) if (e.e === 'stat' && e.stat === s) v += amountOf(g, src, e.n, uid)
 	return v
 }
+export const definesX = (s?: Side | null) => !!s && rulesOf(s).some((r) => r.x)
 /** The value of X printed on a card ("X is the number of players"). */
 export function xOf(g: Game, uid: number): number {
 	if (depth > 3) return 0
@@ -243,6 +261,16 @@ export const mustTravel = (g: Game) => [...inForce(g)].some(({ src, r }) => r.ef
 export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 'start'): Eff | null => {
 	for (const r of rulesOf(sideDef(g, uid))) if (r.t === 'self' && holds(g, uid, r)) for (const e of r.eff) if (e.e === want) return e
 	return null
+}
+/** Runs a check as if a card that isn't on the table (a treachery, an event) lay in front of a player. */
+export function asIf<T>(g: Game, id: string, p: number, f: (uid: number) => T): T {
+	const u = -1
+	g.inst[u] = { uid: u, id, side: 'A', zone: 'attached', ctl: p, owner: p, exhausted: false, damage: 0, progress: 0, res: 0, attachedTo: null, shadows: [], mods: [], enc: card(id).back !== 'player' }
+	try {
+		return f(u)
+	} finally {
+		delete g.inst[u]
+	}
 }
 /** "If there are no enemies in play, the players win": what always-on text says about the end of the game or stage. */
 export function verdict(g: Game, want: 'end' | 'block' | 'advance'): { src: number; win: boolean } | null {

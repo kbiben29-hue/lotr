@@ -2,9 +2,9 @@
 // `newGame(setup)` and `apply(state, intent)`. Prompts wait in `g.queue`; card effects run as jobs
 // in `g.jobs` (`runJobs`), stopping only when a player has to decide something.
 import { card, DECKS, n, sideOf, type PlayerDeck, type Side, type Stat } from '../data/data'
-import { parseEffect, type Filter, type Ref, type Step, type Who } from './dsl'
+import { parseEffect, type Amt, type Filter, type Fixed, type Ref, type Step, type Who } from './dsl'
 import { readCost } from './costs'
-import { readAttach, readConstant, readPlayIf, type StatKey } from './constants'
+import { readAttach, readConstant, readPlayIf, type Amount, type C, type StatKey, type Tally } from './constants'
 import * as R from './rules'
 import { shuffle, pick } from './rng'
 import { triggersOf, trigMatches, type Ev, type Look, type TimeOf } from './triggers'
@@ -133,6 +133,7 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 	if (g.quest === uid) g.quest = null
 	delete g.inst[uid]
 	if (to === 'gone') return
+	tally(g, to === 'discard' ? 'discard' : 'return')
 	if (to === 'victory') {
 		g.victory.push(i.id)
 		return
@@ -240,6 +241,7 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 		if (k <= 0) return
 	}
 	i.damage += k
+	tally(g, 'damage', k)
 	log(g, `${nameOf(g, uid)} takes ${k} damage${why ? ` (${why})` : ''}.`)
 	fire(g, { k: 'damaged', uid, by, undefended })
 }
@@ -264,6 +266,8 @@ function checkDeaths(g: Game, by: number[] = []) {
 		if (isCharacter(g, i.uid)) {
 			const p = i.ctl!
 			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
+			tally(g, 'kill')
+			tally(g, typeOf(g, i.uid) === 'Hero' ? 'killHero' : 'killAlly')
 			fire(g, { k: 'destroyed', uid: i.uid, by })
 			removeInst(g, i.uid, 'discard')
 			if (!heroes(g, p).length && !g.players[p].out) eliminate(g, p, 'every hero is destroyed')
@@ -411,7 +415,7 @@ function flipQuest(g: Game) {
 function effJob(g: Game, title: string, body: string, src: number | null, player: number, extra: Partial<Job> & { srcId?: string; shadow?: boolean }): Job {
 	const id = extra.srcId ?? (src != null ? g.inst[src]?.id : undefined)
 	const c = id ? card(id) : undefined
-	const steps = parseEffect(body, { name: src != null ? nameOf(g, src) : c?.name ?? '', shadow: extra.shadow, players: active(g).length, player: c?.back === 'player' })
+	const steps = parseEffect(body, { name: src != null ? nameOf(g, src) : c?.name ?? '', x: R.definesX(src != null ? sideDef(g, src) : c), shadow: extra.shadow, players: active(g).length, player: c?.back === 'player' })
 	const { shadow: _s, ...rest } = extra
 	void _s
 	return { title, steps, i: 0, src, player, that: [], picks: {}, ...rest, srcId: id }
@@ -540,6 +544,12 @@ function refs(g: Game, r: Ref, job: Job, key: string, verb: string, k?: number):
 	switch (r.r) {
 		case 'self':
 			return job.src != null && g.inst[job.src] ? [job.src] : []
+		case 'it': {
+			const u = job.that.filter((u) => g.inst[u])
+			// shadow effects: "it" is the attacker
+			if (!u.length && job.attack != null && g.inst[job.attack]) return [job.attack]
+			return u.length ? u.slice(0, 1) : job.src != null && g.inst[job.src] ? [job.src] : []
+		}
 		case 'that':
 			return job.that.filter((u) => g.inst[u])
 		case 'attached': {
@@ -583,9 +593,45 @@ function describe(f: Filter, k: number): string {
 	return `${k === 1 ? 'a' : k} ${adj ? adj + ' ' : ''}${noun}${k === 1 ? '' : 's'}${f.ctl === 'you' ? ' you control' : f.ctl === 'defending' ? ' the defending player controls' : ''}`
 }
 
+const tally = (g: Game, k: Tally, n = 1) => {
+	const t = (g.tally ??= {})
+	t[k] = (t[k] ?? 0) + n
+}
+/** A condition about the effect being carried out (the attack, what it has done so far), or about the table. */
+function jobCond(g: Game, job: Job, c: C): boolean {
+	const x = c.x
+	const ok = (() => {
+		switch (x.c) {
+			case 'undefended':
+				return !!job.undefended
+			case 'did':
+				return (g.tally?.[x.what] ?? 0) > (job.base?.[x.what] ?? 0)
+			case 'found': {
+				const id = g.found?.[g.found.length - 1]
+				if (!id || !R.printed(card(id), x.f)) return false
+				return x.cost == null || (x.op === '<=' ? n(card(id).cost) <= x.cost : n(card(id).cost) >= x.cost)
+			}
+			case 'fighter': {
+				const u = (x.who === 'attacker' ? refs(g, { r: 'attacker' }, job, '', '') : x.who === 'defender' ? refs(g, { r: 'defender' }, job, '', '') : job.that)?.[0]
+				const i = u != null ? g.inst[u] : undefined
+				if (!i) return false
+				if (x.s) return x.s === 'ready' ? !i.exhausted : x.s === 'exhausted' ? i.exhausted : x.s === 'damaged' ? i.damage > 0 : x.s === 'questing' ? !!i.committed : i.zone === 'staging'
+				return !x.f || matches(g, i.uid, x.f, job.player, job)
+			}
+			default:
+				return fromCard(g, job, (u) => R.holds(g, u, { cond: [{ x }] }))
+		}
+	})()
+	return ok !== !!c.not
+}
+/** The card an effect comes from, on the table or not. */
+const fromCard = <T,>(g: Game, job: Job, f: (uid: number) => T): T => (job.src != null && g.inst[job.src] ? f(job.src) : job.srcId ? R.asIf(g, job.srcId, job.player, f) : f(-1))
+const numberNow = (g: Game, a: Amt, job: Job): number => (typeof a === 'number' ? a : fromCard(g, job, (u) => R.amountOf(g, u, a)))
 /** Runs one step. 'ok' = go on, 'wait' = a prompt is up. */
-function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
+function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 	const key = String(job.i)
+	// numbers that depend on the table are worked out now
+	const s = ('n' in s0 && typeof s0.n === 'object' ? { ...s0, n: Math.max(numberNow(g, s0.n as Amt, job), 'what' in s0 || s0.s === 'threat' ? -999 : 0) } : s0) as Fixed
 	const und = !!job.undefended
 	switch (s.s) {
 		case 'note':
@@ -626,7 +672,7 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 		case 'damage': {
 			const us = refs(g, s.to, job, key, 'deal damage to')
 			if (!us) return 'wait'
-			const k = und && s.alt != null ? s.alt : s.n
+			const k = und && s.alt != null ? numberNow(g, s.alt, job) : s.n
 			for (const u of us) dealDamage(g, u, k, job.title, job.src != null ? [job.src] : [])
 			job.that = us
 			checkDeaths(g)
@@ -646,12 +692,13 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 			const us = refs(g, r, job, key, s.s, k)
 			if (!us) return 'wait'
 			for (const u of us) {
-				if (g.inst[u].exhausted === (s.s === 'exhaust')) continue
+				if (!g.inst[u] || g.inst[u].exhausted === (s.s === 'exhaust')) continue
 				if (s.s === 'ready' && R.forbidden(g, 'ready', u)) {
 					log(g, `${nameOf(g, u)} can't ready.`)
 					continue
 				}
 				g.inst[u].exhausted = s.s === 'exhaust'
+				tally(g, 'exhaust')
 				log(g, `${nameOf(g, u)} is ${s.s === 'exhaust' ? 'exhausted' : 'readied'}.`)
 				fire(g, { k: s.s, uid: u })
 			}
@@ -661,7 +708,7 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 		case 'mod': {
 			const us = refs(g, s.to, job, key, 'give it the change')
 			if (!us) return 'wait'
-			const k = und && s.alt != null ? s.alt : s.n
+			const k = und && s.alt != null ? numberNow(g, s.alt, job) : s.n
 			for (const u of us) {
 				g.inst[u].mods.push({ stat: s.stat, n: k, until: s.until })
 				log(g, `${nameOf(g, u)} gets ${k >= 0 ? '+' : ''}${k} ${STAT_LABEL[s.stat]} until the end of the ${s.until}.`)
@@ -752,6 +799,7 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 				for (let k = 0; k < s.n && P.hand.length; k++) {
 					const [id] = P.hand.splice(pick(P.hand.length, g.rng), 1)
 					P.discard.push(id)
+					tally(g, 'discard')
 					log(g, `${pname(g, p)} discards ${card(id).name} at random.`)
 				}
 			}
@@ -857,7 +905,7 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 		case 'extraShadow': {
 			const us = refs(g, s.to, job, key, 'deal a shadow card to')
 			if (!us) return 'wait'
-			for (const u of us) dealShadow(g, u)
+			for (const u of us) for (let k = 0; k < Number(s.n ?? 1); k++) dealShadow(g, u)
 			return 'ok'
 		}
 		case 'victory': {
@@ -886,7 +934,8 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 		case 'if': {
 			const k2 = `${key}:if`
 				if (job.asked?.[k2] == null) {
-				if (s.cond.startsWith('__use:')) g.queue.push({ kind: 'ask', title: job.title, text: s.cond.slice(6), player: job.player, key: k2, yes: 'Use it', no: 'Not now' })
+				if (s.cond.startsWith('__may:')) g.queue.push({ kind: 'ask', title: job.title, text: `You may ${s.cond.slice(6)}.`, player: job.player, key: k2, yes: 'Do it', no: 'No' })
+				else if (s.cond.startsWith('__use:')) g.queue.push({ kind: 'ask', title: job.title, text: s.cond.slice(6), player: job.player, key: k2, yes: 'Use it', no: 'Not now' })
 				else g.queue.push({ kind: 'ask', title: job.title, text: `Is this true? “If ${s.cond}…”`, player: job.player, key: k2, yes: 'Yes', no: 'No' })
 				return 'wait'
 			}
@@ -907,6 +956,180 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 			log(g, `${job.title} is attached to ${nameOf(g, us[0])}.`)
 			return 'ok'
 		}
+		case 'when': {
+			const ok = s.cond.every((c) => jobCond(g, job, c))
+			if (ok) job.steps.splice(job.i + 1, 0, ...structuredClone(s.then))
+			return 'ok'
+		}
+		case 'after': {
+			const j: Job = { ...job, steps: structuredClone(s.then), i: 0, picks: {}, asked: {}, sub: true, alive: false }
+			if (job.attack == null) g.jobs.splice(1, 0, j)
+			else (g.later ??= []).push({ kill: s.kill, enemy: job.attack, job: j })
+			return 'ok'
+		}
+		case 'perPlayer': {
+			const ps = whoList(g, s.who, job)
+			if (!ps) return 'wait'
+			// what follows waits until every player is done
+			const rest = { ...job, steps: job.steps.slice(job.i + 1), i: 0, picks: {}, asked: {}, alive: false, sub: true }
+			job.steps = job.steps.slice(0, job.i + 1)
+			g.jobs.splice(1, 0, ...ps.map((p) => ({ ...job, steps: structuredClone(s.steps), i: 0, picks: {}, asked: {}, player: p, who: p, alive: false, sub: true })), ...(rest.steps.length ? [rest] : []))
+			return 'ok'
+		}
+		case 'lasting': {
+			const us = refs(g, s.to, job, key, 'affect')
+			if (!us) return 'wait'
+			if (us.length) (g.lasting ??= []).push({ src: job.src ?? -1, uids: us, rule: { cond: [], t: 'players', eff: s.eff }, until: s.until })
+			for (const u of us) log(g, `${nameOf(g, u)}: until the end of the ${s.until} (${job.title}).`)
+			job.that = us
+			return 'ok'
+		}
+		case 'discardEnc': {
+			for (let k = 0; k < s.n && g.encounter.length; k++) {
+				const id = g.encounter.shift()!
+				g.encDiscard.push(id)
+				;(g.found ??= []).push(id)
+				tally(g, 'discard')
+				log(g, `Discarded from the encounter deck: ${card(id).name}.`)
+			}
+			return 'ok'
+		}
+		case 'until': {
+			g.found = []
+			while (g.encounter.length && g.found.length < s.n) {
+				const id = g.encounter.shift()!
+				g.encDiscard.push(id)
+				if (R.printed(card(id), s.f)) g.found.push(id)
+			}
+			log(g, g.found.length ? `Turned up: ${g.found.map((id) => card(id).name).join(', ')}.` : 'Nothing turned up.')
+			return 'ok'
+		}
+		case 'found': {
+			for (const id of (g.found ?? []).filter((id) => !s.f || R.printed(card(id), s.f))) {
+				const k = g.encDiscard.lastIndexOf(id)
+				if (k < 0) continue
+				g.encDiscard.splice(k, 1)
+				if (s.to === 'reveal') {
+					g.encounter.unshift(id)
+					g.jobs.splice(1, 0, sys({ k: 'reveal', player: job.player }, job.player))
+					continue
+				}
+				comeIn(g, id, s.to === 'hand' ? 'staging' : s.to, job.player)
+			}
+			g.found = []
+			return 'ok'
+		}
+		case 'fetchEnc': {
+			const k2 = `${key}:got`
+			if (job.picks[k2]) return 'ok'
+			const pool = [...(s.only ? [] : g.encounter), ...(s.discardToo ? (s.only ? g.encDiscard.slice().reverse() : g.encDiscard) : [])].filter((id) => R.printed(card(id), s.f))
+			if (!pool.length) {
+				log(g, '(None found.)')
+				if (!s.only) g.encounter = shuffle(g.encounter, g.rng)
+				return 'ok'
+			}
+			if (s.only) {
+				// the topmost one: no choice
+				g.encDiscard.splice(g.encDiscard.lastIndexOf(pool[0]), 1)
+				comeIn(g, pool[0], s.to, job.player)
+				return 'ok'
+			}
+			g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: pool, from: 'encounter', pick: 1, to: s.to, key: k2, rest: 'shuffle' })
+			return 'wait'
+		}
+		case 'putFromHand': {
+			const k2 = `${key}:got`
+			const can = g.players[job.player].hand.filter((id) => R.printed(card(id), s.f))
+			if (job.picks[k2] || !can.length) return 'ok'
+			g.queue.push({ kind: 'search', player: job.player, title: `${job.title}: put a card into play from your hand`, cards: can, from: 'hand', pick: 1, to: 'play', key: k2, rest: 'keep' })
+			return 'wait'
+		}
+		case 'shuffleSelf': {
+			if (job.src != null && g.inst[job.src]) removeInst(g, job.src, 'deckShuffle')
+			else if (job.srcId) {
+				const k = g.encDiscard.lastIndexOf(job.srcId)
+				if (k >= 0) g.encDiscard.splice(k, 1)
+				g.encounter = shuffle([...g.encounter, job.srcId], g.rng)
+			}
+			log(g, `${job.title} is shuffled into the encounter deck.`)
+			return 'ok'
+		}
+		case 'asRevealed': {
+			const c = job.srcId ? card(job.srcId) : null
+			const wr = c && abilities(c.text).find((a) => a.kind === 'whenRevealed')
+			if (c && wr) g.jobs.splice(1, 0, effJob(g, `When Revealed: ${c.name}`, wr.body, null, job.player, { srcId: job.srcId }))
+			return 'ok'
+		}
+		case 'assign': {
+			const opts = Object.keys(g.inst).map(Number).filter((u) => matches(g, u, s.f, job.player, job))
+			if (!opts.length || s.n <= 0 || job.picks[key]) return 'ok'
+			job.picks[key] = [1]
+			g.queue.push({ kind: 'assign', player: job.player, n: s.n, title: `${job.title}: assign ${s.n} damage`, options: opts })
+			return 'wait'
+		}
+		case 'token': {
+			const us = refs(g, s.to, job, key, s.n < 0 ? 'remove tokens from' : 'place tokens on')
+			if (!us) return 'wait'
+			for (const u of us) {
+				const i = g.inst[u]
+				if (s.what === 'damage' && s.n > 0) dealDamage(g, u, s.n, job.title)
+				else if (s.what === 'damage') heal(g, u, -s.n)
+				else if (s.what === 'progress' && s.n > 0) addProgress(g, u, s.n)
+				else {
+					const was = i[s.what]
+					i[s.what] = Math.max(0, was + s.n)
+					if (i[s.what] !== was) log(g, `${nameOf(g, u)}: ${i[s.what] > was ? '+' : ''}${i[s.what] - was} ${s.what === 'res' ? 'resource' : 'progress'}.`)
+					if (s.what === 'res' && was && !i.res && hasKw(g, u, 'Time')) fire(g, { k: 'timeUp', uid: u })
+				}
+			}
+			job.that = us
+			return 'ok'
+		}
+		case 'move': {
+			const a = refs(g, s.from, job, key + 'a', 'take from')
+			if (!a) return 'wait'
+			const b = refs(g, s.to, job, key + 'b', 'give to')
+			if (!b) return 'wait'
+			if (!a.length || !b.length) return 'ok'
+			const k = Math.min(s.n, g.inst[a[0]][s.what])
+			g.inst[a[0]][s.what] -= k
+			g.inst[b[0]][s.what] += k
+			log(g, `${k} moves from ${nameOf(g, a[0])} to ${nameOf(g, b[0])}.`)
+			return 'ok'
+		}
+		case 'activate': {
+			const us = refs(g, s.to, job, key, 'make the active location')
+			if (!us) return 'wait'
+			if (!us.length || !isLocation(g, us[0])) return 'ok'
+			if (g.active != null && g.active !== us[0]) toStaging(g, g.active)
+			g.inst[us[0]].zone = 'active'
+			g.active = us[0]
+			log(g, `${nameOf(g, us[0])} is the active location.`)
+			fire(g, { k: 'active', uid: us[0] })
+			return 'ok'
+		}
+		case 'advance': {
+			if (g.quest == null) return 'ok'
+			if (s.n != null) {
+				const ks = g.questDeck.map((id, k) => (n(card(id).cost) === s.n ? k : -1)).filter((k) => k >= 0)
+				if (!ks.length) {
+					log(g, `(There is no stage ${s.n} to go to.)`)
+					return 'ok'
+				}
+				const [id] = g.questDeck.splice(s.random ? ks[pick(ks.length, g.rng)] : ks[0], 1)
+				g.questDeck.unshift(id)
+			}
+			if (!g.questDeck.length) return 'ok'
+			const q = g.inst[g.quest]
+			g.questDiscard.push(q.id)
+			removeInst(g, q.uid, 'gone')
+			startQuestDeck(g)
+			return 'ok'
+		}
+		case 'setUndefended':
+			for (const j of g.jobs) if (j.sys?.k === 'attackDamage') j.sys = { ...j.sys, defender: null }
+			log(g, 'The attack counts as undefended.')
+			return 'ok'
 		case 'end':
 			endGame(g, s.win, job.title.replace(/^Forced: /, ''))
 			return 'ok'
@@ -1010,6 +1233,8 @@ function runStep(g: Game, s: Step, job: Job): 'ok' | 'wait' {
 				const P = g.players[p]
 				const top = P.deck.splice(0, s.n)
 				P.discard.push(...top)
+				;(g.found ??= []).push(...top)
+				tally(g, 'discard', top.length)
 				log(g, `${pname(g, p)} discards ${top.map((id) => card(id).name).join(', ') || 'nothing'} from the top of the deck.`)
 			}
 			return 'ok'
@@ -1078,6 +1303,10 @@ function runJobs(g: Game) {
 			continue
 		}
 		running = job
+		if (job.i === 0 && !job.sub && !job.base) {
+			job.base = { ...g.tally }
+			g.found = []
+		}
 		const r = runStep(g, job.steps[job.i], job)
 		if (r === 'wait') {
 			running = null
@@ -1088,6 +1317,9 @@ function runJobs(g: Game) {
 		settle(g)
 		running = null
 	}
+	// a character that has just died can't be picked any more
+	const q = g.queue[0]
+	if (q?.kind === 'defend') q.options = q.options.filter((u) => g.inst[u])
 }
 
 // ───────────────────────────── events (responses / forced) ─────────────────────────────
@@ -1122,7 +1354,8 @@ function canPay(g: Game, steps: Step[], uid: number | null, p: number): boolean 
 		const us = refs(g, r, job, '0', '')
 		return !!us?.length && us.every((u) => (!extra.ready || !g.inst[u].exhausted))
 	}
-	return steps.every((s) => {
+	return steps.every((s0) => {
+		const s = ('n' in s0 && typeof s0.n === 'object' ? { ...s0, n: R.amountOf(g, uid ?? -1, s0.n as Amount) } : s0) as Fixed
 		switch (s.s) {
 			case 'exhaust':
 				return some(s.to, { ready: true })
@@ -1180,7 +1413,7 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (a.limit && i.used?.[key]) continue
 			const cost = costSteps(g, a.cost, i.uid, you, d.name)
 			if (!cost.ok) continue
-			const steps = [...(a.limit ? [{ s: 'used', key } as Step] : []), ...cost.steps, ...parseEffect(a.body, { name: d.name, players: active(g).length, player: card(i.id).back === 'player' })]
+			const steps = [...(a.limit ? [{ s: 'used', key } as Step] : []), ...cost.steps, ...parseEffect(a.body, { name: d.name, x: R.definesX(d), players: active(g).length, player: card(i.id).back === 'player' })]
 			const job: Job = { title: `${a.kind === 'forced' ? 'Forced' : 'Response'}: ${d.name}`, steps, i: 0, src: i.uid, srcId: i.id, player: you, that, picks: {} }
 			if ('player' in ev && ev.player != null) job.who = ev.player
 			if ('foe' in ev) job.attack = ev.foe
@@ -1222,6 +1455,7 @@ function fireThen(g: Game, evs: Ev[], next: SysJob) {
 function toStaging(g: Game, uid: number) {
 	const i = g.inst[uid]
 	if (!i) return
+	if (i.zone !== 'staging') tally(g, 'stage')
 	for (const s of i.shadows) g.encDiscard.push(s)
 	i.shadows = []
 	i.zone = 'staging'
@@ -1271,6 +1505,21 @@ function guard(g: Game, uid: number) {
 		}
 		return
 	}
+}
+/** An encounter card comes into play from the deck or discard pile. */
+function comeIn(g: Game, id: string, to: 'staging' | 'engaged' | 'active', p: number) {
+	const uid = addInst(g, id, 'staging', null, null)
+	log(g, `${card(id).name} ${to === 'active' ? 'is the active location' : to === 'engaged' ? 'comes into play' : 'is added to the staging area'}.`)
+	if (to === 'active' && isLocation(g, uid)) {
+		if (g.active != null) toStaging(g, g.active)
+		g.inst[uid].zone = 'active'
+		g.active = uid
+		fire(g, { k: 'active', uid })
+		return
+	}
+	tally(g, 'stage')
+	arrived(g, uid)
+	if (to === 'engaged' && isEnemy(g, uid)) engage(g, uid, p)
 }
 /** A card has come into the staging area (revealed or added). */
 function arrived(g: Game, uid: number) {
@@ -1464,6 +1713,7 @@ const PHASE_NAME: Record<Phase, string> = {
 export const phaseName = (p: Phase) => PHASE_NAME[p]
 
 function endPhaseMods(g: Game) {
+	g.lasting = g.lasting?.filter((l) => l.until !== 'phase' && l.uids.some((u) => g.inst[u]))
 	g.stagingBonus = 0
 	for (const i of Object.values(g.inst)) {
 		i.mods = i.mods.filter((m) => m.until !== 'phase')
@@ -1666,7 +1916,8 @@ function sysJob(g: Game, k: SysJob) {
 			}
 			if (e.ctl != null && e.ctl !== k.player && e.zone === 'engaged') return
 			g.combat = { player: k.player, enemies: [], stage: 'enemy' }
-			if (!e.shadows.length && e.zone === 'engaged' && (e.used?.['attacked:phase'] ?? false)) dealShadow(g, k.enemy)
+			tally(g, 'attack')
+			if (!e.shadows.length && (e.zone !== 'engaged' || g.phase !== 'combat' || (e.used?.['attacked:phase'] ?? false))) dealShadow(g, k.enemy)
 			e.used = { ...(e.used ?? {}), 'attacked:phase': true }
 			return fireThen(g, [{ k: 'attacks', uid: k.enemy, after: false, player: k.player }], { k: 'askDefend', enemy: k.enemy, player: k.player })
 		}
@@ -1680,6 +1931,7 @@ function sysJob(g: Game, k: SysJob) {
 			const e = g.inst[k.enemy]
 			if (!e) return
 			g.fight = { attackers: [k.enemy], defender: k.defender }
+			const base = { ...g.tally }
 			const atk = stat(g, k.enemy, 'atk')
 			if (k.defender != null && g.inst[k.defender]) {
 				const dmg = Math.max(0, atk - stat(g, k.defender, 'def'))
@@ -1694,6 +1946,14 @@ function sysJob(g: Game, k: SysJob) {
 			for (const s of e.shadows) g.encDiscard.push(s)
 			e.shadows = []
 			g.jobs.unshift(...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player }))
+			if (g.later?.length) g.jobs.unshift(sys({ k: 'afterAttack', enemy: k.enemy, base }, k.player))
+			return
+		}
+		case 'afterAttack': {
+			const did = (t: Tally) => (g.tally?.[t] ?? 0) > (k.base[t] ?? 0)
+			const mine = (g.later ?? []).filter((l) => l.enemy === k.enemy)
+			g.later = g.later?.filter((l) => l.enemy !== k.enemy)
+			g.jobs.unshift(...mine.filter((l) => !l.kill || (l.kill === 'nodamage' ? !did('damage') : did(l.kill === 'damage' ? 'damage' : l.kill === 'ally' ? 'killAlly' : l.kill === 'hero' ? 'killHero' : 'kill'))).map((l) => l.job))
 			return
 		}
 		case 'playerAttacks': {
@@ -1735,6 +1995,7 @@ function sysJob(g: Game, k: SysJob) {
 				i.gains = undefined
 				if (i.used) for (const key of Object.keys(i.used)) if (!key.endsWith(':game')) delete i.used[key]
 			}
+			g.lasting = g.lasting?.filter((l) => l.until === 'game')
 			for (const q of active(g)) raiseThreat(g, q, 1, 'refresh')
 			if (g.ended) return
 			const old = g.first
@@ -2091,6 +2352,7 @@ function step(g: Game, it: Intent): string | null {
 			g.queue.shift()
 			g.players[h.player].hand.splice(hand, 1)
 			g.players[h.player].discard.push(it.id)
+					tally(g, 'discard')
 			g.players[h.player].played = [...(g.players[h.player].played ?? []), it.id]
 			const c = card(it.id)
 			log(g, `${pname(g, h.player)} plays ${c.name}${k === 'X' ? ' (X cost: pay it by hand)' : k ? ` (${k})` : ''}.`)
@@ -2224,13 +2486,24 @@ function step(g: Game, it: Intent): string | null {
 			const job = g.jobs[0]
 			if (job) job.picks[h.key] = [1]
 			const ids = it.picks.map((k) => h.cards[k])
-			if (h.from === 'hand') {
+			if (h.from === 'hand' && h.to === 'play') {
+				for (const id of ids) {
+					const P = g.players[h.player]
+					P.hand.splice(P.hand.indexOf(id), 1)
+					const uid = addInst(g, id, 'play', h.player, h.player)
+					startsWith(g, uid)
+					log(g, `${P.name} puts ${card(id).name} into play.`)
+					fire(g, { k: 'enter', uid })
+					if (job) job.that = [uid]
+				}
+			} else if (h.from === 'hand') {
 				const P = g.players[h.player]
 				for (const id of ids) {
 					const k = P.hand.indexOf(id)
 					if (k < 0) continue
 					P.hand.splice(k, 1)
 					P.discard.push(id)
+					tally(g, 'discard')
 					log(g, `${P.name} discards ${card(id).name}.`)
 				}
 			} else if (h.from === 'deck') {
@@ -2250,9 +2523,7 @@ function step(g: Game, it: Intent): string | null {
 					let k = g.encounter.indexOf(id)
 					if (k >= 0) g.encounter.splice(k, 1)
 					else if ((k = g.encDiscard.indexOf(id)) >= 0) g.encDiscard.splice(k, 1)
-					const u = addInst(g, id, 'staging', null, null)
-					log(g, `${card(id).name} is added to the staging area.`)
-					arrived(g, u)
+					comeIn(g, id, h.to === 'engaged' || h.to === 'active' ? h.to : 'staging', h.player)
 				}
 				g.encounter = shuffle(g.encounter, g.rng)
 			}
