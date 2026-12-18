@@ -20,6 +20,8 @@ export type Count =
 	| { o: 'found'; stat: StatKey | 'cost' }
 	/** "the combined printed cost of the cards he discarded" (from his hand, just now). */
 	| { o: 'discardCost' }
+	/** Poison on the card / in play. */
+	| { o: 'poison' | 'poisonAll' }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
@@ -81,7 +83,7 @@ export type Cond =
 	| { c: 'holds'; t: Target; name: string }
 	| { c: 'decksEmpty'; both: boolean }
 /** What effects do, counted (`g.tally`). */
-export type Tally = 'attack' | 'discard' | 'damage' | 'exhaust' | 'stage' | 'reveal' | 'progress' | 'resource' | 'engage' | 'kill' | 'killAlly' | 'killHero' | 'return' | 'pass' | 'fail'
+export type Tally = 'unquest' | 'attack' | 'discard' | 'damage' | 'exhaust' | 'stage' | 'reveal' | 'progress' | 'resource' | 'engage' | 'kill' | 'killAlly' | 'killHero' | 'return' | 'pass' | 'fail'
 export interface Rule {
 	cond: { x: Cond; not?: boolean }[]
 	t: Target | 'you' | 'players' | 'first'
@@ -142,6 +144,8 @@ export function count(s0: string): Count | null {
 	if (/^resources?(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questRes' }
 	if (/^progress(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questProgress' }
 	if (/^cards? in your hand$/i.test(s)) return { o: 'hand' }
+	if (/^poison(?: tokens?)? (?:it has|on (?:it|~|him|her))$/i.test(s)) return { o: 'poison' }
+	if (/^poison(?: tokens?)? in play$/i.test(s)) return { o: 'poisonAll' }
 	if (/^cards? in the first player's hand$/i.test(s)) return { o: 'firstHand' }
 	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
 	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
@@ -464,7 +468,8 @@ function read(t: string, cond: C[]): Rule[] | null {
 		for (let i = t.indexOf(', '); i > 0; i = t.indexOf(', ', i + 2)) {
 			const c = condition(t.slice(m[0].length, i))
 			if (!c) continue
-			const r = read(t.slice(i + 2), [...cond, ...c])
+			const rest = t.slice(i + 2)
+			const r = read(rest, [...cond, ...c]) ?? (/^[a-z]/.test(rest) ? read(rest[0].toUpperCase() + rest.slice(1), [...cond, ...c]) : null)
 			if (r) return r
 		}
 		// "While ~ is in the staging area it gains: …"
@@ -495,6 +500,13 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if ((m = /^(.+?) can only be attacked by (?:one|1) character at a time$/i.exec(t))) {
 		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy'))
 		return f && one(f, [{ e: 'no', act: 'gang' }])
+	}
+	if (/^unconscious characters cannot quest, attack, defend, collect resources, trigger abilities, be poisoned, or ready\b/i.test(t)) return one({ type: 'character', ko: true }, (['commit', 'attack', 'defend', 'ready', 'trigger'] as const).map((act) => ({ e: 'no', act })))
+	// "~ gets +3 [attack] while engaged with a player who controls at least 1 poisoned character"
+	if ((m = /^(.+?) while (engaged with a player who controls at least (\d+) (.+?))$/i.exec(t))) {
+		const f = filter(`a ${m[4].replace(/characters$/, 'character')} you control`)
+		const r = f && read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'engaged' } }, { x: { c: 'count', of: { o: 'cards', f }, op: '>=', n: Number(m[3]) } }])
+		if (r) return r
 	}
 	if ((m = /^the (.+?) cards? gains? (surge|doomed \d+)$/i.exec(t)) && isCardName(m[1])) return one({ type: 'card', name: m[1] }, [{ e: 'kw', kw: m[2][0].toUpperCase() + m[2].slice(1) }])
 	if ((m = /^(?:each player|players) cannot commit more than (\d+) characters to (?:the|a) quest$/i.exec(t))) return one('players', [{ e: 'commitMax', n: Number(m[1]) }])

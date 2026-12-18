@@ -44,6 +44,10 @@ export interface Inst {
 	guards?: number
 	/** An enemy that attacked this round (engagement order: lower = engaged first). */
 	order?: number
+	/** Poison tokens (Flies and Spiders). */
+	poison?: number
+	/** Unconscious: can't quest, attack, defend, collect resources, use abilities, be poisoned or ready (except by effects for unconscious characters). */
+	ko?: boolean
 	/** "Treat its printed text box as if it were blank": the round it is blank for. */
 	blank?: number
 }

@@ -42,6 +42,10 @@ export interface Filter {
 	not?: string
 	/** Not committed to the quest. */
 	notCommitted?: boolean
+	/** Has poison on it. */
+	poisoned?: boolean
+	/** Unconscious (true) / not unconscious (false). */
+	ko?: boolean
 }
 export type Attr = 'type' | 'cost' | 'sphere' | 'title' | 'trait'
 export type Ref =
@@ -59,7 +63,7 @@ export type Ref =
 	| { r: 'choose'; f: Filter; n?: number; by?: Who }
 	| { r: 'each'; f: Filter }
 	/** The one with the highest / lowest number (ties: the first player picks). */
-	| { r: 'most'; f: Filter; stat: StatKey | 'cost' | 'res' | 'atts'; low?: boolean; printed?: boolean }
+	| { r: 'most'; f: Filter; stat: StatKey | 'cost' | 'res' | 'atts' | 'poison'; low?: boolean; printed?: boolean }
 	| { r: 'named'; name: string }
 
 /** A number, or one worked out when it happens ("X", "for each …"). */
@@ -179,6 +183,20 @@ export type Step =
 	| { s: 'delay'; at: string; steps: Step[] }
 	/** "Treat its printed text box as if it were blank until the end of the round." */
 	| { s: 'blank'; to: Ref }
+	/** Poison tokens on characters (negative: discard). */
+	| { s: 'poison'; to: Ref; n: Amt }
+	/** "Discard 4 poison": from characters in play, the first player choosing. */
+	| { s: 'unpoison'; n: Amt }
+	/** "Make that hero unconscious." */
+	| { s: 'ko'; to: Ref }
+	/** "Each character takes damage equal to the number of poison it has." */
+	| { s: 'poisonDamage' }
+	/** "The first player names a sphere. Then, all non-Baggins characters who do not belong to the named sphere are removed from the quest." */
+	| { s: 'nameSphere' }
+	/** "This enemy attacks the character with the most poison attached." */
+	| { s: 'strike'; to: Ref }
+	/** Lost in the Dark: the first player goes on to stage 3 (one staging area is kept). */
+	| { s: 'split' }
 	| { s: 'advance'; n?: number; random?: boolean }
 	| { s: 'setUndefended' }
 	/** Cancels the effect about to resolve. */
@@ -252,6 +270,9 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		s = s.replace(/\b(ranged|sentinel) (?=character)/, '')
 	})
 	strip(/\bcurrently committed to (a|the) quest\b|\bcommitted to (a|the|that) quest\b|\bquesting\b/, () => (f.committed = true))
+	strip(/\b(?:that (?:is|are) )?not unconscious\b/, () => (f.ko = false))
+	strip(/\bunconscious\b/, () => (f.ko = true))
+	strip(/\bpoisoned\b/, () => (f.poisoned = true))
 	strip(/\bexhausted\b/, () => (f.exhausted = true))
 	strip(/\bready\b/, () => (f.ready = true))
 	strip(/\bdamaged\b/, () => (f.damaged = true))
@@ -579,6 +600,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		return [...(rid[1].trim() ? parseEffect(rid[1], ctx) : []), { s: 'riddle', on, top: Number(rid[3] ?? 1) }, ...(rid[4].trim() ? parseEffect(rid[4], ctx) : [])]
 	}
 	if (/!/.test(ctx.name)) t = t.split(ctx.name).join('this card')
+	t = t.replace(/ instead if undefended\.\)/g, ' instead if this attack is undefended.)')
 	const out: Step[] = []
 	// "(choose 1): draw 3 cards, deal 4 damage to 1 enemy in play, or reduce your threat by 5."
 	const ch = /^\(?choose (?:1|one)\)?:?\s*(.+?)\.?$/i.exec(t.trim())
@@ -674,6 +696,28 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return []
 	}
 	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	// Flies and Spiders
+	if (/^Reveal stage 3 and create a separate staging area for the first player using that stage\.?$/i.test(s)) return [{ s: 'split' }, { s: 'advance', n: 3 }]
+	if (/^If there are no other players in the game, discard this stage and each card in its staging area\.?$|^All other players advance to stage 4\.?$/i.test(s) && flat(out).some((x) => x.s === 'split')) return []
+	if (/^\(While attached, counts as an? [\w ]+ attachment with the text:/i.test(s)) return []
+	if ((m = /^Choose (an? \w+) to be removed from the quest and make that \w+ unconscious\.?$/i.exec(s))) {
+		const a = parseSentence(`Choose ${m[1]}`, ctx)
+		return a && !a.some((x) => x.s === 'manual') ? [...a, { s: 'removeFromQuest', to: { r: 'that' } }, { s: 'ko', to: { r: 'that' } }] : null
+	}
+	if (/^If no (?:hero|character)e?s? (?:was|were) removed from the quest (?:by this effect|this way), this card gains surge\.?$/i.test(s)) return [{ s: 'when', cond: [{ x: { c: 'did', what: 'unquest' }, not: true }], then: [{ s: 'surge' }] }]
+	if (/^The first player names a sphere\.?$/i.test(s)) return [{ s: 'nameSphere' }]
+	if (/^Then, all non-Baggins characters who do not belong to the named sphere are removed from the quest\.?$/i.test(s) && flat(out).some((x) => x.s === 'nameSphere')) return []
+	if ((m = /^\(Give (\d+) poison to a character you control if undefended\.?\)$/i.exec(s)) && out.length) {
+		const prev = out.pop()!
+		return [{ s: 'undef', yes: [{ s: 'poison', to: { r: 'choose', f: { type: 'character', ctl: 'you' }, n: 1 }, n: Number(m[1]) }], no: [prev] }]
+	}
+	if ((m = /^If the defending character is destroyed by this attack, its controller must (.+)$/i.exec(s))) return parseSentence(`If this attack destroys a character, ${m[1].replace(/\bhis\b/g, 'your')}`, ctx)
+	if ((m = /^Until the end of the (round|phase), (exhausted|damaged|questing|poisoned) characters get (.+)$/i.exec(s))) return parseSentence(`Until the end of the ${m[1]}, each ${m[2]} character gets ${m[3]}`, ctx)
+	if ((m = /^search the encounter deck for 1 (\w+) enemy and add it to the staging area \(2 \w+ enemies instead if 3 or more players are at this stage\)\.?$/i.exec(s))) {
+		const one: Step = { s: 'fetchEnc', f: { type: 'enemy', trait: m[1] }, discardToo: false, to: 'staging' }
+		return ctx.players >= 3 ? [one, { ...one }] : [one]
+	}
+	if ((m = /^A player at this stage must (.+)$/i.exec(s))) return parseSentence(`The first player must ${m[1]}`, ctx)
 	if (/^If he finds at least 1 match, discard cards from the encounter deck until another card with a riddle is discarded\.?$/i.test(s)) return [{ s: 'riddleChain' }]
 	if (/^Then,? answer that riddle\.?$/i.test(s) && flat(out).some((x) => x.s === 'riddleChain')) return []
 	if ((m = /^The first player names a card type and then discards the top (\d+) cards of the encounter deck\.?$/i.exec(s))) return [{ s: 'riddleEnc', top: Number(m[1]) }]

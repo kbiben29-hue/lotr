@@ -52,11 +52,11 @@ function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 	if (st) return { r: 'stage', n: Number(st[1]) }
 	if (/^one of (?:your|his) hero(?:es|'s|es'|s')?$/i.test(s)) return { r: 'choose', f: { type: 'hero', ctl: 'you' }, n: 1 }
 	if (/^(?:the )?(?:current|main) quest(?: card)?$|^this (?:stage|quest)(?: card)?$|^the current main quest$/i.test(s)) return { r: 'quest' }
-	const most = /^(?:the |a |an )?(.+?) with the (highest|lowest|most|fewest) (?:printed )?(\[\w+\]|(?:printed )?cost|resources|attachments|engagement cost|(?:remaining )?hit points)( .+)?$/i.exec(s) ?? ((q) => (q ? [q[0], q[3], q[1], q[2], ''] : null))(/^the (highest|lowest) (\[\w+\]|cost|engagement cost) (.+)$/i.exec(s))
+	const most = /^(?:the |a |an )?(.+?) with the (highest|lowest|most|fewest) (?:printed )?(\[\w+\]|(?:printed )?cost|resources|attachments|engagement cost|(?:remaining )?hit points|poison(?: tokens?)?(?: attached)?)( .+)?$/i.exec(s) ?? ((q) => (q ? [q[0], q[3], q[1], q[2], ''] : null))(/^the (highest|lowest) (\[\w+\]|cost|engagement cost) (.+)$/i.exec(s))
 	if (most && !/^each|^all/i.test(s)) {
 		const f = filter('a ' + most[1] + (most[4] ?? ''))
-		const w = most[3].toLowerCase().replace(/^(printed|remaining) /, '')
-		return f && { r: 'most', f, stat: ({ '[willpower]': 'will', '[attack]': 'atk', '[defense]': 'def', '[threat]': 'threat', cost: 'cost', resources: 'res', attachments: 'atts', 'engagement cost': 'eng', 'hit points': 'hp' } as const)[w] ?? 'cost', ...(/lowest|fewest/i.test(most[2]) ? { low: true } : {}), ...(/ printed /i.test(s) ? { printed: true } : {}) }
+		const w = most[3].toLowerCase().replace(/^(printed|remaining) /, '').replace(/^poison.*/, 'poison')
+		return f && { r: 'most', f, stat: ({ '[willpower]': 'will', '[attack]': 'atk', '[defense]': 'def', '[threat]': 'threat', cost: 'cost', resources: 'res', attachments: 'atts', poison: 'poison', 'engagement cost': 'eng', 'hit points': 'hp' } as const)[w] ?? 'cost', ...(/lowest|fewest/i.test(most[2]) ? { low: true } : {}), ...(/ printed /i.test(s) ? { printed: true } : {}) }
 	}
 	const each = /^(?:each|all|every|all of the) (.+)$/i.exec(s)
 	if (each) {
@@ -348,6 +348,20 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if ((m = new RegExp(`^add ${NW} (?:\\[\\w+\\] )?resources? to (.+?)(?:'s|') resource pool$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'token', what: 'res', to, n: k })
 	if ((m = /^(.+?) (?:attacks|makes an attack against) (the first player|you|that player)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'immediateAttack', to, who: /first/i.test(m[2]) ? 'first' : /that/i.test(m[2]) ? 'that' : 'you' })
 	if ((m = new RegExp(`^remove ${NW} progress(?: tokens?)? from (stage \\d[AB]?|every quest stage in play|each quest stage(?: in play)?)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2].replace(/^every/i, 'each')))) return one({ s: 'token', what: 'progress', to, n: neg(k, true) })
+	// ── poison (Flies and Spiders) ──
+	if ((m = new RegExp(`^(.+?) gets? ${NW} poison(?: tokens?)?$`, 'i').exec(t)) && (k = val(m[2])) != null && (to = R(m[1]))) return one({ s: 'poison', to, n: k })
+	if ((m = new RegExp(`^(?:give|attach|place|put) ${NW} poison(?: tokens?)? (?:to|on|onto) (.+)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'poison', to, n: k })
+	if ((m = new RegExp(`^give (.+?) ${NW} poison(?: tokens?)?$`, 'i').exec(t)) && (k = val(m[2])) != null && (to = R(m[1]))) return one({ s: 'poison', to, n: k })
+	if ((m = new RegExp(`^discard ${NW} poison(?: tokens?)?$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'unpoison', n: k })
+	if ((m = /^make (.+?) unconscious$/i.exec(t))) {
+		const bil = /^(.+?) \(except (.+?)\)$/.exec(m[1])
+		to = R(bil ? bil[1] : m[1])
+		if (to && bil && to.r === 'each') to = { ...to, f: { ...to.f, not: bil[2].toLowerCase() } }
+		return to && one({ s: 'ko', to })
+	}
+	if (/^each character takes damage equal to the number of poison(?: tokens?)? (?:it has|on it)$/i.test(t)) return one({ s: 'poisonDamage' })
+	if ((m = /^(?:~|this enemy|it) attacks (the .+)$/i.exec(t)) && (to = R(m[1])) && to.r === 'most') return one({ s: 'strike', to })
+	if ((m = /^remove all resources from each hero's resource pool$/i.exec(t))) return one({ s: 'token', what: 'res', to: { r: 'each', f: { type: 'hero' } }, n: -99 })
 	// ── damage, tokens ──
 	if ((m = new RegExp(`^deal ${NW} (?:points? of )?damage to (.+)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'damage', to, n: k })
 	if ((m = new RegExp(`^(?:assign|deal|divide) ${NW} damage(?: divided)? among (?:any number of )?(.+)$`, 'i').exec(t)) && (k = val(m[1])) != null) {

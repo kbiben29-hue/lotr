@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, starterDeck } from '../data/data'
 import { parseEffect, type Step } from './dsl'
-import { newGame, runJobs, tryApply } from './engine'
+import { defenders, newGame, runJobs, shuns, stat, tryApply } from './engine'
 import { botMove } from './bot'
 import { amount, readConstant } from './constants'
 import * as R from './rules'
@@ -245,4 +245,67 @@ test('Into the Fire: undefended attacks by Gollum hit Bilbo; riddles are off', (
 	const q = g.queue[0]
 	assert.ok(q?.kind === 'undefended')
 	assert.deepEqual(q.options, [bilbo.uid])
+})
+
+// ───────── Flies and Spiders ─────────
+test('poison and unconscious characters', () => {
+	let g = setup()
+	g.queue = []
+	g.jobs = []
+	const mine = Object.values(g.inst).filter((i) => i.ctl === 0 && CARDS[i.id].type === 'Hero')
+	const [a, b] = mine
+	g = run(g, 'Each character committed to the quest gets 1 poison.')
+	assert.ok(!a.poison)
+	a.committed = true
+	g = run(g, 'Each character committed to the quest gets 1 poison.')
+	assert.equal(g.inst[a.uid].poison, 1)
+	// poisoned characters cannot quest while Forest Stream is active
+	const fs = put(g, Object.values(CARDS).find((c) => c.name === 'Forest Stream' && /poisoned characters cannot quest/.test(c.text ?? ''))!.id, 'active')
+	g.active = fs
+	assert.equal(R.forbidden(g, 'commit', a.uid), true)
+	assert.equal(R.forbidden(g, 'commit', b.uid), false)
+	// unconscious: no questing or readying, until an effect for unconscious characters readies it
+	put(g, idOf('Into Mirkwood'), 'quest', { side: 'B' })
+	g = run(g, 'Make each character you control (except Bilbo Baggins) unconscious.')
+	assert.equal(g.inst[b.uid].ko, true)
+	assert.equal(g.inst[b.uid].exhausted, true)
+	assert.equal(R.forbidden(g, 'ready', b.uid), true)
+	g = run(g, 'Ready each exhausted character.')
+	assert.equal(g.inst[b.uid].exhausted, true)
+	g = run(g, 'Ready an unconscious character you control.')
+	if (g.queue[0]?.kind === 'choose') g = answer(g, { t: 'choose', uids: [b.uid] })
+	assert.equal(g.inst[b.uid].ko, false)
+	assert.equal(g.inst[b.uid].exhausted, false)
+	// damage equal to poison
+	const dmg = g.inst[a.uid].damage
+	g = run(g, 'Each character takes damage equal to the number of poison it has.')
+	assert.equal(g.inst[a.uid].damage, dmg + 1)
+	g = run(g, 'Discard 4 poison.')
+	assert.equal(g.inst[a.uid].poison, 0)
+})
+
+test('Attercop, Fat Spider, Giant Web and Fighting Among Friends', () => {
+	let g = setup()
+	g.queue = []
+	g.jobs = []
+	const [a, b] = Object.values(g.inst).filter((i) => i.ctl === 0 && CARDS[i.id].type === 'Hero')
+	a.poison = 2
+	const att = put(g, idOf('Attercop'), 'engaged', { ctl: 0 })
+	const ds = defenders(g, 0, att)
+	assert.ok(!ds.includes(a.uid) && ds.includes(b.uid))
+	assert.ok(shuns(g, att, a.uid))
+	const fat = put(g, idOf('Fat Spider'), 'engaged', { ctl: 0 })
+	const base = Number(CARDS[g.inst[fat].id].atk)
+	assert.equal(stat(g, fat, 'atk'), base + 3)
+	a.poison = 0
+	assert.equal(stat(g, fat, 'atk'), base)
+	a.poison = 2
+	const gw = put(g, Object.values(CARDS).find((c) => c.name === 'Giant Web' && /for each poison/.test(c.text ?? ''))!.id, 'active')
+	g.active = gw
+	assert.equal(stat(g, a.uid, 'will'), Math.max(0, Number(CARDS[a.id].will) - 2))
+	// names a sphere: questing characters outside it leave the quest (not Baggins ones)
+	for (const i of Object.values(g.inst)) if (i.ctl === 0 && CARDS[i.id].type === 'Hero') i.committed = true
+	g = run(g, 'The first player names a sphere. Then, all non-Baggins characters who do not belong to the named sphere are removed from the quest.')
+	g = answer(g, { t: 'answer', yes: true, pick: 0 }) // Leadership
+	for (const i of Object.values(g.inst)) if (i.ctl === 0 && CARDS[i.id].type === 'Hero') assert.equal(!!i.committed, CARDS[i.id].sphere === 'Leadership' || CARDS[i.id].sphere === 'Baggins', CARDS[i.id].name)
 })

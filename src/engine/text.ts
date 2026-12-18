@@ -113,7 +113,8 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				const tm = /^(At the (?:beginning|start|end) of (?:the|each|every) [^,]+),\s*(.*)$/i.exec(s) ?? /^((?:When|After) [^,"]+),\s*(.*)$/.exec(s)
 				// "If X leaves play, the players lose the game."
 				const gone = /^If ([^,"]+? (?:leaves play|is destroyed|is defeated|is explored)),\s*(.*)$/.exec(s)
-				if (tm) out.push({ kind: 'forced', timing: tm[1], body: tm[2], raw: s })
+				if (tm && /^When this stage is complete, do not advance/i.test(s)) still.push(s)
+				else if (tm) out.push({ kind: 'forced', timing: tm[1], body: tm[2], raw: s })
 				else if (gone) out.push({ kind: 'forced', timing: 'When ' + gone[1], body: gone[2], raw: s })
 				else if (/^\(\+.* instead if /.test(s) && still.length) still.push(still.pop()!.replace(/\.$/, '') + ' ' + s.replace(/\.?\)$/, ')') + '.')
 				else still.push(s)
@@ -129,7 +130,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				body = body.slice(0, lose.index).trim()
 			}
 			// "If the players defeat this stage, they win the game."
-			const win = /(?:^| )If the players defeat this stage, (?:they|the players)[^."]* (?:won|win) the game\.$/.exec(body)
+			const win = /(?:^| )If the players defeat this stage, (?:they|the players)[^."]* (?:won|win) the game(?: and discovered [^."]+)?\.$/.exec(body)
 			if (win) {
 				out.push({ kind: 'forced', timing: 'When this stage is defeated', body: 'The players win the game.', raw: win[0].trim() })
 				body = body.slice(0, win.index).trim()

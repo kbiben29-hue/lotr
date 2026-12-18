@@ -43,11 +43,13 @@ let depth = 0
 function* inForce(g: Game): Generator<{ src: number; r: Rule; uids?: number[] }> {
 	for (const l of g.lasting ?? []) yield { src: l.src, r: l.rule, uids: l.uids }
 	for (const i of Object.values(g.inst)) {
-		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A') || i.blank === g.round) continue
+		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A') || i.blank === g.round || (i.poison && midnight(g))) continue
 		const rs = rulesOf(sideDef(g, i.uid))
 		for (const r of rs) if (r.eff.length) yield { src: i.uid, r }
 	}
 }
+/** Patch of Midnight: "treat the text box of each poisoned character as if it were blank (except for Traits)". */
+const midnight = (g: Game) => g.active != null && /treat the text box of each poisoned character as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
 const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
 
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
@@ -94,6 +96,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			const s = about.found.length ? sideOf(about.found[about.found.length - 1]) : undefined
 			return s ? n(c.stat === 'cost' ? s.cost : (s as unknown as Record<string, number | string | undefined>)[c.stat]) : 0
 		}
+		case 'poison':
+			return (g.inst[on] ?? i)?.poison ?? 0
+		case 'poisonAll':
+			return Object.values(g.inst).reduce((t, x) => t + (x.poison ?? 0), 0)
 		case 'discardCost':
 			return (g.discarded ?? []).reduce((t, id) => t + n(sideOf(id).cost), 0)
 		case 'hand':

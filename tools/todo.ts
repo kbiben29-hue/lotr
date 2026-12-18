@@ -79,6 +79,11 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	// engine.ts: the undefended prompt, riddlesOff(), the riddle step
 	[/^damage from undefended attacks made by .+ must be placed on .+\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/^all riddle effects are ignored\.?$/i, (_c, s) => s.type === 'Quest'],
+	// Flies and Spiders: refresh (first player), settle() / nextPhase(), shuns(), midnight() in rules.ts
+	[/^do not pass the first player token\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^when this stage is complete, do not advance to stage \d+ until the end of the quest phase\.?/i, (_c, s) => s.type === 'Quest'],
+	[/^poisoned characters cannot be declared as attackers or defenders against .+$/i, () => true],
+	[/treat the text box of each poisoned character as if it were blank/i, () => true],
 	[/^when answering a riddle, spend 1 \[baggins\] resource to discard an additional player card from the top of your deck\.?$/i, () => true],
 	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
 	[/^limit 1 cop(y|ies) of .+ in play\.?$/i, () => true],

@@ -1,7 +1,7 @@
 // A simple player for tests (and the "suggested move" hints): answers every prompt sensibly.
 import { card } from '../data/data'
 import { commitMax, forbidden } from './rules'
-import { attachTargetOk, cantPlay, characters, hasKw, heroes, isHero, questStat, stat } from './engine'
+import { shuns, attachTargetOk, cantPlay, characters, hasKw, heroes, isHero, questStat, stat } from './engine'
 import type { Game, Intent } from './types'
 
 export function botMove(g: Game): Intent | null {
@@ -63,7 +63,7 @@ export function botMove(g: Game): Intent | null {
 			const ready = characters(g, h.player).filter((c) => !c.exhausted && !forbidden(g, 'attack', c.uid))
 			const mine = h.options.filter((u) => g.inst[u].ctl === h.player)
 			const enemy = mine[0] ?? h.options[0]
-			const who = mine.length ? ready : ready.filter((c) => hasKw(g, c.uid, 'Ranged'))
+			const who = (mine.length ? ready : ready.filter((c) => hasKw(g, c.uid, 'Ranged'))).filter((c) => !shuns(g, enemy, c.uid))
 			if (!who.length || enemy == null) return { t: 'attack', enemy: null, attackers: [] }
 			return { t: 'attack', enemy, attackers: who.map((c) => c.uid) }
 		}

@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**32 of 272 jobs done. 1371 of 5244 cards (26%) need nothing more.**
+**33 of 272 jobs done. 1396 of 5244 cards (27%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,15 +58,15 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (3/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (4/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
 - [x] **Q-we_must_away_ere_break_of_day** ~~We Must Away, Ere Break of Day (The Hobbit)~~
 - [x] **Q-over_the_misty_mountains_grim** ~~Over the Misty Mountains Grim (The Hobbit)~~
 - [x] **Q-dungeons_deep_and_caverns_dim** ~~Dungeons Deep and Caverns Dim (The Hobbit)~~
-- [ ] **Q-flies_and_spiders** Flies and Spiders (The Hobbit) · 49
-- [ ] **Q-the_lonely_mountain** The Lonely Mountain (The Hobbit) · 33
+- [x] **Q-flies_and_spiders** ~~Flies and Spiders (The Hobbit)~~
+- [ ] **Q-the_lonely_mountain** The Lonely Mountain (The Hobbit) · 32
 - [ ] **Q-the_battle_of_five_armies** The Battle of Five Armies (The Hobbit) · 14
 - [ ] **Q-a_shadow_of_the_past** A Shadow of the Past (The Lord of the Rings Standalone) · 42
 - [ ] **Q-a_knife_in_the_dark** A Knife in the Dark (The Lord of the Rings Standalone) · 22
@@ -152,7 +152,7 @@ The cards you build decks with, by sphere.
 
 In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).
 
-- [ ] **Q-passage_through_mirkwood** Passage Through Mirkwood (Core Set & Shadows of Mirkwood) · 14
+- [ ] **Q-passage_through_mirkwood** Passage Through Mirkwood (Core Set & Shadows of Mirkwood) · 13
 - [ ] **Q-journey_along_the_anduin** Journey Along the Anduin (Core Set & Shadows of Mirkwood) · 42
 - [ ] **Q-escape_from_dol_guldur** Escape from Dol Guldur (Core Set & Shadows of Mirkwood) · 48
 - [ ] **Q-the_hunt_for_gollum** The Hunt for Gollum (Core Set & Shadows of Mirkwood) · 29
@@ -164,7 +164,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-into_the_pit** Into the Pit (Khazad-dûm & Dwarrowdelf) · 35
 - [ ] **Q-the_seventh_level** The Seventh Level (Khazad-dûm & Dwarrowdelf) · 23
 - [ ] **Q-flight_from_moria** Flight from Moria (Khazad-dûm & Dwarrowdelf) · 58
-- [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 32
+- [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 31
 - [ ] **Q-road_to_rivendell** Road to Rivendell (Khazad-dûm & Dwarrowdelf) · 25
 - [ ] **Q-the_watcher_in_the_water** The Watcher in the Water (Khazad-dûm & Dwarrowdelf) · 26
 - [ ] **Q-the_long_dark** The Long Dark (Khazad-dûm & Dwarrowdelf) · 36
@@ -173,9 +173,9 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-peril_in_pelargir** Peril In Pelargir (Heirs of Númenor & Against the Shadow) · 39
 - [ ] **Q-into_ithilien** Into Ithilien (Heirs of Númenor & Against the Shadow) · 27
 - [ ] **Q-the_siege_of_cair_andros** The Siege of Cair Andros (Heirs of Númenor & Against the Shadow) · 31
-- [ ] **Q-the_stewards_fear** The Steward's Fear (Heirs of Númenor & Against the Shadow) · 40
+- [ ] **Q-the_stewards_fear** The Steward's Fear (Heirs of Númenor & Against the Shadow) · 39
 - [ ] **Q-the_druadan_forest** The Drúadan Forest (Heirs of Númenor & Against the Shadow) · 35
-- [ ] **Q-encounter_at_amon_din** Encounter at Amon Dîn (Heirs of Númenor & Against the Shadow) · 38
+- [ ] **Q-encounter_at_amon_din** Encounter at Amon Dîn (Heirs of Númenor & Against the Shadow) · 37
 - [ ] **Q-assault_on_osgiliath** Assault on Osgiliath (Heirs of Númenor & Against the Shadow) · 30
 - [ ] **Q-the_blood_of_gondor** The Blood of Gondor (Heirs of Númenor & Against the Shadow) · 43
 - [ ] **Q-the_morgul_vale** The Morgul Vale (Heirs of Númenor & Against the Shadow) · 24
@@ -238,7 +238,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_oath_2** The Oath (The Dark of Mirkwood) · 2
 - [ ] **Q-the_caves_of_nibindum_2** The Caves of Nibin-Dûm (The Dark of Mirkwood) · 1
 - [ ] **Q-the_massing_at_osgiliath** The Massing at Osgiliath (Print on Demand) · 29
-- [ ] **Q-the_battle_of_laketown** The Battle of Lake-town (Print on Demand) · 36
+- [ ] **Q-the_battle_of_laketown** The Battle of Lake-town (Print on Demand) · 35
 - [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 39
 - [ ] **Q-the_old_forest** The Old Forest (Print on Demand) · 27
 - [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 30
@@ -264,7 +264,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 72
 - [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 136
 - [ ] **Q-alep_the_siege_of_erebor** The Siege of Erebor (ALeP - Print on Demand) · 72
-- [ ] **Q-alep_the_hobbit** The Hobbit (ALeP - Print on Demand) · 117
+- [ ] **Q-alep_the_hobbit** The Hobbit (ALeP - Print on Demand) · 113
 - [ ] **Q-alep_the_mirror_of_galadriel** The Mirror of Galadriel (ALeP - Print on Demand) · 75
 - [ ] **Q-alep_pies_for_the_party** Pies for the Party (ALeP - The Shire's Reckoning & Fell Summer) · 51
 - [ ] **Q-alep_sundown_on_the_shire** Sundown on the Shire (ALeP - The Shire's Reckoning & Fell Summer) · 69

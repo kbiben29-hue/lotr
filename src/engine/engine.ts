@@ -416,7 +416,7 @@ function startQuestDeck(g: Game) {
 }
 /** The part of a quest's Setup text that the prepared scenario list doesn't already cover. */
 export function setupLeft(setup: string): string {
-	const DONE = /^(?:then,? )?(?:search the encounter deck for|shuffle|remove .+ (?:into an? .+ deck|and set (?:it|them) aside)|set (?:.+ )?aside|add .+ to the staging area|make .+ the active location|remove .+ from the (?:encounter deck|game)|place .+ (?:in|into) the staging area|put .+ into play|each player (?:searches|puts|takes|adds) .+ (?:into play|set aside)|.+ (?:is|are) set aside|reveal and make .+ the active location|reveal (?:1|a|one) cop(?:y|ies) of .+ and (?:make it the active location|add (?:it|them) to the staging area)|(?:the )?first player takes control of|place .+ in the riddle area|the players? (?:start|begins?) the game|players cannot|choose a player to be the first player)/i
+	const DONE = /^(?:then,? )?(?:search the encounter deck for|shuffle|remove .+ (?:into an? .+ deck|and set (?:it|them) aside)|set (?:.+ )?aside|add .+ to the staging area|make .+ the active location|remove .+ from the (?:encounter deck|game)|place .+ (?:in|into) the staging area|put .+ into play|each player (?:searches|puts|takes|adds) .+ (?:into play|set aside)|.+ (?:is|are) set aside|reveal and make .+ the active location|reveal (?:1|a|one) cop(?:y|ies) of .+ and (?:make it the active location|add (?:it|them) to the staging area)|(?:the )?first player takes control of|place .+ in the riddle area|each player may shuffle 1 copy (?:of )?Bilbo's Magic Ring into his deck|the players? (?:start|begins?) the game|players cannot|choose a player to be the first player)/i
 	return sentences(setup)
 		.filter((x) => !DONE.test(x.trim()))
 		.join(' ')
@@ -531,6 +531,8 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 	if (f.ready && i.exhausted) return false
 	if (f.committed && !i.committed) return false
 	if (f.damaged && !i.damage) return false
+	if (f.poisoned && !i.poison) return false
+	if (f.ko != null && !!i.ko !== f.ko) return false
 	if (f.zone === 'staging' && i.zone !== 'staging') return false
 	if (f.noProgress && i.progress) return false
 	if (f.zone === 'loose' && i.zone === 'engaged') return false
@@ -602,7 +604,7 @@ function refs(g: Game, r: Ref, job: Job, key: string, verb: string, k?: number):
 		}
 		case 'most': {
 			const opts = all.filter((u) => matches(g, u, r.f, job.player, job))
-			const num = (u: number) => (r.stat === 'cost' ? n(sideDef(g, u).cost) : r.stat === 'res' ? g.inst[u].res : r.stat === 'atts' ? attachments(g, u).length : r.printed ? n((sideDef(g, u) as unknown as Record<string, number>)[r.stat]) : stat(g, u, r.stat))
+			const num = (u: number) => (r.stat === 'cost' ? n(sideDef(g, u).cost) : r.stat === 'res' ? g.inst[u].res : r.stat === 'atts' ? attachments(g, u).length : r.stat === 'poison' ? g.inst[u].poison ?? 0 : r.printed ? n((sideDef(g, u) as unknown as Record<string, number>)[r.stat]) : stat(g, u, r.stat))
 			const best = opts.length ? (r.low ? Math.min(...opts.map(num)) : Math.max(...opts.map(num))) : 0
 			return chooseCards(g, job, `${key}:most`, opts.filter((u) => num(u) === best), 1, g.first, `${job.title}: choose one to ${verb}.`)
 		}
@@ -747,7 +749,12 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (!us) return 'wait'
 			for (const u of us) {
 				if (!g.inst[u] || g.inst[u].exhausted === (s.s === 'exhaust')) continue
-				if (s.s === 'ready' && R.forbidden(g, 'ready', u)) {
+				// "Ready an unconscious character": effects aimed at unconscious characters still work
+				const forKo = r.r === 'choose' && r.f.ko === true
+				if (s.s === 'ready') {
+					if (forKo || !R.forbidden(g, 'ready', u)) g.inst[u].ko = false
+				}
+				if (s.s === 'ready' && !forKo && R.forbidden(g, 'ready', u)) {
 					log(g, `${nameOf(g, u)} can't ready.`)
 					continue
 				}
@@ -1001,9 +1008,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const us = refs(g, s.to, job, key, 'remove from the quest')
 			if (!us) return 'wait'
 			for (const u of us) {
+				if (g.inst[u].committed) tally(g, 'unquest')
 				g.inst[u].committed = false
 				log(g, `${nameOf(g, u)} is removed from the quest.`)
 			}
+			job.that = us
 			return 'ok'
 		}
 		case 'endPhase':
@@ -1645,6 +1654,89 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			job.that = us
 			return 'ok'
 		}
+		case 'poison': {
+			const r = s.to.r === 'choose' ? { ...s.to, f: { ...s.to.f, ko: false } } : s.to
+			const us = refs(g, r, job, key, `give ${s.n} poison to`)
+			if (!us) return 'wait'
+			for (const u of us) {
+				const i = g.inst[u]
+				if (!i || !isCharacter(g, u) || i.ko || s.n <= 0) continue
+				i.poison = (i.poison ?? 0) + s.n
+				log(g, `🕷 ${nameOf(g, u)} gets ${s.n} poison (${i.poison}).`)
+			}
+			job.that = us
+			return 'ok'
+		}
+		case 'unpoison': {
+			// the most poisoned characters first, heroes before allies
+			let left = s.n
+			const ps = Object.values(g.inst).filter((i) => i.poison).sort((a, b) => Number(isHero(g, b.uid)) - Number(isHero(g, a.uid)) || (b.poison ?? 0) - (a.poison ?? 0))
+			for (const i of ps) {
+				const k = Math.min(left, i.poison ?? 0)
+				i.poison = (i.poison ?? 0) - k
+				left -= k
+				if (k) log(g, `${nameOf(g, i.uid)} loses ${k} poison.`)
+			}
+			return 'ok'
+		}
+		case 'ko': {
+			const us = refs(g, s.to, job, key, 'make unconscious')
+			if (!us) return 'wait'
+			for (const u of us) {
+				const i = g.inst[u]
+				if (!i || !isCharacter(g, u) || i.ko) continue
+				i.ko = true
+				i.exhausted = true
+				if (i.committed) tally(g, 'unquest')
+				i.committed = false
+				log(g, `💤 ${nameOf(g, u)} is unconscious.`)
+				// "When attached hero becomes unconscious, discard Spider Bite."
+				for (const a of attachments(g, u)) if (/When attached hero becomes unconscious, discard/i.test(plain(card(a.id).text))) removeInst(g, a.uid, 'discard')
+			}
+			job.that = us
+			return 'ok'
+		}
+		case 'poisonDamage': {
+			for (const i of Object.values(g.inst)) if (i.poison && isCharacter(g, i.uid)) dealDamage(g, i.uid, i.poison, job.title, job.src != null ? [job.src] : [])
+			checkDeaths(g)
+			return 'ok'
+		}
+		case 'nameSphere': {
+			const SP = ['Leadership', 'Lore', 'Spirit', 'Tactics', 'Neutral']
+			if (job.asked?.[key] == null) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'Name a sphere: every questing character outside it (except Baggins characters) is removed from the quest.', player: g.first, key, options: SP })
+				return 'wait'
+			}
+			const sp = SP[Number(job.asked[key]) || 0]
+			log(g, `${pname(g, g.first)} names ${sp}.`)
+			for (const i of Object.values(g.inst)) {
+				const own = sideDef(g, i.uid).sphere
+				if (!i.committed || !isCharacter(g, i.uid) || own === 'Baggins' || own === sp) continue
+				i.committed = false
+				tally(g, 'unquest')
+				log(g, `${nameOf(g, i.uid)} is removed from the quest.`)
+			}
+			return 'ok'
+		}
+		case 'strike': {
+			const us = refs(g, s.to, job, key, 'be attacked')
+			const me = job.src
+			if (!us) return 'wait'
+			if (!us.length || me == null || !g.inst[me]) return 'ok'
+			const d = us[0]
+			const dmg = Math.max(0, stat(g, me, 'atk') - stat(g, d, 'def'))
+			log(g, `${nameOf(g, me)} attacks ${nameOf(g, d)}: ${stat(g, me, 'atk')} [attack] vs ${stat(g, d, 'def')} [defense].`)
+			dealDamage(g, d, dmg, 'attack', [me])
+			checkDeaths(g, [me])
+			return 'ok'
+		}
+		case 'split': {
+			if (active(g).length === 1) {
+				for (const i of staging(g)) if (i.enc && !isExtraStage(g, i.uid)) removeInst(g, i.uid, 'discard')
+				log(g, 'Lost in the Dark: with no other players, this stage and its staging area are discarded.')
+			} else log(g, 'Lost in the Dark: the first player is captured (stage 3). This table keeps one staging area for everyone.')
+			return 'ok'
+		}
 		case 'delay':
 			;(g.delayed ??= []).push({ at: s.at, job: { title: job.title, steps: s.steps, i: 0, src: job.src, srcId: job.srcId, player: job.player, that: job.that.slice(), picks: {} } })
 			return 'ok'
@@ -2103,7 +2195,8 @@ function settle(g: Game) {
 	if (g.quest != null && g.inst[g.quest]) {
 		const q = g.inst[g.quest]
 		const qp = questPoints(g, q.uid)
-		if (qp != null && q.progress >= qp && (qp > 0 || q.progress > 0) && !stageBlocked(g)) defeatStage(g)
+		const wait = /do not advance to stage \d+ until the end of the quest phase/i.test(plain(sideDef(g, q.uid).text)) && (g.phase === 'quest' || g.phase === 'staging')
+		if (qp != null && q.progress >= qp && (qp > 0 || q.progress > 0) && !stageBlocked(g) && !wait) defeatStage(g)
 	}
 }
 /** "Players cannot defeat this stage while X is in play / unless they have N victory points." */
@@ -2215,6 +2308,12 @@ function nextPhase(g: Game, to: Phase) {
 	else if (TIMED.has(now) && now !== 'quest') evs.push({ k: 'time', at: 'end', of: now as TimeOf })
 	if (now === 'refresh') evs.push({ k: 'time', at: 'end', of: 'round' })
 	const ending = now === 'staging' ? 'quest' : now
+	if (ending === 'quest') {
+		// "When this stage is complete, do not advance to stage 4 until the end of the quest phase."
+		g.phase = 'travel'
+		settle(g)
+		g.phase = now
+	}
 	const due = (g.delayed ?? []).filter((d) => d.at === ending)
 	if (due.length) {
 		g.delayed = g.delayed!.filter((d) => d.at !== ending)
@@ -2238,7 +2337,7 @@ function phaseBody(g: Game, p: Phase) {
 	switch (p) {
 		case 'resource':
 			for (const q of active(g)) {
-				for (const h of heroes(g, q)) h.res += 1 + R.extraRes(g, h.uid)
+				for (const h of heroes(g, q)) if (!h.ko) h.res += 1 + R.extraRes(g, h.uid)
 				draw(g, q, 1 + R.extra(g, 'draw', q))
 			}
 			g.jobs.push(sys({ k: 'phase', to: 'planning' }))
@@ -2412,7 +2511,7 @@ function sysJob(g: Game, k: SysJob) {
 		}
 		case 'askDefend': {
 			if (!isEnemy(g, k.enemy) || g.players[k.player]?.out) return
-			const opts = defenders(g, k.player)
+			const opts = defenders(g, k.player, k.enemy)
 			g.queue.push({ kind: 'defend', player: k.player, enemy: k.enemy, options: opts })
 			return
 		}
@@ -2495,7 +2594,9 @@ function sysJob(g: Game, k: SysJob) {
 			for (const q of active(g)) raiseThreat(g, q, 1, 'refresh')
 			if (g.ended) return
 			const old = g.first
-			g.first = nextPlayer(g, g.first)
+			// "Do not pass the first player token."
+			const keep = g.quest != null && g.inst[g.quest] && /Do not pass the first player token/i.test(plain(sideDef(g, g.quest).text))
+			if (!keep) g.first = nextPlayer(g, g.first)
 			if (old !== g.first) log(g, `${pname(g, g.first)} is now the first player.`)
 			for (const i of Object.values(g.inst)) {
 				const k = isEnemy(g, i.uid) ? kwNum(g, i.uid, 'Regenerate') : 0
@@ -2511,10 +2612,16 @@ function sysJob(g: Game, k: SysJob) {
 	}
 }
 /** Characters that can defend for a player: their own ready characters, plus Sentinel characters of others. */
-export function defenders(g: Game, p: number): number[] {
+export function defenders(g: Game, p: number, enemy?: number): number[] {
 	return Object.values(g.inst)
-		.filter((i) => isCharacter(g, i.uid) && !i.exhausted && !R.forbidden(g, 'defend', i.uid) && (i.ctl === p || hasKw(g, i.uid, 'Sentinel')))
+		.filter((i) => isCharacter(g, i.uid) && !i.exhausted && !R.forbidden(g, 'defend', i.uid) && (i.ctl === p || hasKw(g, i.uid, 'Sentinel')) && !(enemy != null && shuns(g, enemy, i.uid)))
 		.map((i) => i.uid)
+}
+/** "Poisoned characters cannot be declared as attackers or defenders against Attercop." */
+export function shuns(g: Game, enemy: number, uid: number): boolean {
+	const m = /^(\w+) characters cannot be declared as attackers or defenders against (.+?)\.?$/im.exec(sentences(plain(sideDef(g, enemy).text)).join('\n'))
+	if (!m || bareName(m[2]) !== bareName(nameOf(g, enemy))) return false
+	return m[1].toLowerCase() === 'poisoned' ? !!g.inst[uid]?.poison : false
 }
 /** Enemies a player can attack: engaged with them, or with anyone (needs a Ranged character). */
 export function attackable(g: Game, p: number): number[] {
@@ -2953,6 +3060,7 @@ function step(g: Game, it: Intent): string | null {
 				const i = g.inst[u]
 				if (!i || !isCharacter(g, u) || i.exhausted) return `${i ? nameOf(g, u) : 'That card'} can’t attack.`
 				if (R.forbidden(g, 'attack', u)) return `${nameOf(g, u)} can't attack.`
+				if (it.enemy != null && shuns(g, it.enemy, u)) return `${nameOf(g, u)} can't attack ${nameOf(g, it.enemy)}.`
 				if (i.ctl !== p && !hasKw(g, u, 'Ranged')) return `${nameOf(g, u)} isn't yours.`
 				if (g.inst[it.enemy].ctl !== p && !hasKw(g, u, 'Ranged')) return `Only Ranged characters can attack enemies engaged with another player.`
 			}
