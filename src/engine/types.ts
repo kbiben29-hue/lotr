@@ -44,6 +44,8 @@ export interface Inst {
 	guards?: number
 	/** An enemy that attacked this round (engagement order: lower = engaged first). */
 	order?: number
+	/** "Treat its printed text box as if it were blank": the round it is blank for. */
+	blank?: number
 }
 
 export interface Player {
@@ -162,6 +164,12 @@ export interface Game {
 	/** uid of the current quest card (side B up). */
 	quest: number | null
 	active: number | null
+	/** A second active location (Dark Passages): progress goes on it after the first. */
+	active2?: number | null
+	/** "At the end of the quest phase, …": effects waiting for the end of a phase. */
+	delayed?: { at: string; job: Job }[]
+	/** Cards the player just discarded from his hand (for "the cards he discarded"). */
+	discarded?: string[]
 	/** A side quest chosen as this round's quest (none = the main quest). */
 	current?: number | null
 	victory: string[]

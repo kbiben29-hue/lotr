@@ -18,7 +18,9 @@ import { abilities, keywordsIn, plain, sentences, type Ability } from '../src/en
 const FILE = new URL('../CARD-TODO.md', import.meta.url)
 
 /** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
-const HANDLED: Record<string, string> = {}
+const HANDLED: Record<string, string> = {
+	'51223bd0-ffd1-11df-a976-1801204c9045': 'Great Cavern Room: forcedTravel() in engine.ts makes it the only travel choice once the condition holds',
+}
 
 // ───────── game features Kris asked for: they come before the cards and are ticked by name (`done F4`) ─────────
 const FEATURES: { id: string; title: string; hint: string[] }[] = [
@@ -73,6 +75,7 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|toughness (\d+|x)|regenerate \d+|guarded.*)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
 	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
 	[/^limit 1 cop(y|ies) of .+ in play\.?$/i, () => true],
 	[/use resources from (\d|three|two) different heroes/i, () => true],

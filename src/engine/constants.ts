@@ -10,12 +10,16 @@ export interface Amount {
 	per?: number
 	mul?: number
 	of?: Count
+	/** And this much more ("engaged with him and in the staging area"). */
+	plus?: Amount
 }
 export type Count =
 	| { o: 'players' | 'stage' | 'activeThreat' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
 	/** About what the effect just touched: "that enemy's [threat]", "the discarded card's cost". */
 	| { o: 'that'; stat: StatKey | 'cost'; of?: 'attacker' }
 	| { o: 'found'; stat: StatKey | 'cost' }
+	/** "the combined printed cost of the cards he discarded" (from his hand, just now). */
+	| { o: 'discardCost' }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
@@ -40,6 +44,8 @@ export type Eff =
 	| { e: 'start'; exhausted?: boolean; res?: number; damage?: number }
 	| { e: 'extra'; what: 'draw' | 'resource' | 'reveal'; n: number; per?: boolean; first?: boolean }
 	| { e: 'mustTravel' }
+	/** "Each player cannot commit more than 3 characters to the quest." */
+	| { e: 'commitMax'; n: number }
 	/** The first player controls it. */
 	| { e: 'control' }
 	| { e: 'end'; win: boolean }
@@ -185,6 +191,13 @@ export function amount(s0: string): Amount | null {
 		return of && { base: 0, mul: Number(m[2]), of }
 	}
 	if (!/^(the |that |\[)/i.test(s)) return null
+	if (/^the (?:combined|total) printed cost of the cards (?:he|you|they) discarded$/i.test(s)) return { base: 0, mul: 1, of: { o: 'discardCost' } }
+	// "the total number of Goblin enemies engaged with him and in the staging area"
+	if ((m = /^the (?:total )?number of (.+?) (engaged with (?:him|you|them|that player)) and (in the staging area)$/i.exec(s))) {
+		const a = count(`${m[1]} ${m[2]}`)
+		const b = count(`${m[1]} ${m[3]}`)
+		return a && b ? { base: 0, mul: 1, of: a, plus: { base: 0, mul: 1, of: b } } : null
+	}
 	const of = count(s.replace(/^the (?:total )?(?:amount|number) of (?=(?:resource|damage|progress))/i, ''))
 	return of && { base: 0, mul: 1, of }
 }
@@ -210,6 +223,8 @@ export function condition(s0: string): C[] | null {
 		const of = count(num[1])
 		return of && [{ x: { c: 'count', of, op: /^less/i.test(num[2]) ? '<=' : /^equal/i.test(num[2]) ? '=' : '>=', n: /or equal|^equal/i.test(num[2]) ? 0 : /^less/i.test(num[2]) ? -1 : 1, per: 1 } }]
 	}
+	const one1 = /^at least one (.+?) (?:is|are) in the staging area$/i.exec(s)
+	if (one1) return one1[1] === '~' ? [{ x: { c: 'zone', t: 'self', z: 'staging' } }] : condition(`there is at least one ${one1[1]} in the staging area`)
 	const sc = /^stage (\d)[AB]? is the current quest$|^the players are at stage (\d)[AB]?$/i.exec(s)
 	if (sc) return [{ x: { c: 'stage', n: Number(sc[1] ?? sc[2]) } }]
 	if (/^the current quest has no progress(?: tokens?)? on it$/i.test(s)) return [{ x: { c: 'count', of: { o: 'questProgress' }, op: '<=', n: 0 } }]
@@ -481,6 +496,8 @@ function read(t: string, cond: C[]): Rule[] | null {
 		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy'))
 		return f && one(f, [{ e: 'no', act: 'gang' }])
 	}
+	if ((m = /^the (.+?) cards? gains? (surge|doomed \d+)$/i.exec(t)) && isCardName(m[1])) return one({ type: 'card', name: m[1] }, [{ e: 'kw', kw: m[2][0].toUpperCase() + m[2].slice(1) }])
+	if ((m = /^(?:each player|players) cannot commit more than (\d+) characters to (?:the|a) quest$/i.exec(t))) return one('players', [{ e: 'commitMax', n: Number(m[1]) }])
 	if ((m = /^reveal (\d+) additional encounter cards? per player during the staging step$/i.exec(t))) return one('players', [{ e: 'extra', what: 'reveal', n: Number(m[1]), per: true }])
 	if ((m = /^no more than (\d+(?:\[pp\]| per player)?) progress(?: tokens?)? can be placed (?:on (?:this stage|this quest(?: stage| card)?|~)|here) (?:each|per|this) round$/i.exec(t))) {
 		const n = amount(m[1])

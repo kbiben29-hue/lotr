@@ -4,7 +4,7 @@
 import { card, DECKS, n, sideOf, type PlayerDeck, type Side, type Stat } from '../data/data'
 import { filterOf, parseEffect, type Amt, type Attr, type Filter, type Fixed, type Ref, type Step, type Who } from './dsl'
 import { readCost } from './costs'
-import { readAttach, readConstant, readPlayIf, type Amount, type C, type StatKey, type Tally } from './constants'
+import { condition, readAttach, readConstant, readPlayIf, type Amount, type C, type StatKey, type Tally } from './constants'
 import * as R from './rules'
 import { shuffle, pick } from './rng'
 import { triggersOf, trigMatches, type Ev, type Look, type TimeOf } from './triggers'
@@ -134,7 +134,7 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 	}
 	for (const a of attachments(g, uid)) removeInst(g, a.uid, 'discard')
 	for (const s of i.shadows) g.encDiscard.push(s)
-	if (g.active === uid) g.active = null
+	dropActive(g, uid)
 	if (g.quest === uid) g.quest = null
 	delete g.inst[uid]
 	if (to === 'gone') return
@@ -860,7 +860,27 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		}
 		case 'reveal': {
-			const k = s.perPlayer ? s.n * active(g).length : s.eachOther ? active(g).length - 1 : s.n
+			let k = s.perPlayer ? s.n * active(g).length : s.eachOther ? active(g).length - 1 : s.n
+			if (s.bilbo) {
+				// "Bilbo Baggins may spend X resources to reduce the total number of encounter cards revealed by X. (To a minimum of 1.)"
+				const k2 = `${key}:bilbo`
+				const b = Object.values(g.inst).find((i) => bareName(nameOf(g, i.uid)) === bareName('Bilbo Baggins') && isCharacter(g, i.uid) && i.ctl != null)
+				let most = Math.min(b?.res ?? 0, k - 1)
+				// Nightmare: "no more than X resources may be spent from Bilbo Baggins's resource pool"
+				if (Object.values(g.inst).some((i) => /no more than X resources may be spent from Bilbo Baggins/i.test(plain(sideDef(g, i.uid).text)))) most = Math.min(most, active(g).length)
+				if (b && most > 0) {
+					if (job.asked?.[k2] == null) {
+						g.queue.push({ kind: 'ask', title: job.title, text: `Bilbo Baggins may spend resources to reveal fewer encounter cards (${k} now).`, player: b.ctl!, key: k2, options: Array.from({ length: most + 1 }, (_, x) => (x ? `Spend ${x}: reveal ${k - x}` : `Spend none: reveal ${k}`)) })
+						return 'wait'
+					}
+					const x = Math.min(Number(job.asked[k2]) || 0, most)
+					if (x) {
+						b.res -= x
+						k -= x
+						log(g, `Bilbo Baggins spends ${x} resource${x === 1 ? '' : 's'}: ${k} encounter card${k === 1 ? '' : 's'} revealed.`)
+					}
+				}
+			}
 			const ps = s.perPlayer || s.eachOther ? active(g).filter((p) => !s.eachOther || p !== job.player) : [job.player]
 			const add: Job[] = []
 			for (let c = 0; c < k; c++) add.push(sys({ k: 'reveal', player: ps[c % ps.length] }, ps[c % ps.length]))
@@ -1284,6 +1304,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		}
 		case 'found': {
+			const came: number[] = []
+			const p = s.defending ? (job.attack != null ? g.inst[job.attack]?.ctl : null) ?? g.combat?.player ?? job.player : job.player
 			for (const id of (g.found ?? []).filter((id) => !s.f || R.printed(card(id), s.f))) {
 				const k = g.encDiscard.lastIndexOf(id)
 				if (k < 0) continue
@@ -1293,8 +1315,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					g.jobs.splice(1, 0, sys({ k: 'reveal', player: job.player }, job.player))
 					continue
 				}
-				comeIn(g, id, s.to === 'hand' ? 'staging' : s.to, job.player)
+				const was = g.next
+				comeIn(g, id, s.to === 'hand' ? 'staging' : s.to, p)
+				if (g.inst[was]) came.push(was)
 			}
+			job.that = came
 			g.found = []
 			return 'ok'
 		}
@@ -1306,6 +1331,10 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				log(g, '(None found.)')
 				if (!s.only) g.encounter = shuffle(g.encounter, g.rng)
 				return 'ok'
+			}
+			if (s.only && s.choose) {
+				g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: pool, from: 'encDiscard', pick: 1, to: s.to, key: k2, rest: 'keep' })
+				return 'wait'
 			}
 			if (s.only) {
 				// the topmost one: no choice
@@ -1380,6 +1409,14 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const us = refs(g, s.to, job, key, 'make the active location')
 			if (!us) return 'wait'
 			if (!us.length || !isLocation(g, us[0])) return 'ok'
+			if (s.second && g.active != null && g.active !== us[0]) {
+				if (g.active2 != null && g.inst[g.active2]) toStaging(g, g.active2)
+				g.inst[us[0]].zone = 'active'
+				g.active2 = us[0]
+				log(g, `${nameOf(g, us[0])} is a second active location.`)
+				fire(g, { k: 'active', uid: us[0] })
+				return 'ok'
+			}
 			if (g.active != null && g.active !== us[0]) toStaging(g, g.active)
 			g.inst[us[0]].zone = 'active'
 			g.active = us[0]
@@ -1534,6 +1571,18 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const us = refs(g, s.to, job, key, 'choose')
 			if (!us) return 'wait'
 			job.that = us
+			return 'ok'
+		}
+		case 'delay':
+			;(g.delayed ??= []).push({ at: s.at, job: { title: job.title, steps: s.steps, i: 0, src: job.src, srcId: job.srcId, player: job.player, that: job.that.slice(), picks: {} } })
+			return 'ok'
+		case 'blank': {
+			const us = refs(g, s.to, job, key, 'blank')
+			if (!us) return 'wait'
+			for (const u of us) {
+				g.inst[u].blank = g.round
+				log(g, `${nameOf(g, u)}'s text box is blank until the end of the round.`)
+			}
 			return 'ok'
 		}
 	}
@@ -1739,8 +1788,15 @@ function toStaging(g: Game, uid: number) {
 	i.shadows = []
 	i.zone = 'staging'
 	i.ctl = null
-	if (g.active === uid) g.active = null
+	dropActive(g, uid)
 	log(g, `${nameOf(g, uid)} goes to the staging area.`)
+}
+/** An active location is gone: a second active location (Dark Passages) becomes the only one. */
+function dropActive(g: Game, uid: number) {
+	if (g.active2 === uid) g.active2 = null
+	if (g.active !== uid) return
+	g.active = g.active2 != null && g.inst[g.active2] ? g.active2 : null
+	g.active2 = null
 }
 /** "Enters play exhausted / with 3 resource tokens on it". */
 function startsWith(g: Game, uid: number) {
@@ -1867,7 +1923,7 @@ function reveal(g: Game, p: number) {
 	if (doom) for (const q of active(g)) raiseThreat(g, q, doom, `Doomed: ${c.name}`)
 	for (const a of abilities(c.text)) if (a.kind === 'whenRevealed') jobs.push({ ...effJob(g, `When Revealed: ${c.name}`, a.body, uid, p, { srcId: id }), fx: 'wr' })
 	if (jobs.length && !/cannot be canceled/i.test(plain(c.text))) jobs.unshift(...collect(g, { k: 'wr', id, player: p, ...(uid != null ? { uid } : {}) }))
-	if (kws.some((k) => /^surge$/i.test(k)) || (uid != null && g.inst[uid] && hasKw(g, uid, 'Surge'))) {
+	if (kws.some((k) => /^surge$/i.test(k)) || (uid != null && g.inst[uid] ? hasKw(g, uid, 'Surge') : uid == null && R.asIf(g, id, p, (u) => R.kwGains(g, u).gain.includes('Surge')))) {
 		log(g, `${c.name} has surge.`)
 		jobs.push(sys({ k: 'reveal', player: p }, p))
 	}
@@ -2077,7 +2133,24 @@ function nextPhase(g: Game, to: Phase) {
 	if (now === 'staging') evs.push({ k: 'time', at: 'end', of: 'quest' })
 	else if (TIMED.has(now) && now !== 'quest') evs.push({ k: 'time', at: 'end', of: now as TimeOf })
 	if (now === 'refresh') evs.push({ k: 'time', at: 'end', of: 'round' })
+	const ending = now === 'staging' ? 'quest' : now
+	const due = (g.delayed ?? []).filter((d) => d.at === ending)
+	if (due.length) {
+		g.delayed = g.delayed!.filter((d) => d.at !== ending)
+		g.jobs.unshift(...due.map((d) => d.job), ...evs.flatMap((ev) => collect(g, ev)), sys({ k: 'phase', to, done: true }))
+		return
+	}
 	fireThen(g, evs, { k: 'phase', to, done: true })
+}
+/** "Forced: When faced with the option to travel, if X, the players must travel to this location if able." */
+function forcedTravel(g: Game): number | null {
+	for (const i of staging(g)) {
+		const m = /When faced with the option to travel, if (.+?),? the players must travel to (.+?),? if able/i.exec(plain(sideDef(g, i.uid).text))
+		if (!m || bareName(m[2]) !== bareName(nameOf(g, i.uid))) continue
+		const c = condition(m[1].replace(new RegExp(`\\b${nameOf(g, i.uid)}\\b`, 'g'), '~'))
+		if (c && R.holds(g, i.uid, { cond: c })) return i.uid
+	}
+	return null
 }
 const canEngage = (g: Game, uid: number) => !R.forbidden(g, 'engage', uid) && !R.forbidden(g, 'leaveStaging', uid)
 function phaseBody(g: Game, p: Phase) {
@@ -2113,7 +2186,8 @@ function phaseBody(g: Game, p: Phase) {
 		}
 		case 'travel': {
 			const locs = active(g).some((p) => R.barred(g, 'travelAny', p)) ? [] : staging(g).filter((i) => typeOf(g, i.uid) === 'Location' && !R.forbidden(g, 'travel', i.uid) && !R.forbidden(g, 'leaveStaging', i.uid))
-			if (g.active == null && locs.length) g.queue.push({ kind: 'travel', options: locs.map((i) => i.uid) })
+			const must = forcedTravel(g)
+			if (g.active == null && locs.length) g.queue.push({ kind: 'travel', options: must != null && locs.some((i) => i.uid === must) ? [must] : locs.map((i) => i.uid) })
 			else g.jobs.push(sys({ k: 'phase', to: 'encounter' }))
 			return
 		}
@@ -2180,10 +2254,11 @@ function sysJob(g: Game, k: SysJob) {
 			}
 			if (result > 0) {
 				let left = result
-				if (g.active != null) {
-					const qp = questPoints(g, g.active) ?? 0
-					const put = Math.min(left, Math.max(0, qp - g.inst[g.active].progress))
-					addProgress(g, g.active, put, true)
+				for (const a of [g.active, g.active2]) {
+					if (a == null || !g.inst[a]) continue
+					const qp = questPoints(g, a) ?? 0
+					const put = Math.min(left, Math.max(0, qp - g.inst[a].progress))
+					addProgress(g, a, put, true)
 					left -= put
 				}
 				const cur = g.current != null && g.inst[g.current] ? g.current : g.quest
@@ -2629,6 +2704,8 @@ function step(g: Game, it: Intent): string | null {
 				if (i.exhausted) return `${nameOf(g, u)} is exhausted.`
 				if (R.forbidden(g, 'commit', u)) return `${nameOf(g, u)} can't commit to the quest.`
 			}
+			const most = R.commitMax(g)
+			if (most != null && it.uids.length > most) return `Each player can commit no more than ${most} characters right now.`
 			g.queue.shift()
 			for (const u of it.uids) {
 				const i = g.inst[u]
@@ -2711,6 +2788,7 @@ function step(g: Game, it: Intent): string | null {
 		case 'travel': {
 			if (h?.kind !== 'travel') return 'Not now.'
 			if (it.uid == null && R.mustTravel(g)) return 'The players must travel to a location.'
+			if (it.uid == null && h.options.length === 1 && forcedTravel(g) === h.options[0]) return `The players must travel to ${nameOf(g, h.options[0])}.`
 			g.queue.shift()
 			if (it.uid != null) {
 				if (!h.options.includes(it.uid)) return 'Travel to a location in the staging area.'
@@ -2847,6 +2925,7 @@ function step(g: Game, it: Intent): string | null {
 					tally(g, 'discard')
 					log(g, `${P.name} discards ${card(id).name}.`)
 				}
+				g.discarded = ids
 			} else if (h.from === 'deck') {
 				const P = g.players[h.player]
 				for (const id of ids) {
@@ -2866,7 +2945,7 @@ function step(g: Game, it: Intent): string | null {
 					else if ((k = g.encDiscard.indexOf(id)) >= 0) g.encDiscard.splice(k, 1)
 					comeIn(g, id, h.to === 'engaged' || h.to === 'active' ? h.to : 'staging', h.player)
 				}
-				g.encounter = shuffle(g.encounter, g.rng)
+				if (h.from !== 'encDiscard') g.encounter = shuffle(g.encounter, g.rng)
 			}
 			return null
 		}

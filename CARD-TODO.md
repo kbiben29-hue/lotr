@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**30 of 272 jobs done. 1333 of 5244 cards (25%) need nothing more.**
+**31 of 272 jobs done. 1350 of 5244 cards (26%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,13 +58,13 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (1/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (2/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
 - [x] **Q-we_must_away_ere_break_of_day** ~~We Must Away, Ere Break of Day (The Hobbit)~~
-- [ ] **Q-over_the_misty_mountains_grim** Over the Misty Mountains Grim (The Hobbit) · 17
-- [ ] **Q-dungeons_deep_and_caverns_dim** Dungeons Deep and Caverns Dim (The Hobbit) · 25
+- [x] **Q-over_the_misty_mountains_grim** ~~Over the Misty Mountains Grim (The Hobbit)~~
+- [ ] **Q-dungeons_deep_and_caverns_dim** Dungeons Deep and Caverns Dim (The Hobbit) · 24
 - [ ] **Q-flies_and_spiders** Flies and Spiders (The Hobbit) · 49
 - [ ] **Q-the_lonely_mountain** The Lonely Mountain (The Hobbit) · 33
 - [ ] **Q-the_battle_of_five_armies** The Battle of Five Armies (The Hobbit) · 14
@@ -72,7 +72,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [ ] **Q-a_knife_in_the_dark** A Knife in the Dark (The Lord of the Rings Standalone) · 22
 - [ ] **Q-flight_to_the_ford** Flight to the Ford (The Lord of the Rings Standalone) · 37
 - [ ] **Q-the_ring_goes_south** The Ring Goes South (The Lord of the Rings Standalone) · 27
-- [ ] **Q-journey_in_the_dark** Journey in the Dark (The Lord of the Rings Standalone) · 20
+- [ ] **Q-journey_in_the_dark** Journey in the Dark (The Lord of the Rings Standalone) · 19
 - [ ] **Q-breaking_of_the_fellowship** Breaking of the Fellowship (The Lord of the Rings Standalone) · 50
 - [ ] **Q-the_urukhai** The Uruk-hai (The Lord of the Rings Standalone) · 39
 - [ ] **Q-helms_deep** Helm's Deep (The Lord of the Rings Standalone) · 24
@@ -85,7 +85,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 39
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 29
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 26
-- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 46
+- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 45
 - [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 1
 
 ## 4. The decks on the start screen (0/8)
@@ -153,7 +153,7 @@ The cards you build decks with, by sphere.
 In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).
 
 - [ ] **Q-passage_through_mirkwood** Passage Through Mirkwood (Core Set & Shadows of Mirkwood) · 14
-- [ ] **Q-journey_along_the_anduin** Journey Along the Anduin (Core Set & Shadows of Mirkwood) · 44
+- [ ] **Q-journey_along_the_anduin** Journey Along the Anduin (Core Set & Shadows of Mirkwood) · 43
 - [ ] **Q-escape_from_dol_guldur** Escape from Dol Guldur (Core Set & Shadows of Mirkwood) · 48
 - [ ] **Q-the_hunt_for_gollum** The Hunt for Gollum (Core Set & Shadows of Mirkwood) · 29
 - [ ] **Q-conflict_at_the_carrock** Conflict at the Carrock (Core Set & Shadows of Mirkwood) · 45
@@ -189,7 +189,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-celebrimbors_secret** Celebrimbor's Secret (The Voice of Isengard & The Ring-maker) · 43
 - [ ] **Q-the_antlered_crown** The Antlered Crown (The Voice of Isengard & The Ring-maker) · 30
 - [ ] **Q-intruders_in_chetwood** Intruders in Chetwood (The Lost Realm & Angmar Awakened) · 31
-- [ ] **Q-the_weather_hills** The Weather Hills (The Lost Realm & Angmar Awakened) · 26
+- [ ] **Q-the_weather_hills** The Weather Hills (The Lost Realm & Angmar Awakened) · 25
 - [ ] **Q-deadmens_dike** Deadmen's Dike (The Lost Realm & Angmar Awakened) · 29
 - [ ] **Q-the_wastes_of_eriador** The Wastes of Eriador (The Lost Realm & Angmar Awakened) · 31
 - [ ] **Q-escape_from_mount_gram** Escape from Mount Gram (The Lost Realm & Angmar Awakened) · 48
@@ -198,7 +198,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_battle_of_carn_dum** The Battle of Carn Dûm (The Lost Realm & Angmar Awakened) · 41
 - [ ] **Q-the_dread_realm** The Dread Realm (The Lost Realm & Angmar Awakened) · 41
 - [ ] **Q-voyage_across_belegaer** Voyage Across Belegaer (The Grey Havens & Dream-chaser) · 83
-- [ ] **Q-the_fate_of_numenor** The Fate of Númenor (The Grey Havens & Dream-chaser) · 96
+- [ ] **Q-the_fate_of_numenor** The Fate of Númenor (The Grey Havens & Dream-chaser) · 95
 - [ ] **Q-raid_on_the_grey_havens** Raid on the Grey Havens (The Grey Havens & Dream-chaser) · 60
 - [ ] **Q-flight_of_the_stormcaller** Flight of the Stormcaller (The Grey Havens & Dream-chaser) · 61
 - [ ] **Q-the_thing_in_the_depths** The Thing in the Depths (The Grey Havens & Dream-chaser) · 42
@@ -209,17 +209,17 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-escape_from_umbar** Escape from Umbar (The Sands of Harad & The Haradrim) · 24
 - [ ] **Q-desert_crossing** Desert Crossing (The Sands of Harad & The Haradrim) · 31
 - [ ] **Q-the_long_arm_of_mordor** The Long Arm of Mordor (The Sands of Harad & The Haradrim) · 31
-- [ ] **Q-the_mumakil** The Mûmakil (The Sands of Harad & The Haradrim) · 20
+- [ ] **Q-the_mumakil** The Mûmakil (The Sands of Harad & The Haradrim) · 19
 - [ ] **Q-race_across_harad** Race Across Harad (The Sands of Harad & The Haradrim) · 37
 - [ ] **Q-beneath_the_sands** Beneath the Sands (The Sands of Harad & The Haradrim) · 16
 - [ ] **Q-the_black_serpent** The Black Serpent (The Sands of Harad & The Haradrim) · 23
 - [ ] **Q-the_dungeons_of_cirith_gurat** The Dungeons of Cirith Gurat (The Sands of Harad & The Haradrim) · 34
 - [ ] **Q-the_crossings_of_poros** The Crossings of Poros (The Sands of Harad & The Haradrim) · 31
 - [ ] **Q-journey_up_the_anduin** Journey Up the Anduin (The Wilds of Rhovanion & Ered Mithrin) · 29
-- [ ] **Q-lost_in_mirkwood** Lost in Mirkwood (The Wilds of Rhovanion & Ered Mithrin) · 45
+- [ ] **Q-lost_in_mirkwood** Lost in Mirkwood (The Wilds of Rhovanion & Ered Mithrin) · 44
 - [ ] **Q-the_kings_quest** The King's Quest (The Wilds of Rhovanion & Ered Mithrin) · 42
 - [ ] **Q-the_withered_heath** The Withered Heath (The Wilds of Rhovanion & Ered Mithrin) · 37
-- [ ] **Q-roam_across_rhovanion** Roam Across Rhovanion (The Wilds of Rhovanion & Ered Mithrin) · 36
+- [ ] **Q-roam_across_rhovanion** Roam Across Rhovanion (The Wilds of Rhovanion & Ered Mithrin) · 35
 - [ ] **Q-fire_in_the_night** Fire in the Night (The Wilds of Rhovanion & Ered Mithrin) · 20
 - [ ] **Q-the_ghost_of_framsburg** The Ghost of Framsburg (The Wilds of Rhovanion & Ered Mithrin) · 28
 - [ ] **Q-mount_gundabad** Mount Gundabad (The Wilds of Rhovanion & Ered Mithrin) · 53
@@ -239,7 +239,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_caves_of_nibindum_2** The Caves of Nibin-Dûm (The Dark of Mirkwood) · 1
 - [ ] **Q-the_massing_at_osgiliath** The Massing at Osgiliath (Print on Demand) · 29
 - [ ] **Q-the_battle_of_laketown** The Battle of Lake-town (Print on Demand) · 36
-- [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 40
+- [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 39
 - [ ] **Q-the_old_forest** The Old Forest (Print on Demand) · 27
 - [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 31
 - [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 57
@@ -261,7 +261,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_the_glittering_caves** The Glittering Caves (ALeP - Children of Eorl & Oaths of the Rohirrim) · 75
 - [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 38
 - [ ] **Q-alep_blood_in_the_isen** Blood in the Isen (ALeP - Children of Eorl & Oaths of the Rohirrim) · 40
-- [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 74
+- [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 72
 - [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 136
 - [ ] **Q-alep_the_siege_of_erebor** The Siege of Erebor (ALeP - Print on Demand) · 72
 - [ ] **Q-alep_the_hobbit** The Hobbit (ALeP - Print on Demand) · 117
@@ -269,7 +269,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_pies_for_the_party** Pies for the Party (ALeP - The Shire's Reckoning & Fell Summer) · 51
 - [ ] **Q-alep_sundown_on_the_shire** Sundown on the Shire (ALeP - The Shire's Reckoning & Fell Summer) · 69
 - [ ] **Q-alep_secrets_of_the_old_forest** Secrets of the Old Forest (ALeP - The Shire's Reckoning & Fell Summer) · 35
-- [ ] **Q-alep_strange_news_in_bree** Strange News in Bree (ALeP - The Shire's Reckoning & Fell Summer) · 60
+- [ ] **Q-alep_strange_news_in_bree** Strange News in Bree (ALeP - The Shire's Reckoning & Fell Summer) · 58
 - [ ] **Q-alep_fangs_in_the_dark** Fangs in the Dark (ALeP - The Shire's Reckoning & Fell Summer) · 35
 - [ ] **Q-alep_the_brandywine_pursuit** The Brandywine Pursuit (ALeP - The Shire's Reckoning & Fell Summer) · 56
 
@@ -293,7 +293,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 245
 - [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 116
 - [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 8
-- [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 34
+- [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 33
 - [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 21
 - [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 16
 - [ ] **C-the_hobbit_on_the_doorstep** Campaign cards, boons and burdens: The Hobbit - On the Doorstep · 12
@@ -322,7 +322,7 @@ Cards that no quest in the game uses, by the box they came in.
 - [ ] **M-alep_strange_news_in_bree** ALeP - Strange News in Bree · 9
 - [ ] **M-alep_the_brandywine_pursuit** ALeP - The Brandywine Pursuit · 4
 - [ ] **M-alep_the_mathom_house** ALeP - The Mathom House · 67
-- [ ] **M-alep_the_mirror_of_galadriel** ALeP - The Mirror of Galadriel · 50
+- [ ] **M-alep_the_mirror_of_galadriel** ALeP - The Mirror of Galadriel · 49
 - [ ] **M-alep_the_mirror_of_galadriel_2** ALeP - The Mirror of Galadriel 2 · 55
 - [ ] **M-alep_the_shires_reckoning** ALeP - The Shire’s Reckoning · 11
 - [ ] **M-alep_the_siege_of_gondor_nightmare** ALeP - The Siege of Gondor Nightmare · 13

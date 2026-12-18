@@ -84,7 +84,7 @@ export type Step =
 	| { s: 'discardHand'; who: Who; n: Amt; what?: string }
 	| { s: 'discardEvents'; who: Who }
 	| { s: 'discardRandom'; who: Who; n: Amt }
-	| { s: 'reveal'; n: Amt; perPlayer?: boolean; eachOther?: boolean }
+	| { s: 'reveal'; n: Amt; perPlayer?: boolean; eachOther?: boolean; /** Bilbo Baggins may spend resources to reveal fewer (to a minimum of 1). */ bilbo?: boolean }
 	| { s: 'surge' }
 	| { s: 'shuffleEnc' }
 	| { s: 'shuffleDiscardIn' }
@@ -155,18 +155,22 @@ export type Step =
 	| { s: 'lasting'; to: Ref; eff: Eff[]; until: 'phase' | 'round' | 'game' }
 	| { s: 'discardEnc'; n: Amt }
 	| { s: 'until'; f: Filter; n: Amt }
-	| { s: 'found'; to: 'staging' | 'engaged' | 'reveal' | 'hand'; f?: Filter }
+	| { s: 'found'; to: 'staging' | 'engaged' | 'reveal' | 'hand'; f?: Filter; /** Engaged with the defending player. */ defending?: boolean }
 	| { s: 'shuffleSelf'; top?: boolean }
 	| { s: 'shuffleNamed'; name: string }
 	/** The second encounter deck takes over. */
 	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
-	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active' }
+	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** The player chooses which one (else the topmost). */ choose?: boolean }
 	| { s: 'putFromHand'; f: Filter }
 	| { s: 'assign'; n: Amt; f: Filter }
 	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
 	| { s: 'move'; what: 'res' | 'damage' | 'progress'; from: Ref; to: Ref; n: Amt }
-	| { s: 'activate'; to: Ref }
+	| { s: 'activate'; to: Ref; /** An active location already there stays: there are now 2. */ second?: boolean }
+	/** "At the end of the quest phase, …": these steps wait for the end of that phase. */
+	| { s: 'delay'; at: string; steps: Step[] }
+	/** "Treat its printed text box as if it were blank until the end of the round." */
+	| { s: 'blank'; to: Ref }
 	| { s: 'advance'; n?: number; random?: boolean }
 	| { s: 'setUndefended' }
 	/** Cancels the effect about to resolve. */
@@ -205,6 +209,11 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		f.threatAtLeast = Number(/threat of (\d+)/.exec(s)![1])
 	})
 	strip(/\bhe controls\b|\bthey control\b|\byou control\b|\bthat player controls\b|\bcontrolled by that player\b|\bhe owns\b/, () => (f.ctl = 'you'))
+	const other = /\bwith a title other than (.+)$/.exec(s)
+	if (other) {
+		f.not = other[1].trim()
+		s = s.slice(0, other.index).trim()
+	}
 	strip(/\s?\(?\bexcluding ([a-z]+)\)?/, () => (f.not = /excluding ([a-z]+)/.exec(s)![1]))
 	strip(/\bwithout an? (?:attached )?([a-z]+)(?: card)?(?: attached)?\b/, () => {
 		const w = /\bwithout an? (?:attached )?([a-z]+)/.exec(s)![1]
@@ -252,7 +261,8 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 	strip(/^(the|a|an|each|target|1|one)\s+/, () => {})
 	if (/^quests?(?: stages?| cards?)?$/.test(s)) return { ...f, type: 'quest' }
 	const tm = /^(?:([a-z][\w'-]*(?: or [a-z][\w'-]*)?)\s+)?(characters?|heroe?s?|allies|ally|enemies|enemy|locations?|attachments?|treachery|treacheries|events?|objectives?|cards?)$/i.exec(s)
-	if (!tm) return null
+	// "1 Stone-giant": a card by its name
+	if (!tm) return isCardName(s) && !/\s(?:or|and)\s/.test(s) ? { ...f, type: 'card', name: s } : null
 	const noun = tm[2].toLowerCase()
 	f.type = noun.startsWith('char') ? 'character' : noun.startsWith('her') ? 'hero' : noun.startsWith('all') ? 'ally' : noun.startsWith('enem') ? 'enemy' : noun.startsWith('loc') ? 'location' : noun.startsWith('att') ? 'attachment' : noun.startsWith('trea') ? 'treachery' : noun.startsWith('eve') ? 'event' : noun.startsWith('obj') ? 'objective' : 'card'
 	if (tm[1]) {
@@ -279,6 +289,8 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 	if (/^(it|him|her|them)$/.test(lo)) return { r: 'it' }
 	if (lo === 'this' || lo === 'this card' || lo === 'this enemy' || lo === 'this location' || lo === 'this character' || lo === 'this hero' || lo === 'this ally' || lo === 'itself' || lo === 'himself') return { r: 'self' }
 	if (/^(that|the chosen|the same) (character|hero|ally|enemy|location|card)$/.test(lo) || lo === 'them' || lo === 'those characters') return { r: 'that' }
+	// "that Stone-giant", "that Troll"
+	if (/^(?:that|the chosen) [a-z][\w'-]*$/.test(lo) && (isCardName(lo.replace(/^\w+ /, '')) || isTrait(lo.replace(/^\w+ /, '')))) return { r: 'that' }
 	if (/^(the )?attached (hero|character|ally|enemy|location|card)$/.test(lo)) return { r: 'attached' }
 	if (/^(the )?attacking enemy$/.test(lo)) return { r: 'attacker' }
 	if (/^(the )?defending character$/.test(lo)) return { r: 'defender' }
@@ -621,12 +633,60 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 				continue
 			}
 		}
+		const hw = special(s, out, ctx)
+		if (hw) {
+			out.push(...hw)
+			continue
+		}
 		const st = instead(s, ctx) ?? parseSentence(s, ctx)
 		if (st) out.push(...st.filter((x) => !(x.s === 'note' && !x.text)))
 		else out.push({ s: 'manual', text: s })
 	}
 	if (dark) for (const x of out.flatMap((x) => (x.s === 'perPlayer' ? x.steps : x.s === 'when' ? x.then : [x]))) if (x.s === 'immediateAttack') x.noShadow = true
 	return out
+}
+
+/** Steps inside "each player …" and conditions too. */
+const flat = (out: Step[]): Step[] => out.flatMap((x) => (x.s === 'perPlayer' ? flat(x.steps) : x.s === 'when' || x.s === 'if' || x.s === 'buy' ? [x, ...flat(x.then)] : [x]))
+/** Sentences that change the step before them, or read as a few steps at once. [] = taken care of. */
+function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
+	let m: RegExpExecArray | null
+	// "Reveal 3 encounter cards per player. Bilbo Baggins may spend X resources to reduce the total number … by X."
+	if (/^Bilbo Baggins may spend X resources to reduce the (?:total )?number of encounter cards revealed by X\.?$/i.test(s)) {
+		const r = flat(out).filter((x) => x.s === 'reveal').pop()
+		if (!r || r.s !== 'reveal') return null
+		r.bilbo = true
+		return []
+	}
+	if (/^\(If there was already an active location, there are now 2 active locations\.?\)$/i.test(s)) {
+		const a = flat(out).filter((x) => x.s === 'activate').pop()
+		if (!a || a.s !== 'activate') return null
+		a.second = true
+		return []
+	}
+	if ((m = /^Starting with the first player, (.+)$/i.exec(s))) return parseSentence(m[1][0].toUpperCase() + m[1].slice(1), ctx)
+	if ((m = /^At the end of the (resource|planning|quest|travel|encounter|combat|refresh) phase, (.+)$/i.exec(s))) {
+		const st = parseSentence(m[2][0].toUpperCase() + m[2].slice(1), ctx)
+		return st && !st.some((x) => x.s === 'manual') ? [{ s: 'delay', at: m[1].toLowerCase(), steps: st }] : null
+	}
+	// "That character takes 3 damage and is removed from the quest."
+	if ((m = /^((?:that|this|the chosen) \w+|it) (.+?) and (?:is|are) removed from the quest\.?$/i.exec(s))) {
+		const a = parseSentence(`${m[1]} ${m[2]}`, ctx)
+		const b = parseSentence(`Remove ${m[1].toLowerCase()} from the quest`, ctx)
+		return a && b ? [...a, ...b] : null
+	}
+	// "If it is a Goblin enemy, put it into play engaged with the defending player and deal it a shadow card."
+	if ((m = /^If it is (an? .+?), put it into play engaged with (the defending player|you|that player)( and deal it a shadow card)?\.?$/i.exec(s))) {
+		const f = filterOf(m[1], ctx)
+		if (!f) return null
+		return [{ s: 'found', to: 'engaged', f, ...(/defending/i.test(m[2]) ? { defending: true } : {}) }, ...(m[3] ? [{ s: 'extraShadow', to: { r: 'that' } } as Step] : [])]
+	}
+	// "Choose a location in the staging area … and make it the active location."
+	if ((m = /^Choose (an? .+?) and make it the active location\.?$/i.exec(s))) {
+		const a = parseSentence(`Choose ${m[1]}`, ctx)
+		return a && !a.some((x) => x.s === 'manual') ? [...a, { s: 'activate', to: { r: 'that' } }] : null
+	}
+	return null
 }
 
 /** "Attacking enemy gets +1 [attack]. (+3 [attack] instead if it is a Troll.)" */

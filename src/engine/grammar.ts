@@ -45,7 +45,7 @@ function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 	if (/^(?:the )?attacking enemy$|^this attacker$/i.test(s)) return { r: 'attacker' }
 	if (/^(?:the )?defending character$/i.test(s)) return { r: 'defender' }
 	if (/^(this|it|him|her|here|itself)$|^this (enemy|location|card|ally|character|hero|objective|side quest)$/i.test(s)) return /^(it|him|her)$/i.test(s) ? (ctx.shadow ? { r: 'attacker' } : { r: 'it' }) : { r: 'self' }
-	if (/^(that|those|the chosen|the same|each of those|these) \w+$|^them$/i.test(s)) return { r: 'that' }
+	if (/^(that|those|the chosen|the same|each of those|these) [\w'-]+$|^them$/i.test(s)) return { r: 'that' }
 	if (/^(?:the )?attached (hero|character|ally|enemy|location)$/i.test(s)) return { r: 'attached' }
 	if (/^(?:the |each )?active location$/i.test(s)) return { r: 'active' }
 	const st = /^stage (\d)[AB]?$/i.exec(s)
@@ -290,6 +290,16 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if (/^resolve this card's "?'?when revealed'?"? effects?$/i.test(t)) return one({ s: 'asRevealed' })
 
 	// ── searching ──
+	t = t.replace(/^(search (?:your|his) deck .+?),? (?:and )?then shuffle (?:your|his) deck$/i, '$1')
+	if ((m = /^choose (?:1|one|an?) (.+?) (?:in|from) the (?:encounter )?discard pile and (?:add|put) it (?:in)?to the staging area$/i.exec(t))) {
+		const f = what(m[1])
+		return f && one({ s: 'fetchEnc', f, discardToo: true, only: 'discard', choose: true, to: 'staging' })
+	}
+	if ((m = /^treat (.+?)'s? printed text box as if it were blank until the end of the round$/i.exec(t))) {
+		const nm = m[1].replace(/^the /i, '')
+		to = nm.toLowerCase() === ctx.name.toLowerCase().replace(/^the /, '') || /^(this|~)/i.test(nm) ? { r: 'self' } : R(nm)
+		return to && one({ s: 'blank', to })
+	}
 	if ((m = /^(?:the first player )?search the encounter deck(,? (?:and|or) (?:the )?(?:encounter )?discard pile)?,? for (.+?),? and (add (?:it|them|him|her) to the staging area|(?:put|bring) (?:it|him|her) into play,? engaged with (?:the first player|you|him|that player)|put (?:it|them) into the staging area|put it into play(?: in the staging area)?|put it into play engaged with you|reveal it|make it the active location|reveal it,? and add it to the staging area)$/i.exec(t))) {
 		const f = what(m[2])
 		const dest = /engaged/i.test(m[3]) ? 'engaged' : /active/i.test(m[3]) ? 'active' : 'staging'

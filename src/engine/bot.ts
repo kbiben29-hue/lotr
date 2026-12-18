@@ -1,6 +1,6 @@
 // A simple player for tests (and the "suggested move" hints): answers every prompt sensibly.
 import { card } from '../data/data'
-import { forbidden } from './rules'
+import { commitMax, forbidden } from './rules'
 import { attachTargetOk, cantPlay, characters, hasKw, heroes, isHero, questStat, stat } from './engine'
 import type { Game, Intent } from './types'
 
@@ -33,7 +33,7 @@ export function botMove(g: Game): Intent | null {
 			const cs = characters(g, h.player).filter((c) => !c.exhausted && stat(g, c.uid, questStat(g)) > 0 && !forbidden(g, 'commit', c.uid))
 			// keep the best defender home
 			const keep = cs.slice().sort((a, b) => stat(g, b.uid, 'def') - stat(g, a.uid, 'def'))[0]
-			return { t: 'commit', player: h.player, uids: cs.filter((c) => c !== keep || cs.length === 1).map((c) => c.uid) }
+			return { t: 'commit', player: h.player, uids: cs.filter((c) => c !== keep || cs.length === 1).map((c) => c.uid).slice(0, commitMax(g) ?? 99) }
 		}
 		case 'choose':
 			return { t: 'choose', uids: h.options.slice(0, Math.max(h.min, Math.min(h.max, 1))) }

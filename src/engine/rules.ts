@@ -43,7 +43,7 @@ let depth = 0
 function* inForce(g: Game): Generator<{ src: number; r: Rule; uids?: number[] }> {
 	for (const l of g.lasting ?? []) yield { src: l.src, r: l.rule, uids: l.uids }
 	for (const i of Object.values(g.inst)) {
-		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A')) continue
+		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A') || i.blank === g.round) continue
 		const rs = rulesOf(sideDef(g, i.uid))
 		for (const r of rs) if (r.eff.length) yield { src: i.uid, r }
 	}
@@ -94,6 +94,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			const s = about.found.length ? sideOf(about.found[about.found.length - 1]) : undefined
 			return s ? n(c.stat === 'cost' ? s.cost : (s as unknown as Record<string, number | string | undefined>)[c.stat]) : 0
 		}
+		case 'discardCost':
+			return (g.discarded ?? []).reduce((t, id) => t + n(sideOf(id).cost), 0)
 		case 'hand':
 			return g.players[youOf(g, src)]?.hand.length ?? 0
 		case 'firstHand':
@@ -125,7 +127,7 @@ export function printed(c: Side, f: Filter): boolean {
 	if (f.type && f.type !== 'card') return t.toLowerCase().includes(f.type)
 	return true
 }
-export const amountOf = (g: Game, src: number, a: Amount, on = src): number => a.base + (a.per ?? 0) * g.players.filter((p) => !p.out).length + (a.of ? (a.mul ?? 1) * countOf(g, src, a.of, on) : 0)
+export const amountOf = (g: Game, src: number, a: Amount, on = src): number => a.base + (a.per ?? 0) * g.players.filter((p) => !p.out).length + (a.of ? (a.mul ?? 1) * countOf(g, src, a.of, on) : 0) + (a.plus ? amountOf(g, src, a.plus, on) : 0)
 
 /** Are a rule's conditions met? */
 export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
@@ -279,6 +281,12 @@ export function extra(g: Game, what: 'draw' | 'reveal', p: number): number {
 export function extraRes(g: Game, uid: number): number {
 	let k = 0
 	for (const { e } of on(g, uid, 'extra')) if (e.e === 'extra' && e.what === 'resource') k += e.n
+	return k
+}
+/** "Each player cannot commit more than 3 characters to the quest." */
+export function commitMax(g: Game): number | null {
+	let k: number | null = null
+	for (const { src, r } of inForce(g)) for (const e of r.eff) if (e.e === 'commitMax' && holds(g, src, r)) k = Math.min(k ?? e.n, e.n)
 	return k
 }
 export const mustTravel = (g: Game) => [...inForce(g)].some(({ src, r }) => r.eff.some((e) => e.e === 'mustTravel') && holds(g, src, r))
