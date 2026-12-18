@@ -172,6 +172,10 @@ export interface Game {
 	active2?: number | null
 	/** "At the end of the quest phase, …": effects waiting for the end of a phase. */
 	delayed?: { at: string; job: Job }[]
+	/** Cards discarded at random by the current effect ("each event discarded by this effect"). */
+	binned?: string[]
+	/** Round in which the first treachery was revealed. */
+	firstTreachery?: number
 	/** Matches found by the last riddle answered. */
 	lastRiddle?: number
 	/** Cards the player just discarded from his hand (for "the cards he discarded"). */

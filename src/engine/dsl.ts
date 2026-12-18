@@ -42,6 +42,8 @@ export interface Filter {
 	not?: string
 	/** Not committed to the quest. */
 	notCommitted?: boolean
+	/** "non-Burglar": without this trait. */
+	nonTrait?: string
 	/** Has poison on it. */
 	poisoned?: boolean
 	/** Unconscious (true) / not unconscious (false). */
@@ -197,6 +199,21 @@ export type Step =
 	| { s: 'strike'; to: Ref }
 	/** Lost in the Dark: the first player goes on to stage 3 (one staging area is kept). */
 	| { s: 'split' }
+	/** "reset the quest deck to stage 2B" */
+	| { s: 'resetStage'; n: number }
+	/** "Each Dragon enemy in the staging area makes an immediate attack against the player with the highest total [willpower] committed to the quest." */
+	| { s: 'willAttack'; f: Filter }
+	/** "Each Dragon enemy in play makes an immediate attack against each player in turn order. … For each character destroyed …, place 1 progress on each Dragon enemy in play." */
+	| { s: 'ire'; f: Filter; progress: boolean }
+	| { s: 'ireEnd'; f: Filter; base: number }
+	/** "Then, spend X [baggins] resources or advance to stage 4A. X is the number of progress tokens on Smaug the Golden." */
+	| { s: 'spendOr'; name: string; sphere: string; or: Step[] }
+	/** "each player who played at least 1 ally this phase must raise his threat by 1" */
+	| { s: 'playedAlly'; n: number }
+	/** Secret Entrance: name a card type, then see whether the top encounter card is that type. */
+	| { s: 'guessType' }
+	/** "If the revealed card is not the named type, return Secret Entrance to the staging area." */
+	| { s: 'guessMiss' }
 	| { s: 'advance'; n?: number; random?: boolean }
 	| { s: 'setUndefended' }
 	/** Cancels the effect about to resolve. */
@@ -241,6 +258,14 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		s = s.slice(0, other.index).trim()
 	}
 	strip(/\s?\(?\bexcluding ([a-z]+)\)?/, () => (f.not = /excluding ([a-z]+)/.exec(s)![1]))
+	strip(/\bwithout this(?: card)? attached\b/, () => (f.without = { name: ctx.name || 'this' }))
+	strip(/\bwithout ([a-z][\w'-]*-[\w'-]+|[a-z][\w']+ [a-z][\w']+) attached\b/, () => {
+		f.without = { name: /\bwithout (.+?) attached\b/.exec(s)![1] }
+	})
+	strip(/\bnon-([a-z]+)(?= characters?\b)/, () => {
+		const w = /\bnon-([a-z]+)/.exec(s)![1]
+		if (w !== 'unique' && w !== 'objective') f.nonTrait = w[0].toUpperCase() + w.slice(1)
+	})
 	strip(/\bwithout an? (?:attached )?([a-z]+)(?: card)?(?: attached)?\b/, () => {
 		const w = /\bwithout an? (?:attached )?([a-z]+)/.exec(s)![1]
 		f.without = { trait: w }
@@ -611,6 +636,11 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 	}
 	// "Deal X damage to each enemy. X is the number of …"
 	let list = sentences(t)
+	list = list.reduce<string[]>((a, s) => {
+		if (a.length && /^X is the number of progress tokens on /.test(s) && /spend X /.test(a[a.length - 1])) a[a.length - 1] += ' ' + s
+		else a.push(s)
+		return a
+	}, [])
 	const xs = list.find((s) => /^X is /.test(s))
 	if (xs && amount(xs.replace(/^X is /, '').replace(new RegExp(`\\b${ctx.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), '~'))) list = list.filter((s) => s !== xs).map((s) => (/\bX\b/.test(s) && !/where X is/.test(s) ? s.replace(/\.?$/, `, where ${xs}`) : s))
 	// "(The first player may spend 2 [baggins] resources to cancel this effect.)"
@@ -669,7 +699,10 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 			out.push(...hw)
 			continue
 		}
-		const st = instead(s, ctx) ?? parseSentence(s, ctx)
+		let st = instead(s, ctx) ?? parseSentence(s, ctx)
+		// "the first player makes a burgle attempt." (a lower-case start), "Exhaust Bilbo Baggins and spend 1 [baggins] resource." (a Travel cost)
+		if (!st && /^[a-z]/.test(s)) st = parseSentence(s[0].toUpperCase() + s.slice(1), ctx)
+		if (!st && /^(?:Exhaust|Spend|Pay|Discard) /.test(s)) st = readCost(s.replace(/\.$/, ''), ctx.name)
 		if (st) out.push(...st.filter((x) => !(x.s === 'note' && !x.text)))
 		else out.push({ s: 'manual', text: s })
 	}
@@ -696,6 +729,35 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return []
 	}
 	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	// The Lonely Mountain
+	if (/^(?:Then,? )?the first player makes a burgle attempt\.?$/i.test(s)) return [{ s: 'burgle' }]
+	if ((m = /^Then,? (.+)$/.exec(s)) && !/^Then,? (?:answer|all non-Baggins|make each)/i.test(s)) {
+		const a = parseSentence(m[1][0].toUpperCase() + m[1].slice(1), ctx) ?? special(m[1][0].toUpperCase() + m[1].slice(1), out, ctx)
+		if (a && !a.some((x) => x.s === 'manual')) return a
+	}
+	if ((m = /^(.+?) and reset the quest deck to stage (\d)[AB]?\.?$/i.exec(s))) {
+		const a = parseSentence(m[1], ctx)
+		return a && !a.some((x) => x.s === 'manual') ? [...a, { s: 'resetStage', n: Number(m[2]) }] : null
+	}
+	if ((m = /^Each (\w+) enemy in the staging area makes an immediate attack against the player with the highest total \[willpower\] committed to the quest\.?$/i.exec(s))) return [{ s: 'willAttack', f: { type: 'enemy', trait: m[1], zone: 'staging' } }]
+	if ((m = /^Each (\w+) enemy in play makes an immediate attack against each player in turn order\.?$/i.exec(s))) return [{ s: 'ire', f: { type: 'enemy', trait: m[1] }, progress: false }]
+	if (/^Do not deal shadow cards for these attacks\.?$/i.test(s) && flat(out).some((x) => x.s === 'ire')) return []
+	if ((m = /^For each character that is destroyed by one of these attacks, place 1 progress on each \w+ enemy in play\.?$/i.exec(s))) {
+		const a = flat(out).filter((x) => x.s === 'ire').pop()
+		if (!a || a.s !== 'ire') return null
+		a.progress = true
+		return []
+	}
+	if ((m = /^spend X \[(\w+)\] resources or (.+?)\. X is the number of progress tokens on (.+?)\.?$/i.exec(s))) {
+		const or = parseSentence(m[2][0].toUpperCase() + m[2].slice(1), ctx)
+		return or && !or.some((x) => x.s === 'manual') ? [{ s: 'spendOr', name: m[3], sphere: m[1][0].toUpperCase() + m[1].slice(1), or }] : null
+	}
+	if ((m = /^each player who played at least 1 ally this (?:phase|round) must raise his threat by (\d+)\.?$/i.exec(s))) return [{ s: 'playedAlly', n: Number(m[1]) }]
+	if (/^\(The players cannot travel again this round\.\)$/i.test(s)) return []
+	if (/^The first player must exhaust a hero and name a card type(?: to travel here)?\.?$/i.test(s)) return [{ s: 'exhaust', to: { r: 'choose', f: { type: 'hero', ctl: 'you' }, n: 1, by: 'first' } }, { s: 'guessType' }]
+	if (/^If the revealed card is not the named type, return .+? to the staging area\.?$/i.test(s) && flat(out).some((x) => x.s === 'guessType')) return [{ s: 'guessMiss' }]
+	if ((m = /^(?:Each player|You) discards? (\d+) random cards? from (?:his |your )?hand\.?$/i.exec(s))) return [{ s: 'perPlayer', who: /^each/i.test(s) ? 'each' : 'you', steps: [{ s: 'discardRandom', who: 'you', n: Number(m[1]) }] }]
+	if ((m = /^(?:he|it) makes an additional attack immediately after this one\.?$/i.exec(s))) return [{ s: 'extraAttack' }]
 	// Flies and Spiders
 	if (/^Reveal stage 3 and create a separate staging area for the first player using that stage\.?$/i.test(s)) return [{ s: 'split' }, { s: 'advance', n: 3 }]
 	if (/^If there are no other players in the game, discard this stage and each card in its staging area\.?$|^All other players advance to stage 4\.?$/i.test(s) && flat(out).some((x) => x.s === 'split')) return []

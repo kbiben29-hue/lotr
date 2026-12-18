@@ -98,6 +98,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 		}
 		case 'poison':
 			return (g.inst[on] ?? i)?.poison ?? 0
+		case 'binnedEvents':
+			return (g.binned ?? []).filter((id) => sideOf(id).type === 'Event').length
 		case 'poisonAll':
 			return Object.values(g.inst).reduce((t, x) => t + (x.poison ?? 0), 0)
 		case 'discardCost':

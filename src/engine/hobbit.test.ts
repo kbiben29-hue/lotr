@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, starterDeck } from '../data/data'
 import { parseEffect, type Step } from './dsl'
-import { defenders, newGame, runJobs, shuns, stat, tryApply } from './engine'
+import { defenders, engaged, newGame, runJobs, shuns, stacked, stat, tryApply } from './engine'
 import { botMove } from './bot'
 import { amount, readConstant } from './constants'
 import * as R from './rules'
@@ -308,4 +308,36 @@ test('Attercop, Fat Spider, Giant Web and Fighting Among Friends', () => {
 	g = run(g, 'The first player names a sphere. Then, all non-Baggins characters who do not belong to the named sphere are removed from the quest.')
 	g = answer(g, { t: 'answer', yes: true, pick: 0 }) // Leadership
 	for (const i of Object.values(g.inst)) if (i.ctl === 0 && CARDS[i.id].type === 'Hero') assert.equal(!!i.committed, CARDS[i.id].sphere === 'Leadership' || CARDS[i.id].sphere === 'Baggins', CARDS[i.id].name)
+})
+
+// ───────── The Lonely Mountain ─────────
+const lonely = (): Game => {
+	const g = newGame({ seed: 6, scenario: 'Q0A.5', mode: 'normal', players: [{ name: 'P1', deck: starterDeck('coreLeadership') }] })
+	g.queue = []
+	g.jobs = []
+	return g
+}
+test('The Lonely Mountain: stacked treasures, Smaug in the staging area, skipped quest phase', () => {
+	let g = lonely()
+	const lm = Object.values(g.inst).find((i) => CARDS[i.id].name === 'The Lonely Mountain')
+	assert.ok(lm, 'The Lonely Mountain is in the staging area')
+	assert.ok(stacked(g) > 0, 'treasures are stacked under it')
+	assert.equal(stat(g, lm.uid, 'threat'), Math.max(0, Number(CARDS[lm.id].threat) - 2 * stacked(g)))
+	// Smaug the Magnificent attacks the first player from the staging area
+	const sm = put(g, Object.values(CARDS).find((c) => c.name === 'Smaug the Magnificent' && /considered to be engaged/.test(c.text ?? ''))!.id, 'staging')
+	assert.ok(engaged(g, 0).some((i) => i.uid === sm))
+	assert.equal(R.forbidden(g, 'leaveStaging', sm), true)
+	// A Bare Patch on him: -3 [defense]
+	const def = stat(g, sm, 'def')
+	put(g, Object.values(CARDS).find((c) => c.name === 'A Bare Patch' && /While attached/.test(c.text ?? ''))!.id, 'attached', { attachedTo: sm })
+	assert.equal(stat(g, sm, 'def'), Math.max(0, def - 3))
+	// Pretending to Sleep: spend X [baggins] resources or advance
+	const sg = Object.values(g.inst).find((i) => CARDS[i.id].name === 'Smaug the Golden')!
+	sg.progress = 2
+	const steps = read('Then, spend X [baggins] resources or advance to stage 4A. X is the number of progress tokens on Smaug the Golden.')
+	assert.deepEqual(steps.map((s) => s.s), ['spendOr'])
+	assert.deepEqual(read('Each player discards 2 random cards from hand.').map((s) => s.s), ['perPlayer'])
+	assert.deepEqual(read('Each Dragon enemy in play makes an immediate attack against each player in turn order. Do not deal shadow cards for these attacks. For each character that is destroyed by one of these attacks, place 1 progress on each Dragon enemy in play.'), [{ s: 'ire', f: { type: 'enemy', trait: 'Dragon' }, progress: true }])
+	assert.deepEqual(read('Attach to the hero with the most resources without Dragon-Spell attached.', 'Dragon-Spell'), [{ s: 'attachSelf', to: { r: 'most', f: { without: { name: 'this' }, type: 'hero' }, stat: 'res' } }])
+	void g
 })

@@ -22,6 +22,8 @@ export type Count =
 	| { o: 'discardCost' }
 	/** Poison on the card / in play. */
 	| { o: 'poison' | 'poisonAll' }
+	/** Events discarded at random by the current effect. */
+	| { o: 'binnedEvents' }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
@@ -146,6 +148,8 @@ export function count(s0: string): Count | null {
 	if (/^cards? in your hand$/i.test(s)) return { o: 'hand' }
 	if (/^poison(?: tokens?)? (?:it has|on (?:it|~|him|her))$/i.test(s)) return { o: 'poison' }
 	if (/^poison(?: tokens?)? in play$/i.test(s)) return { o: 'poisonAll' }
+	if (/^attachments? attached to (?:a )?characters? (?:you|he|they) controls?$/i.test(s)) return { o: 'cards', f: { type: 'attachment', ctl: 'you' } }
+	if (/^(?:the )?events? discarded by (?:this|~) effect$/i.test(s)) return { o: 'binnedEvents' }
 	if (/^cards? in the first player's hand$/i.test(s)) return { o: 'firstHand' }
 	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
 	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
@@ -463,6 +467,10 @@ function read(t: string, cond: C[]): Rule[] | null {
 		const b = a && read('If ' + or[2], cond)
 		return a && b ? [...a, ...b] : null
 	}
+	if ((m = /^While attached, (.+)$/i.exec(t))) {
+		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'attached' } }])
+		if (r) return r
+	}
 	if ((m = /^(?:While|If|As long as) /i.exec(t))) {
 		// the condition ends at one of the commas
 		for (let i = t.indexOf(', '); i > 0; i = t.indexOf(', ', i + 2)) {
@@ -500,6 +508,16 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if ((m = /^(.+?) can only be attacked by (?:one|1) character at a time$/i.exec(t))) {
 		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy'))
 		return f && one(f, [{ e: 'no', act: 'gang' }])
+	}
+	if (/^cannot leave the staging area \(except by quest effects?\)(?: but is considered to be engaged with the first player)?$/i.test(t)) return one('self', [{ e: 'no', act: 'leaveStaging' }])
+	if ((m = /^While attached, (.+)$/i.exec(t))) {
+		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'attached' } }])
+		if (r) return r
+	}
+	// "Smaug the Magnificent cannot take damage unless A Bare Patch is attached to him."
+	if ((m = /^(.+?) cannot take damage unless (.+?) is attached to (?:him|her|it)$/i.exec(t))) {
+		const tg = target(m[1])
+		if (tg && isCardName(m[2])) return [{ cond: [...cond, { x: { c: 'holds', t: tg, name: m[2] }, not: true }], t: tg, eff: [{ e: 'no', act: 'damage' }] }]
 	}
 	if (/^unconscious characters cannot quest, attack, defend, collect resources, trigger abilities, be poisoned, or ready\b/i.test(t)) return one({ type: 'character', ko: true }, (['commit', 'attack', 'defend', 'ready', 'trigger'] as const).map((act) => ({ e: 'no', act })))
 	// "~ gets +3 [attack] while engaged with a player who controls at least 1 poisoned character"

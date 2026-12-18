@@ -36,7 +36,7 @@ export type Ev =
 	| { k: 'attacks'; uid: number; after: boolean; player: number }
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
 	| { k: 'undefended'; uid: number; player: number }
-	| { k: 'shadowDealt' | 'shadowNone'; uid: number; riddle?: boolean }
+	| { k: 'shadowDealt' | 'shadowNone'; uid: number; riddle?: boolean; burgle?: boolean }
 	/** A [baggins] resource was spent or discarded (one event each). */
 	| { k: 'baggins' }
 	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean }
@@ -71,8 +71,9 @@ export interface Trig {
 	phase?: string
 	/** "an enemy with an engagement cost higher than your threat". */
 	above?: boolean
-	/** "dealt a shadow card with a riddle". */
+	/** "dealt a shadow card with a riddle / a burgle effect". */
 	riddle?: boolean
+	burgle?: boolean
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -152,6 +153,7 @@ const T: [RegExp, Make][] = [
 	[/^the player who controls ~ lets an attack go undefended$/, () => [{ k: 'undefended', p: 'you' }]],
 	[/^(.+?) is dealt (?:a|any) shadow cards?( with no (?:shadow )?effect)?$/, (m) => [{ k: m[2] ? 'shadowNone' : 'shadowDealt', who: W(m[1]) }]],
 	[/^(.+?) is dealt a shadow card with a riddle$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), riddle: true }]],
+	[/^(.+?) is dealt a shadow card with a burgle effect$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), burgle: true }]],
 	[/^each time an? \[baggins\] resource is spent or discarded$/, () => [{ k: 'baggins' }]],
 	[/^(.+?) takes damage from an attack made by (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W(m[2]) }]],
 	// engagement
@@ -301,7 +303,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'damaged':
 			return !x.undefended || !!ev.undefended
 		case 'shadowDealt':
-			return !x.riddle || !!ev.riddle
+			return (!x.riddle || !!ev.riddle) && (!x.burgle || !!ev.burgle)
 		case 'engaged':
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
 		case 'threatUp':

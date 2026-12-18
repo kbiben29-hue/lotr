@@ -150,17 +150,17 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				}
 			}
 			// "Forced: If there are no enemies in play, advance to the next stage." has no moment: it's simply always so
-			if (kind === 'forced' && /^If [^"]+?, (?:immediately )?(?:advance to the next stage|the players (?:have )?(?:win|won|lose|lost) the game)\.?$/i.test(body)) {
+			if (kind === 'forced' && /^If [^"]+?, (?:immediately )?(?:advance to the next stage|the players (?:have )?(?:win|won|lose|lost) the game|remove .+? from play)\.?$/i.test(body)) {
 				out.push({ kind: 'passive', body, raw })
 				return
 			}
 			// "Action: When answering a riddle, spend 1 [baggins] resource to …" only happens during a riddle (the `riddle` step)
-			if (kind === 'action' && /^When answering a riddle,/i.test(body)) {
+			if (kind === 'action' && /^(?:When answering a riddle|While making a burgle attempt),/i.test(body)) {
 				out.push({ kind: 'passive', body, raw })
 				return
 			}
 			// "Forced: If Wild Wargs is dealt a shadow card with a riddle, it gets +2 [attack]."
-			const dealt = kind === 'forced' && /^If ([^,"]+? is dealt a shadow card with a riddle),\s*(.*)$/i.exec(body)
+			const dealt = kind === 'forced' && /^If ([^,"]+? is dealt a shadow card with (?:a riddle|a burgle effect)),\s*(.*)$/i.exec(body)
 			if (dealt) {
 				out.push({ kind: 'forced', timing: 'After ' + dealt[1], body: dealt[2], raw })
 				return
@@ -174,11 +174,16 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				a.limit = lim[2].toLowerCase() as Ability['limit']
 				a.body = a.body.replace(lim[0], '').trim()
 			}
+			if ((kind === 'response' || kind === 'forced') && !a.timing) a.body = a.body.replace(/^((?:When|After) [^:]+?) \(choose (?:one|1)\):\s*/i, '$1, (choose 1): ')
 			if ((kind === 'response' || kind === 'forced') && !a.timing) {
 				const tm = /^((?:After|When|Each time|At the (?:beginning|start|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
 				const bare = /^(At the (?:beginning|start|end) of (?:the|each) (?:round|(?:resource|planning|quest|travel|encounter|combat|refresh) phase)) (?=[a-z])(.*)$/i.exec(a.body)
 				// "If X is the active location at the end of the quest phase, …" / "Return it to the staging area at the end of the combat phase."
 				const late = /^((?:(?!\. ).)*?),? at the (end|beginning) of (?:the|each|any) (round|(?:quest|combat|encounter|planning|travel|refresh|resource) phase)(.*)$/i.exec(a.body)
+				if (tm && /\s*\(choose (?:one|1)\)$/i.test(tm[1])) {
+					tm[2] = `(choose 1): ${tm[2]}`
+					tm[1] = tm[1].replace(/\s*\(choose (?:one|1)\)$/i, '')
+				}
 				if (bare) {
 					a.timing = bare[1]
 					a.body = bare[2]
