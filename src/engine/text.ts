@@ -148,7 +148,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			// always-on text after the effect: "Attached character cannot ready.", "If this Sack card is removed, …"
 			if (kind !== 'action' && kind !== 'response' && !/"/.test(body)) {
 				const all = sentences(body)
-				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~]|When a player (?:makes|fails) a Hide test)/.test(s))
+				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~]|When a player (?:makes|fails) a Hide test|The One Ring cannot ready while)/.test(s))
 				if (at > 0) {
 					const still2: string[] = []
 					for (const x of all.slice(at)) {

@@ -569,6 +569,11 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 	if (f.not && bareName(nameOf(g, uid)) === bareName(f.not)) return false
 	if (f.without && attachments(g, uid).some((a) => (f.without!.name ? bareName(nameOf(g, a.uid)) === bareName(f.without!.name === 'this' && job?.srcId ? card(job.srcId).name : f.without!.name) : new RegExp(`\\b${f.without!.trait}\\b`, 'i').test(`${sideDef(g, a.uid).traits ?? ''} ${nameOf(g, a.uid)}`)))) return false
 	if (f.nonTrait && traitsOf(g, uid).includes(f.nonTrait)) return false
+	if (f.nonSphere && sideDef(g, uid).sphere === f.nonSphere) return false
+	if (f.statIs) {
+		const v = stat(g, uid, f.statIs.stat)
+		if (f.statIs.op === '=' ? v !== f.statIs.n : f.statIs.op === '<=' ? v > f.statIs.n : v < f.statIs.n) return false
+	}
 	// "Immune to player card effects"
 	if (job && immuneTo(g, uid, job)) return false
 	if (f.notCommitted && i.committed) return false
@@ -1397,6 +1402,49 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const then = ok ? s.pass : s.fail
 			if (then) job.steps.splice(job.i + 1, 0, ...structuredClone(then))
 			fire(g, { k: 'hide', player: p, ok })
+			return 'ok'
+		}
+		case 'shuffleAside': {
+			const want = bareName(s.name)
+			for (const pile of Object.values(g.piles)) {
+				const k = pile.findIndex((id) => bareName(card(id).name) === want)
+				if (k < 0) continue
+				const [id] = pile.splice(k, 1)
+				g.encounter = shuffle([...g.encounter, id], g.rng)
+				log(g, `An out of play ${card(id).name} is shuffled into the encounter deck.`)
+				return 'ok'
+			}
+			log(g, `(No out of play ${s.name} is left.)`)
+			return 'ok'
+		}
+		case 'fetchAll': {
+			const ids = [...g.encounter, ...g.encDiscard].filter((id) => R.printed(card(id), s.f))
+			for (const id of ids) {
+				let k = g.encounter.indexOf(id)
+				if (k >= 0) g.encounter.splice(k, 1)
+				else if ((k = g.encDiscard.indexOf(id)) >= 0) g.encDiscard.splice(k, 1)
+				comeIn(g, id, 'staging', job.player)
+			}
+			if (!ids.length) log(g, '(None found.)')
+			return 'ok'
+		}
+		case 'tuck': {
+			const opts = Object.values(g.inst).filter((i) => matches(g, i.uid, s.f, job.player, job)).map((i) => i.uid)
+			if (!opts.length || job.src == null) return 'ok'
+			const us = chooseCards(g, job, key, opts, 1, g.first, `${job.title}: choose an enemy to put under it (out of play).`)
+			if (!us) return 'wait'
+			for (const u of us) {
+				;(g.piles[`Under ${nameOf(g, job.src)} #${job.src}`] ??= []).push(g.inst[u].id)
+				log(g, `${nameOf(g, u)} goes face down under ${nameOf(g, job.src)}.`)
+				removeInst(g, u, 'gone')
+			}
+			return 'ok'
+		}
+		case 'untuck': {
+			const k = Object.keys(g.piles).find((x) => x.endsWith(`#${job.src}`))
+			if (!k) return 'ok'
+			for (const id of g.piles[k]) comeIn(g, id, 'staging', g.first)
+			delete g.piles[k]
 			return 'ok'
 		}
 		case 'reshuffle': {
@@ -2875,11 +2923,16 @@ function sysJob(g: Game, k: SysJob) {
 /** Characters that can defend for a player: their own ready characters, plus Sentinel characters of others. */
 export function defenders(g: Game, p: number, enemy?: number): number[] {
 	return Object.values(g.inst)
-		.filter((i) => isCharacter(g, i.uid) && !i.exhausted && !R.forbidden(g, 'defend', i.uid) && (i.ctl === p || hasKw(g, i.uid, 'Sentinel')) && !(enemy != null && shuns(g, enemy, i.uid)))
+		.filter((i) => isCharacter(g, i.uid) && !i.exhausted && !R.forbidden(g, 'defend', i.uid) && (i.ctl === p || hasKw(g, i.uid, 'Sentinel')) && !(enemy != null && (shuns(g, enemy, i.uid) || weakDefender(g, enemy, i.uid))))
 		.map((i) => i.uid)
 }
 /** "While the players are at stage 5B, this card gains: Forced: When the players are instructed to remove any amount of progress from a quest stage, place 1 progress here instead." */
 const nightmareTaker = (g: Game) => Object.values(g.inst).find((i) => /While the players are at stage (\d)B, this card gains: "Forced: When the players are instruc?ted to remove any amount of progress from a quest stage, place 1 progress here instead/i.test(plain(sideDef(g, i.uid).text)) && g.stage === Number(/at stage (\d)B/.exec(plain(sideDef(g, i.uid).text))![1]))
+/** "Characters with 1 [willpower] or less cannot defend attacks made by The Witch-king." */
+function weakDefender(g: Game, enemy: number, uid: number): boolean {
+	const m = /Characters with (\d+) \[willpower\] or less cannot defend attacks made by (.+?)\./i.exec(plain(sideDef(g, enemy).text))
+	return !!m && bareName(m[2]) === bareName(nameOf(g, enemy)) && stat(g, uid, 'will') <= Number(m[1])
+}
 /** "must declare the character he controls with the most damage as the defender (even if exhausted)" */
 function mustDefend(g: Game, enemy: number, p: number): number | null {
 	if (!/must declare the character he controls with the most damage as the defender/i.test(plain(sideDef(g, enemy).text))) return null

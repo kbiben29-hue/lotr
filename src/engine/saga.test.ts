@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, starterDeck } from '../data/data'
 import { parseEffect } from './dsl'
-import { newGame, runJobs, tryApply } from './engine'
+import { defenders, newGame, runJobs, tryApply } from './engine'
 import type { Game, Inst, Job } from './types'
 
 const read = (t: string, name = 'Test Card') => parseEffect(t, { name, players: 1 })
@@ -67,4 +67,33 @@ test('Hide tests: Stock Woods caps the commit, Woody End lowers the value', () =
 	assert.ok(q?.kind === 'choose')
 	assert.equal(q.max, Math.min(2, q.options.length))
 	assert.match(q.title, /Hide 1/)
+})
+
+test('A Knife in the Dark: out of play Ringwraiths, Weather Hills, weak defenders, wordings', () => {
+	let g = game('Q0B.02')
+	const wraiths = () => Object.values(g.piles).flat().filter((id) => CARDS[id].name === 'Ringwraith').length
+	const before = wraiths()
+	assert.ok(before > 0, 'Ringwraiths are set aside')
+	const n = g.encounter.length
+	g = run(g, 'Shuffle 1 out of play Ringwraith into the encounter deck.')
+	assert.equal(wraiths(), before - 1)
+	assert.equal(g.encounter.length, n + 1)
+	// the Witch-king: characters with 1 [willpower] or less can't defend him
+	const wk = put(g, byText('The Witch-king', /1 \[willpower\] or less cannot defend/), 'engaged', { ctl: 0 })
+	const mine = Object.values(g.inst).filter((i) => i.ctl === 0 && /Hero|Ally/.test(CARDS[i.id].type))
+	for (const c of mine) c.exhausted = false
+	const weak = mine.find((c) => Number(CARDS[c.id].will) <= 1)
+	if (weak) assert.ok(!defenders(g, 0, wk).includes(weak.uid))
+	// Weather Hills: an enemy goes under it and comes back when it leaves
+	const wh = put(g, byText('Weather Hills', /facedown under this location/), 'active')
+	const foe = put(g, byText('Squint-Eyed Southerner', /./), 'staging')
+	g.jobs.unshift({ title: 'Weather Hills', steps: read('place 1 non-unique enemy in play facedown under this location.'), i: 0, src: wh, player: 0, that: [], picks: {} })
+	runJobs(g)
+	if (g.queue[0]?.kind === 'choose') g = answer(g, { t: 'choose', uids: [foe] })
+	assert.ok(!g.inst[foe])
+	g.jobs.unshift({ title: 'Weather Hills', steps: read('return each enemy under it to the staging area face-up.'), i: 0, src: wh, player: 0, that: [], picks: {} })
+	runJobs(g)
+	assert.ok(Object.values(g.inst).some((i) => CARDS[i.id].name === 'Squint-Eyed Southerner' && i.zone === 'staging'))
+	assert.deepEqual((read('Deal 2 damage to each ally with 0 [willpower].')[0] as { to: unknown }).to, { r: 'each', f: { statIs: { stat: 'will', n: 0, op: '=' }, type: 'ally' } })
+	assert.equal(read('Either shuffle an out of play Ringwraith into the encounter deck, or Southern Spy makes an immediate attack against you.')[0].s, 'options')
 })

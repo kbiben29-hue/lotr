@@ -86,6 +86,7 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/treat the text box of each poisoned character as if it were blank/i, () => true],
 	// The Lonely Mountain: phaseBody('quest'), settle(), stat() / stacked(), the travel phase, the burgle step, stageBlocked()
 	[/^skip the quest phase\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^characters with \d+ \[willpower\] or less cannot defend attacks made by .+$/i, () => true],
 	// Hide tests: the hide step in engine.ts reads these
 	[/^while .+ is engaged with a player, that player adds 1 to the hide value for each hide test he makes\.?$/i, () => true],
 	[/^while .+ is the active location, reduce each hide x value by 1\.?$/i, () => true],

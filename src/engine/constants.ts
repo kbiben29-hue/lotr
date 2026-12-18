@@ -106,7 +106,13 @@ let traits: Set<string> | null = null
 /** Is it a trait any card has? */
 export const isTrait = (s: string) => {
 	traits ??= new Set(Object.values(CARDS).flatMap((c) => [c.traits ?? '', c.B?.traits ?? '']).flatMap((t) => t.split('.')).map((t) => t.trim().toLowerCase()).filter(Boolean))
-	return traits.has(s.toLowerCase())
+	return traits.has(s.toLowerCase()) || !!canonTrait(s)
+}
+let canon: Map<string, string> | null = null
+/** "nazgul" → "Nazgûl": a trait as it is printed (accents too). */
+export const canonTrait = (s: string): string | undefined => {
+	canon ??= new Map(Object.values(CARDS).flatMap((c) => [c.traits ?? '', c.B?.traits ?? '']).flatMap((t) => t.split('.')).map((t) => t.trim()).filter(Boolean).map((t) => [bare(t).toLowerCase(), t]))
+	return canon.get(bare(s).toLowerCase())
 }
 export const isCardName = (s: string) => {
 	names ??= new Set(Object.values(CARDS).flatMap((c) => [c.name, c.B?.name ?? c.name]).map((n) => bare(n).toLowerCase().replace(/^the /, '')))
@@ -474,6 +480,10 @@ function read(t: string, cond: C[]): Rule[] | null {
 	}
 	if ((m = /^While attached, (.+)$/i.exec(t))) {
 		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'attached' } }])
+		if (r) return r
+	}
+	if ((m = /^(.+?) while ~ is the active location$/i.exec(t))) {
+		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'active' } }])
 		if (r) return r
 	}
 	if ((m = /^(.+?) while in the staging area$/i.exec(t))) {

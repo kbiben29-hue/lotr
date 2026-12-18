@@ -2,7 +2,7 @@
 // Anything it doesn't understand becomes a `manual` step: the game shows the sentence and asks the
 // players to do it by hand with the card tools.
 import type { Stat } from '../data/data'
-import { amount, isCardName, isTrait, type Amount, type C, type Eff, type StatKey } from './constants'
+import { amount, canonTrait, isCardName, isTrait, type Amount, type C, type Eff, type StatKey } from './constants'
 import { readCost } from './costs'
 import { readGeneral } from './grammar'
 import { sentences } from './text'
@@ -42,6 +42,10 @@ export interface Filter {
 	not?: string
 	/** Not committed to the quest. */
 	notCommitted?: boolean
+	/** "with 0 [willpower]" */
+	statIs?: { stat: StatKey; n: number; op: '=' | '<=' | '>=' }
+	/** "non-[fellowship]" */
+	nonSphere?: string
 	/** "non-Burglar": without this trait. */
 	nonTrait?: string
 	/** Has poison on it. */
@@ -226,6 +230,13 @@ export type Step =
 	| { s: 'engageNext' }
 	/** "shuffle a Nazgûl enemy from the discard pile into the encounter deck" */
 	| { s: 'reshuffle'; f: Filter }
+	/** "shuffle 1 out of play Ringwraith into the encounter deck" (from the set-aside cards) */
+	| { s: 'shuffleAside'; name: string }
+	/** "Search the encounter deck and discard pile and add each Nazgûl enemy found to the staging area." */
+	| { s: 'fetchAll'; f: Filter }
+	/** Weather Hills: an enemy goes face down under this location, out of play / comes back when it leaves. */
+	| { s: 'tuck'; f: Filter }
+	| { s: 'untuck' }
 	/** Search the encounter deck, discard pile and victory display for a card by name and add it to the staging area. */
 	| { s: 'fetchNamed'; name: string }
 	| { s: 'advance'; n?: number; random?: boolean }
@@ -262,6 +273,10 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 			s = s.replace(re, ' ').replace(/\s+/g, ' ').trim()
 		}
 	}
+	strip(/\b(?:he|you|they) committed to (?:the|a) quest\b/, () => {
+		f.committed = true
+		f.ctl = 'you'
+	})
 	strip(/\b(?:controlled by|that) each player with a threat of (\d+) or higher(?: controls)?\b/, () => {
 		f.threatAtLeast = Number(/threat of (\d+)/.exec(s)![1])
 	})
@@ -309,6 +324,11 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		s = s.replace(/\b(ranged|sentinel) (?=character)/, '')
 	})
 	strip(/\bcurrently committed to (a|the) quest\b|\bcommitted to (a|the|that) quest\b|\bquesting\b/, () => (f.committed = true))
+	strip(/\bwith (\d+) \[(willpower|attack|defense|threat)\](?: or (less|fewer|more|greater))?/, () => {
+		const q = /\bwith (\d+) \[(willpower|attack|defense|threat)\](?: or (less|fewer|more|greater))?/.exec(s)!
+		f.statIs = { stat: STAT[q[2]] as StatKey, n: Number(q[1]), op: !q[3] ? '=' : /less|fewer/.test(q[3]) ? '<=' : '>=' }
+	})
+	strip(/\bnon-\[(\w+)\]\s?/, () => (f.nonSphere = /\bnon-\[(\w+)\]/.exec(s)![1].replace(/^./, (c) => c.toUpperCase())))
 	strip(/\b(?:that (?:is|are) )?not unconscious\b/, () => (f.ko = false))
 	strip(/\bunconscious\b/, () => (f.ko = true))
 	strip(/\bpoisoned\b/, () => (f.poisoned = true))
@@ -343,7 +363,7 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		else if (!w.split(' or ').every(isTrait)) return null
 		else f.trait = w
 				.split(' or ')
-				.map((x) => x[0].toUpperCase() + x.slice(1))
+				.map((x) => canonTrait(x) ?? x[0].toUpperCase() + x.slice(1))
 				.join('|')
 	}
 	void ctx
@@ -744,6 +764,12 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return []
 	}
 	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	// A Knife in the Dark
+	if ((m = /^(.+?) engages the first player and makes an immediate attack\.?$/i.exec(s)) && (m[1] === ctx.name || m[1].slice(0, 6) === ctx.name.slice(0, 6))) return [{ s: 'engage', to: { r: 'self' }, who: 'first' }, { s: 'immediateAttack', to: { r: 'self' }, who: 'first' }]
+	if (/^This effect cannot be canceled by the Ring-bearer's effect, or if The One Ring is exhausted\.?$/i.test(s)) return []
+	if ((m = /^place 1 (non-unique enemy) in play facedown under this location\.?$/i.exec(s))) return [{ s: 'tuck', f: filterOf('a ' + m[1], ctx) ?? { type: 'enemy', common: true } }]
+	if (/^While an enemy is under this location, it is out of play\.?$/i.test(s)) return []
+	if (/^return each enemy under it to the staging area face-up\.?$/i.test(s)) return [{ s: 'untuck' }]
 	// A Shadow of the Past (Hide tests)
 	if ((m = /^(?:Starting with the first player, )?(The first player|The engaged player|Each player|That player|You) makes? a Hide (\d+) test\.?$/i.exec(s))) {
 		const who: Who = /first/i.test(m[1]) ? 'first' : /each/i.test(m[1]) ? 'each' : /that/i.test(m[1]) ? 'that' : 'you'

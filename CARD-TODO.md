@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**36 of 272 jobs done. 1464 of 5244 cards (28%) need nothing more.**
+**37 of 272 jobs done. 1482 of 5244 cards (28%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (7/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (8/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -69,8 +69,8 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-the_lonely_mountain** ~~The Lonely Mountain (The Hobbit)~~
 - [x] **Q-the_battle_of_five_armies** ~~The Battle of Five Armies (The Hobbit)~~
 - [x] **Q-a_shadow_of_the_past** ~~A Shadow of the Past (The Lord of the Rings Standalone)~~
-- [ ] **Q-a_knife_in_the_dark** A Knife in the Dark (The Lord of the Rings Standalone) · 19
-- [ ] **Q-flight_to_the_ford** Flight to the Ford (The Lord of the Rings Standalone) · 34
+- [x] **Q-a_knife_in_the_dark** ~~A Knife in the Dark (The Lord of the Rings Standalone)~~
+- [ ] **Q-flight_to_the_ford** Flight to the Ford (The Lord of the Rings Standalone) · 31
 - [ ] **Q-the_ring_goes_south** The Ring Goes South (The Lord of the Rings Standalone) · 27
 - [ ] **Q-journey_in_the_dark** Journey in the Dark (The Lord of the Rings Standalone) · 19
 - [ ] **Q-breaking_of_the_fellowship** Breaking of the Fellowship (The Lord of the Rings Standalone) · 50
@@ -85,7 +85,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 38
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 29
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 26
-- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 44
+- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 43
 - [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 1
 
 ## 4. The decks on the start screen (0/8)
@@ -130,7 +130,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 43
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 23
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 30
-- [ ] **P-tactics-events-l-z** Tactics events L-Z · 34
+- [ ] **P-tactics-events-l-z** Tactics events L-Z · 33
 - [ ] **P-spirit-allies-a-k** Spirit allies A-K · 44
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 32
 - [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 26
@@ -144,7 +144,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-lore-events-a-k** Lore events A-K · 51
 - [ ] **P-lore-events-l-z** Lore events L-Z · 40
 - [ ] **P-neutral-allies-a-z** Neutral allies · 20
-- [ ] **P-neutral-attachments-a-z** Neutral attachments · 81
+- [ ] **P-neutral-attachments-a-z** Neutral attachments · 80
 - [ ] **P-neutral-events-a-z** Neutral events · 37
 - [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 43
 
@@ -165,7 +165,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_seventh_level** The Seventh Level (Khazad-dûm & Dwarrowdelf) · 23
 - [ ] **Q-flight_from_moria** Flight from Moria (Khazad-dûm & Dwarrowdelf) · 58
 - [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 31
-- [ ] **Q-road_to_rivendell** Road to Rivendell (Khazad-dûm & Dwarrowdelf) · 25
+- [ ] **Q-road_to_rivendell** Road to Rivendell (Khazad-dûm & Dwarrowdelf) · 24
 - [ ] **Q-the_watcher_in_the_water** The Watcher in the Water (Khazad-dûm & Dwarrowdelf) · 26
 - [ ] **Q-the_long_dark** The Long Dark (Khazad-dûm & Dwarrowdelf) · 36
 - [ ] **Q-foundations_of_stone** Foundations of Stone (Khazad-dûm & Dwarrowdelf) · 56
@@ -184,12 +184,12 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-into_fangorn** Into Fangorn (The Voice of Isengard & The Ring-maker) · 26
 - [ ] **Q-the_dunland_trap** The Dunland Trap (The Voice of Isengard & The Ring-maker) · 25
 - [ ] **Q-the_three_trials** The Three Trials (The Voice of Isengard & The Ring-maker) · 46
-- [ ] **Q-trouble_in_tharbad** Trouble in Tharbad (The Voice of Isengard & The Ring-maker) · 26
+- [ ] **Q-trouble_in_tharbad** Trouble in Tharbad (The Voice of Isengard & The Ring-maker) · 25
 - [ ] **Q-the_ninineilph** The Nîn-in-Eilph (The Voice of Isengard & The Ring-maker) · 28
 - [ ] **Q-celebrimbors_secret** Celebrimbor's Secret (The Voice of Isengard & The Ring-maker) · 43
 - [ ] **Q-the_antlered_crown** The Antlered Crown (The Voice of Isengard & The Ring-maker) · 30
 - [ ] **Q-intruders_in_chetwood** Intruders in Chetwood (The Lost Realm & Angmar Awakened) · 30
-- [ ] **Q-the_weather_hills** The Weather Hills (The Lost Realm & Angmar Awakened) · 25
+- [ ] **Q-the_weather_hills** The Weather Hills (The Lost Realm & Angmar Awakened) · 24
 - [ ] **Q-deadmens_dike** Deadmen's Dike (The Lost Realm & Angmar Awakened) · 28
 - [ ] **Q-the_wastes_of_eriador** The Wastes of Eriador (The Lost Realm & Angmar Awakened) · 29
 - [ ] **Q-escape_from_mount_gram** Escape from Mount Gram (The Lost Realm & Angmar Awakened) · 48
@@ -225,7 +225,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-mount_gundabad** Mount Gundabad (The Wilds of Rhovanion & Ered Mithrin) · 53
 - [ ] **Q-the_fate_of_wilderland** The Fate of Wilderland (The Wilds of Rhovanion & Ered Mithrin) · 11
 - [ ] **Q-the_river_running** The River Running (A Shadow in the East & The Vengeance of Mordor) · 19
-- [ ] **Q-danger_in_dorwinian** Danger in Dorwinian (A Shadow in the East & The Vengeance of Mordor) · 34
+- [ ] **Q-danger_in_dorwinian** Danger in Dorwinian (A Shadow in the East & The Vengeance of Mordor) · 33
 - [ ] **Q-temple_of_doom** Temple of Doom (A Shadow in the East & The Vengeance of Mordor) · 37
 - [ ] **Q-wrath_and_ruin** Wrath and Ruin (A Shadow in the East & The Vengeance of Mordor) · 22
 - [ ] **Q-the_city_of_ulfast** The City of Ulfast (A Shadow in the East & The Vengeance of Mordor) · 10
@@ -262,7 +262,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 38
 - [ ] **Q-alep_blood_in_the_isen** Blood in the Isen (ALeP - Children of Eorl & Oaths of the Rohirrim) · 40
 - [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 72
-- [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 135
+- [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 132
 - [ ] **Q-alep_the_siege_of_erebor** The Siege of Erebor (ALeP - Print on Demand) · 72
 - [ ] **Q-alep_the_hobbit** The Hobbit (ALeP - Print on Demand) · 113
 - [ ] **Q-alep_the_mirror_of_galadriel** The Mirror of Galadriel (ALeP - Print on Demand) · 74
@@ -302,7 +302,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-the_land_of_shadow** Campaign cards, boons and burdens: The Land of Shadow · 15
 - [ ] **C-the_mountain_of_fire** Campaign cards, boons and burdens: The Mountain of Fire · 27
 - [ ] **C-the_old_forest** Campaign cards, boons and burdens: The Old Forest · 3
-- [ ] **C-the_road_darkens** Campaign cards, boons and burdens: The Road Darkens · 23
+- [ ] **C-the_road_darkens** Campaign cards, boons and burdens: The Road Darkens · 22
 - [ ] **C-the_siege_of_annuminas** Campaign cards, boons and burdens: The Siege of Annuminas · 9
 - [ ] **C-the_treason_of_saruman** Campaign cards, boons and burdens: The Treason of Saruman · 23
 

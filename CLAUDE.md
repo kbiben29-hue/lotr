@@ -60,6 +60,13 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   phase, …” → `delay` step, run in `nextPhase()`), `Inst.blank` (text box blank for a round, skipped by `inForce()`), riddles
   (`riddleOf()` in text.ts keeps “Riddle:” out of the abilities; `reveal()` offers it, `asRiddle` / `riddleChain` / `riddleEnc`
   steps, `riddlesOff()`), `bagginsGone()` fires the `baggins` event for each [baggins] resource spent or discarded.
+  Flies and Spiders: `Inst.poison`, `Inst.ko` (unconscious; `poison` / `ko` / `poisonDamage` steps, `shuns()`, `midnight()`).
+  The Lonely Mountain: `stacked()` (treasures under it), `farEngaged()` (enemies in the staging area engaged with the
+  first player), `resetStage`, `spendOr`, `ire` steps. Five Armies: `mustDefend()`, `switchQuest`, `nightmareTaker()`.
+- Saga mechanics: the `hide` step reads every Hide modifier in play and fires the `hide` event (`Player.hidFail`,
+  condition `hidFail`); the Hide X keyword makes the revealing player test first (`reveal()`). Out of play cards
+  (`shuffleAside`), `fetchAll`, `tuck` / `untuck` (Weather Hills), `weakDefender()`. Accents: `canonTrait()` (Nazgûl).
+  Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
 - `src/ui/` — `Board.tsx` (table: quest row with encounter deck / quest / active location / staging area /

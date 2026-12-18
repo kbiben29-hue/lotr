@@ -267,7 +267,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 		if (k != null) return one(/your/i.test(m[3]) ? { s: 'discardTop', who: 'you', n: k } : { s: 'discardEnc', n: k })
 	}
 	if ((m = new RegExp(`^discard (?:the top ${NW} cards?|the top card) of each player's deck$`, 'i').exec(t))) return one({ s: 'discardTop', who: 'each', n: m[1] ? val(m[1]) ?? 1 : 1 })
-	if ((m = new RegExp(`^(?:shuffle the encounter discard pile into the encounter deck and )?discard cards from (?:the top of )?(?:the encounter deck|the top) until ${NW} (.+?) (?:is|are) discarded(?:,? (?:and|then) (.+))?$`, 'i').exec(t))) {
+	if ((m = new RegExp(`^(?:shuffle the encounter discard pile into the encounter deck and )?discard cards from (?:the top of )?(?:the encounter deck|the top) until ${NW} (.+?) (?:is|are|has|have)(?: been)? discarded(?:,? (?:and|then) (.+))?$`, 'i').exec(t))) {
 		const f = what(m[2].replace(/ies\b/, 'y').replace(/s$/, ''))
 		k = val(m[1])
 		if (!f || k == null) return null
@@ -290,6 +290,12 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if (/^resolve this card's "?'?when revealed'?"? effects?$/i.test(t)) return one({ s: 'asRevealed' })
 
 	// ── searching ──
+	if ((m = /^shuffle (?:1|one|an?) out of play (.+?) into the encounter deck$/i.exec(t))) return one({ s: 'shuffleAside', name: m[1] })
+	if ((m = /^search the encounter deck and discard pile and add each (.+?) found to the staging area$/i.exec(t))) {
+		const f = what(m[1])
+		return f && one({ s: 'fetchAll', f })
+	}
+	if ((m = new RegExp(`^discard ${NW} resource tokens? (?:here|from (?:this|~)(?: card| location)?)$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'token', what: 'res', to: { r: 'self' }, n: neg(k, true) })
 	t = t.replace(/^(search (?:your|his) deck .+?),? (?:and )?then shuffle (?:your|his) deck$/i, '$1')
 	if ((m = /^choose (?:1|one|an?) (.+?) (?:in|from) the (?:encounter )?discard pile and (?:add|put) it (?:in)?to the staging area$/i.exec(t))) {
 		const f = what(m[1])
@@ -448,7 +454,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 			const f = q[2].split(' or ').length > 1 ? null : filter('a ' + q[2].replace(/ies$/i, 'y').replace(/s$/i, ''))
 			return f && [{ s: 'found', to: /^reveal/i.test(q[1]) ? 'reveal' : 'staging', f }]
 		}
-		if (/^put (?:that|the discarded) (?:card|enemy) into play engaged with (?:you|the first player|that player)$|^put it into play engaged with you$/i.test(s)) return [{ s: 'found', to: 'engaged' }]
+		if (/^put (?:that|the discarded|each) (?:card|enemy)(?: discarded (?:by this effect|this way|by ~ effect))? into play engaged with (?:you|the first player|that player)$|^put it into play engaged with you$/i.test(s)) return [{ s: 'found', to: 'engaged', ...(/each enemy/i.test(s) ? { f: { type: 'enemy' } } : {}) }]
 		if (/^reveal (?:that|the discarded) (?:card|enemy|location|treachery)$/i.test(s)) return [{ s: 'found', to: 'reveal' }]
 		return null
 	}
