@@ -499,9 +499,9 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if ((m = /^the (.+?) cards? gains? (surge|doomed \d+)$/i.exec(t)) && isCardName(m[1])) return one({ type: 'card', name: m[1] }, [{ e: 'kw', kw: m[2][0].toUpperCase() + m[2].slice(1) }])
 	if ((m = /^(?:each player|players) cannot commit more than (\d+) characters to (?:the|a) quest$/i.exec(t))) return one('players', [{ e: 'commitMax', n: Number(m[1]) }])
 	if ((m = /^reveal (\d+) additional encounter cards? per player during the staging step$/i.exec(t))) return one('players', [{ e: 'extra', what: 'reveal', n: Number(m[1]), per: true }])
-	if ((m = /^no more than (\d+(?:\[pp\]| per player)?) progress(?: tokens?)? can be placed (?:on (?:this stage|this quest(?: stage| card)?|~)|here) (?:each|per|this) round$/i.exec(t))) {
+	if ((m = /^no more than (\d+(?:\[pp\]| per player)?) progress(?: tokens?)? can be placed (?:on (?:this stage|this quest(?: stage| card)?|~|(the current quest))|here) (?:each|per|this) round$/i.exec(t))) {
 		const n = amount(m[1])
-		return n && one('self', [{ e: 'cap', n }])
+		return n && one(m[2] ? 'quest' : 'self', [{ e: 'cap', n }])
 	}
 	if (/^(?:immediately )?advance to the next (?:quest )?stage$/i.test(t)) return cond.length ? one('players', [{ e: 'advance' }]) : null
 	// what your opponents on the table can't do

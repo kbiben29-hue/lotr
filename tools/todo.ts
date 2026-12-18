@@ -76,6 +76,10 @@ const LIVE_KEYWORDS = /^(surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
+	// engine.ts: the undefended prompt, riddlesOff(), the riddle step
+	[/^damage from undefended attacks made by .+ must be placed on .+\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^all riddle effects are ignored\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^when answering a riddle, spend 1 \[baggins\] resource to discard an additional player card from the top of your deck\.?$/i, () => true],
 	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
 	[/^limit 1 cop(y|ies) of .+ in play\.?$/i, () => true],
 	[/use resources from (\d|three|two) different heroes/i, () => true],

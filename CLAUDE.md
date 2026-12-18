@@ -56,6 +56,10 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   `src/engine/rules.ts` applies them: `statBonus`, `forbidden(g, act, uid)`, `barred(g, act, p)`, `holds`, `cap`, `mills`….
 - Several quest stages at once (Five Armies, the riddle area): extra stages are Quest cards in the staging area (`isExtraStage`).
   `g.tally` counts what happened, for “if no … this way”. Mechanics: `sack`, `riddle`, `burgle`, `hide` steps; tests in `mechanics.test.ts`.
+- Hobbit mechanics: `g.active2` (Dark Passages: a second active location, `dropActive()`), `g.delayed` (“at the end of the quest
+  phase, …” → `delay` step, run in `nextPhase()`), `Inst.blank` (text box blank for a round, skipped by `inForce()`), riddles
+  (`riddleOf()` in text.ts keeps “Riddle:” out of the abilities; `reveal()` offers it, `asRiddle` / `riddleChain` / `riddleEnc`
+  steps, `riddlesOff()`), `bagginsGone()` fires the `baggins` event for each [baggins] resource spent or discarded.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
 - `src/ui/` — `Board.tsx` (table: quest row with encounter deck / quest / active location / staging area /

@@ -69,7 +69,7 @@ export type Step =
 	| { s: 'draw'; who: Who; n: Amt }
 	| { s: 'threat'; who: Who; n: Amt }
 	| { s: 'resource'; to: Ref; n: Amt }
-	| { s: 'damage'; to: Ref; n: Amt; alt?: Amt }
+	| { s: 'damage'; to: Ref; n: Amt; alt?: Amt; /** Less by what was spent on the `cut` step before it. */ cut?: boolean }
 	| { s: 'heal'; to: Ref; n: Amt | 'all' }
 	| { s: 'ready'; to: Ref }
 	| { s: 'exhaust'; to: Ref; alt?: number }
@@ -135,6 +135,14 @@ export type Step =
 	| { s: 'addSet'; f: Filter }
 	/** "Riddle: the first player names a card type and cost, shuffles his deck, then discards the top 3 cards." */
 	| { s: 'riddle'; on: Attr[]; top: number }
+	/** "The first player must choose to answer the riddle on this card." */
+	| { s: 'asRiddle' }
+	/** "If he finds at least 1 match, discard cards from the encounter deck until another card with a riddle is discarded. Then, answer that riddle." */
+	| { s: 'riddleChain' }
+	/** "names a card type and then discards the top 3 cards of the encounter deck. For each of those cards that does not match …, remove 1 progress token from stage 2." */
+	| { s: 'riddleEnc'; top: number }
+	/** "The first player may spend up to 3 [baggins] resources to reduce the damage dealt … by 1 for each": the next damage step is smaller. */
+	| { s: 'cut'; max: number; sphere: string }
 	| { s: 'burgle' }
 	/** More quest stages in play beside the current one. */
 	| { s: 'stagesIn'; ns: number[]; leave?: boolean; riddle?: boolean }
@@ -570,6 +578,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		const on = (['type', 'cost', 'sphere', 'title', 'trait'] as const).filter((x) => new RegExp(`\\b${x}\\b`, 'i').test(rid[2]))
 		return [...(rid[1].trim() ? parseEffect(rid[1], ctx) : []), { s: 'riddle', on, top: Number(rid[3] ?? 1) }, ...(rid[4].trim() ? parseEffect(rid[4], ctx) : [])]
 	}
+	if (/!/.test(ctx.name)) t = t.split(ctx.name).join('this card')
 	const out: Step[] = []
 	// "(choose 1): draw 3 cards, deal 4 damage to 1 enemy in play, or reduce your threat by 5."
 	const ch = /^\(?choose (?:1|one)\)?:?\s*(.+?)\.?$/i.exec(t.trim())
@@ -664,8 +673,26 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		a.second = true
 		return []
 	}
+	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	if (/^If he finds at least 1 match, discard cards from the encounter deck until another card with a riddle is discarded\.?$/i.test(s)) return [{ s: 'riddleChain' }]
+	if (/^Then,? answer that riddle\.?$/i.test(s) && flat(out).some((x) => x.s === 'riddleChain')) return []
+	if ((m = /^The first player names a card type and then discards the top (\d+) cards of the encounter deck\.?$/i.exec(s))) return [{ s: 'riddleEnc', top: Number(m[1]) }]
+	if (/^For each of those cards that does not match the named type, remove 1 progress token from stage 2\.?$/i.test(s) && flat(out).some((x) => x.s === 'riddleEnc')) return []
+	// "Deal 3 damage to each ready character. The first player may spend up to 3 [baggins] resources to reduce the damage dealt to each character by 1 for each [baggins] resource spent."
+	if ((m = /^The first player may spend up to (\d+) \[(\w+)\] resources to reduce the damage dealt to each character by 1 for each \[\w+\] resource spent\.?$/i.exec(s))) {
+		const d = out[out.length - 1]
+		if (!d || d.s !== 'damage') return null
+		out.pop()
+		return [{ s: 'cut', max: Number(m[1]), sphere: m[2][0].toUpperCase() + m[2].slice(1) }, { ...d, cut: true }]
+	}
+	// "Discard 2 resources from Bilbo Baggins's resource pool, or Gollum makes an attack against Bilbo Baggins."
+	if ((m = /^((?!If |When |While |After |Each |For )[^,]+), or ([^,]+?)\.?$/.exec(s))) {
+		const a = parseSentence(m[1], ctx)
+		const b = parseSentence(m[2][0].toUpperCase() + m[2].slice(1), ctx)
+		if (a && b && ![...a, ...b].some((x) => x.s === 'manual')) return [{ s: 'options', labels: [m[1], m[2]], opts: [a, b] }]
+	}
 	if ((m = /^Starting with the first player, (.+)$/i.exec(s))) return parseSentence(m[1][0].toUpperCase() + m[1].slice(1), ctx)
-	if ((m = /^At the end of the (resource|planning|quest|travel|encounter|combat|refresh) phase, (.+)$/i.exec(s))) {
+	if ((m = /^At the end of the (resource|planning|quest|travel|encounter|combat|refresh) phase, (.+)$/i.exec(s)) || ((m = /^(.+?) at the end of the (resource|planning|quest|travel|encounter|combat|refresh) phase\.?$/i.exec(s)) && (m = [m[0], m[2], m[1]] as unknown as RegExpExecArray))) {
 		const st = parseSentence(m[2][0].toUpperCase() + m[2].slice(1), ctx)
 		return st && !st.some((x) => x.s === 'manual') ? [{ s: 'delay', at: m[1].toLowerCase(), steps: st }] : null
 	}

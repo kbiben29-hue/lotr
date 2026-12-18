@@ -168,6 +168,8 @@ export interface Game {
 	active2?: number | null
 	/** "At the end of the quest phase, …": effects waiting for the end of a phase. */
 	delayed?: { at: string; job: Job }[]
+	/** Matches found by the last riddle answered. */
+	lastRiddle?: number
 	/** Cards the player just discarded from his hand (for "the cards he discarded"). */
 	discarded?: string[]
 	/** A side quest chosen as this round's quest (none = the main quest). */

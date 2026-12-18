@@ -36,7 +36,9 @@ export type Ev =
 	| { k: 'attacks'; uid: number; after: boolean; player: number }
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
 	| { k: 'undefended'; uid: number; player: number }
-	| { k: 'shadowDealt' | 'shadowNone'; uid: number }
+	| { k: 'shadowDealt' | 'shadowNone'; uid: number; riddle?: boolean }
+	/** A [baggins] resource was spent or discarded (one event each). */
+	| { k: 'baggins' }
 	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean }
 	/** A "When Revealed" effect was cancelled. */
 	| { k: 'canceled'; id: string }
@@ -69,6 +71,8 @@ export interface Trig {
 	phase?: string
 	/** "an enemy with an engagement cost higher than your threat". */
 	above?: boolean
+	/** "dealt a shadow card with a riddle". */
+	riddle?: boolean
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -115,7 +119,7 @@ const T: [RegExp, Make][] = [
 	[/^placing progress (?:from|as the result of) questing successfully$/, () => [{ k: 'progress', quest: true }]],
 	// quest stages and time
 	[/^(~|this stage|this quest|this quest card|this side quest) is (?:defeated|completed)$|^(?:the players defeat|you defeat|defeating) (this stage|this quest)$/, () => [{ k: 'stageDone', who: 'self' }]],
-	[/^(?:quest )?stage (\d+)[ab]? is revealed$|^the players advance to (?:quest )?stage (\d+)[ab]?$/, (m) => [{ k: 'stageNew', n: Number(m[1] ?? m[2]) }]],
+	[/^(?:quest )?stage (\d+)[ab]? is revealed$|^(?:the )?players advance to (?:quest )?stage (\d+)[ab]?$/, (m) => [{ k: 'stageNew', n: Number(m[1] ?? m[2]) }]],
 	[/^(?:this stage is revealed|(~|this quest|this stage) (?:becomes|is chosen as) the current quest)$/, () => [{ k: 'stageNew', who: 'self' }]],
 	[/^the players advance to a (?:new )?quest stage$/, () => [{ k: 'stageNew' }]],
 	[/^the last time (?:counter|token) is removed from (.+)$/, (m) => [{ k: 'timeUp', who: W(m[1]) }]],
@@ -147,6 +151,9 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is attacked$/, (m) => [{ k: 'attacker', foe: W(m[1]) }]],
 	[/^the player who controls ~ lets an attack go undefended$/, () => [{ k: 'undefended', p: 'you' }]],
 	[/^(.+?) is dealt (?:a|any) shadow cards?( with no (?:shadow )?effect)?$/, (m) => [{ k: m[2] ? 'shadowNone' : 'shadowDealt', who: W(m[1]) }]],
+	[/^(.+?) is dealt a shadow card with a riddle$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), riddle: true }]],
+	[/^each time an? \[baggins\] resource is spent or discarded$/, () => [{ k: 'baggins' }]],
+	[/^(.+?) takes damage from an attack made by (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W(m[2]) }]],
 	// engagement
 	[/^you engage (.+?) with an? (?:engagement cost higher|higher engagement cost) than your threat$/, (m) => [{ k: 'engaged', p: 'you', who: W(m[1]), above: true }]],
 	[new RegExp(`^${PLAYER} (optionally )?engaged? (.+)$`), (m) => [{ k: 'engaged', p: playerOf(m[1]), who: W(m[3]), optional: !!m[2] || undefined }]],
@@ -293,6 +300,8 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return !x.quest || ev.uid === L.quest()
 		case 'damaged':
 			return !x.undefended || !!ev.undefended
+		case 'shadowDealt':
+			return !x.riddle || !!ev.riddle
 		case 'engaged':
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
 		case 'threatUp':

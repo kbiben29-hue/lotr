@@ -67,7 +67,13 @@ const COST = new RegExp(`^((?:Exhaust|Spend|Pay|Discard|Raise your threat|Return
 
 const cache = new Map<string, Ability[]>()
 /** "Burgle: …" only counts during a burgle attempt (the engine's `burgle` step reads it itself). */
-const noBurgle = (t?: string) => t?.replace(/\b(?:<b>)?Burgle:?(?:<\/b>)?:? The first player.*$/s, '')
+const noBurgle = (t?: string) => t?.replace(/\b(?:<b>)?Burgle:?(?:<\/b>)?:? The first player.*$/s, '').replace(RIDDLE, '')
+/** "Riddle: The first player names …": answered when the card is revealed (the engine's `riddle` step), not an ability. */
+const RIDDLE = /\s*\bRiddle:\s*(?:The|THe) first player names.*$/is
+export function riddleOf(text?: string): string | null {
+	const m = RIDDLE.exec(plain(text))
+	return m ? m[0].trim().replace(/^Riddle:\s*THe/, 'Riddle: The') : null
+}
 export function abilities(text?: string, shadow?: string): Ability[] {
 	const key = (text ?? '') + '\u0000' + (shadow ?? '')
 	const hit = cache.get(key)
@@ -147,6 +153,17 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				out.push({ kind: 'passive', body, raw })
 				return
 			}
+			// "Action: When answering a riddle, spend 1 [baggins] resource to …" only happens during a riddle (the `riddle` step)
+			if (kind === 'action' && /^When answering a riddle,/i.test(body)) {
+				out.push({ kind: 'passive', body, raw })
+				return
+			}
+			// "Forced: If Wild Wargs is dealt a shadow card with a riddle, it gets +2 [attack]."
+			const dealt = kind === 'forced' && /^If ([^,"]+? is dealt a shadow card with a riddle),\s*(.*)$/i.exec(body)
+			if (dealt) {
+				out.push({ kind: 'forced', timing: 'After ' + dealt[1], body: dealt[2], raw })
+				return
+			}
 			const a: Ability = { kind, body, raw }
 			if (k === 'last gasp') a.timing = 'When this enemy is destroyed'
 			if (k === 'resolution') a.timing = 'When this stage is defeated'
@@ -157,7 +174,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				a.body = a.body.replace(lim[0], '').trim()
 			}
 			if ((kind === 'response' || kind === 'forced') && !a.timing) {
-				const tm = /^((?:After|When|At the (?:beginning|start|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
+				const tm = /^((?:After|When|Each time|At the (?:beginning|start|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
 				const bare = /^(At the (?:beginning|start|end) of (?:the|each) (?:round|(?:resource|planning|quest|travel|encounter|combat|refresh) phase)) (?=[a-z])(.*)$/i.exec(a.body)
 				// "If X is the active location at the end of the quest phase, …" / "Return it to the staging area at the end of the combat phase."
 				const late = /^((?:(?!\. ).)*?),? at the (end|beginning) of (?:the|each|any) (round|(?:quest|combat|encounter|planning|travel|refresh|resource) phase)(.*)$/i.exec(a.body)

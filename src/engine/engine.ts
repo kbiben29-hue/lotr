@@ -8,7 +8,7 @@ import { condition, readAttach, readConstant, readPlayIf, type Amount, type C, t
 import * as R from './rules'
 import { shuffle, pick } from './rng'
 import { triggersOf, trigMatches, type Ev, type Look, type TimeOf } from './triggers'
-import { abilities, keywordsIn, plain, sentences, type Ability } from './text'
+import { abilities, keywordsIn, plain, riddleOf, sentences, type Ability } from './text'
 import type { Game, Inst, Intent, Job, ManualOp, Phase, Player, Prompt, SysJob, Zone } from './types'
 
 export interface GameSetup {
@@ -416,7 +416,7 @@ function startQuestDeck(g: Game) {
 }
 /** The part of a quest's Setup text that the prepared scenario list doesn't already cover. */
 export function setupLeft(setup: string): string {
-	const DONE = /^(?:then,? )?(?:search the encounter deck for|shuffle|remove .+ (?:into an? .+ deck|and set (?:it|them) aside)|set (?:.+ )?aside|add .+ to the staging area|make .+ the active location|remove .+ from the (?:encounter deck|game)|place .+ (?:in|into) the staging area|put .+ into play|each player (?:searches|puts|takes|adds) .+ (?:into play|set aside)|.+ (?:is|are) set aside|reveal and make .+ the active location|reveal (?:1|a|one) cop(?:y|ies) of .+ and (?:make it the active location|add (?:it|them) to the staging area)|(?:the )?first player takes control of|the players? (?:start|begins?) the game|players cannot|choose a player to be the first player)/i
+	const DONE = /^(?:then,? )?(?:search the encounter deck for|shuffle|remove .+ (?:into an? .+ deck|and set (?:it|them) aside)|set (?:.+ )?aside|add .+ to the staging area|make .+ the active location|remove .+ from the (?:encounter deck|game)|place .+ (?:in|into) the staging area|put .+ into play|each player (?:searches|puts|takes|adds) .+ (?:into play|set aside)|.+ (?:is|are) set aside|reveal and make .+ the active location|reveal (?:1|a|one) cop(?:y|ies) of .+ and (?:make it the active location|add (?:it|them) to the staging area)|(?:the )?first player takes control of|place .+ in the riddle area|the players? (?:start|begins?) the game|players cannot|choose a player to be the first player)/i
 	return sentences(setup)
 		.filter((x) => !DONE.test(x.trim()))
 		.join(' ')
@@ -726,7 +726,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'damage': {
 			const us = refs(g, s.to, job, key, 'deal damage to')
 			if (!us) return 'wait'
-			const k = und && s.alt != null ? numberNow(g, s.alt, job) : s.n
+			const k = Math.max(0, (und && s.alt != null ? numberNow(g, s.alt, job) : s.n) - (s.cut ? Number(job.asked?.[`cut`] ?? 0) : 0))
 			for (const u of us) dealDamage(g, u, k, job.title, job.src != null ? [job.src] : [])
 			job.that = us
 			checkDeaths(g)
@@ -816,6 +816,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				const k = Math.min(left, h.res)
 				h.res -= k
 				left -= k
+				if (k && sideDef(g, h.uid).sphere === 'Baggins') bagginsGone(g, k)
 				if (k) log(g, `${nameOf(g, h.uid)} spends ${k} resource${k === 1 ? '' : 's'}.`)
 			}
 			return 'ok'
@@ -876,6 +877,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					const x = Math.min(Number(job.asked[k2]) || 0, most)
 					if (x) {
 						b.res -= x
+						bagginsGone(g, x)
 						k -= x
 						log(g, `Bilbo Baggins spends ${x} resource${x === 1 ? '' : 's'}: ${k} encounter card${k === 1 ? '' : 's'} revealed.`)
 					}
@@ -1103,9 +1105,21 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'riddle': {
 			const area = extraStages(g).find((i) => riddleStage(g, i.uid))
-			if (!area) return 'ok'
+			if (!area || riddlesOff(g)) return 'ok'
 			const p = g.first
 			const P = g.players[p]
+			// Bilbo's Magic Ring: "When answering a riddle, spend 1 [baggins] resource to discard an additional player card from the top of your deck."
+			const ring = Object.values(g.inst).find((i) => /^When answering a riddle, spend 1 \[baggins\] resource to discard an additional/i.test(plain(sideDef(g, i.uid).text).replace(/^Action:\s*/i, '')))
+			const bilbo = ring && Object.values(g.inst).find((i) => bareName(nameOf(g, i.uid)) === bareName('Bilbo Baggins') && i.res > 0)
+			if (bilbo && job.picks[key] && job.asked?.[`${key}:ring`] == null) {
+				g.queue.push({ kind: 'ask', title: "Bilbo's Magic Ring", text: `Spend [baggins] resources from Bilbo Baggins to discard more cards for this riddle (${s.top} now)?`, player: p, key: `${key}:ring`, options: Array.from({ length: bilbo.res + 1 }, (_, x) => (x ? `Spend ${x}: discard ${s.top + x}` : `Spend none`)) })
+				return 'wait'
+			}
+			const more = bilbo ? Math.min(Number(job.asked?.[`${key}:ring`] ?? 0), bilbo.res) : 0
+			if (bilbo && more) {
+				bilbo.res -= more
+				bagginsGone(g, more)
+			}
 			const same = (a: string, b: string) => s.on.every((x) => attrMatch(x, a, b))
 			if (!job.picks[key]) {
 				const seen: string[] = []
@@ -1116,15 +1130,72 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				}
 			}
 			const named = g.found?.[0]
-			const top = P.deck.splice(0, s.top)
+			const top = P.deck.splice(0, s.top + more)
 			P.discard.push(...top)
 			const hits = named ? top.filter((id) => same(id, named)).length : 0
+			g.lastRiddle = hits
 			log(g, `Riddle: ${top.map((id) => card(id).name).join(', ') || 'no cards'} – ${hits} match${hits === 1 ? '' : 'es'}.`)
 			if (hits) {
 				riddling = true
 				addProgress(g, area.uid, hits)
 				riddling = false
 			} else fire(g, { k: 'riddleFail' })
+			return 'ok'
+		}
+		case 'asRiddle': {
+			const r = job.srcId ? riddleOf(card(job.srcId).text) : null
+			if (r) job.steps.splice(job.i + 1, 0, ...parseEffect(r, { name: card(job.srcId!).name, players: active(g).length }))
+			return 'ok'
+		}
+		case 'riddleChain': {
+			if (!g.lastRiddle || riddlesOff(g)) return 'ok'
+			while (g.encounter.length) {
+				const id = g.encounter.shift()!
+				milled(g, id)
+				const r = riddleOf(card(id).text)
+				if (!r) continue
+				log(g, `Another riddle: ${card(id).name}.`)
+				job.steps.splice(job.i + 1, 0, ...parseEffect(r, { name: card(id).name, players: active(g).length }))
+				break
+			}
+			return 'ok'
+		}
+		case 'riddleEnc': {
+			const area = extraStages(g).find((i) => riddleStage(g, i.uid))
+			const TYPES = ['Enemy', 'Location', 'Treachery', 'Objective']
+			if (job.asked?.[key] == null) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `Name a card type: the top ${s.top} cards of the encounter deck are discarded, and stage 2 loses 1 progress for each that is not that type.`, player: g.first, key, options: TYPES })
+				return 'wait'
+			}
+			const named = TYPES[Number(job.asked[key]) || 0]
+			const top = g.encounter.splice(0, s.top)
+			for (const id of top) milled(g, id)
+			const miss = top.filter((id) => !card(id).type.includes(named)).length
+			log(g, `Named ${named}: ${top.map((id) => card(id).name).join(', ') || 'no cards'} – ${miss} miss${miss === 1 ? '' : 'es'}.`)
+			if (area && miss) {
+				const k = Math.min(miss, g.inst[area.uid].progress)
+				g.inst[area.uid].progress -= k
+				if (k) log(g, `${nameOf(g, area.uid)} loses ${k} progress.`)
+			}
+			return 'ok'
+		}
+		case 'cut': {
+			const purse2 = Object.values(g.inst).filter((i) => i.ctl != null && isHero(g, i.uid) && sideDef(g, i.uid).sphere === s.sphere && i.res > 0)
+			const have = purse2.reduce((t, i) => t + i.res, 0)
+			const most = Math.min(s.max, have)
+			if (!most) return 'ok'
+			if (job.asked?.cut == null) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `Spend up to ${most} [${s.sphere.toLowerCase()}] resources to reduce the damage by 1 each?`, player: g.first, key: 'cut', options: Array.from({ length: most + 1 }, (_, x) => (x ? `Spend ${x}` : 'Spend none')) })
+				return 'wait'
+			}
+			let left = Math.min(Number(job.asked.cut) || 0, most)
+			job.asked.cut = left
+			for (const h of purse2) {
+				const k = Math.min(left, h.res)
+				h.res -= k
+				left -= k
+			}
+			if (job.asked.cut) bagginsGone(g, Number(job.asked.cut))
 			return 'ok'
 		}
 		case 'burgle': {
@@ -1386,6 +1457,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				else {
 					const was = i[s.what]
 					i[s.what] = Math.max(0, was + s.n)
+					if (s.what === 'res' && i.res < was && sideDef(g, u).sphere === 'Baggins') bagginsGone(g, was - i.res)
 					if (i[s.what] !== was) log(g, `${nameOf(g, u)}: ${i[s.what] > was ? '+' : ''}${i[s.what] - was} ${s.what === 'res' ? 'resource' : 'progress'}.`)
 					if (s.what === 'res' && was && !i.res && hasKw(g, u, 'Time')) fire(g, { k: 'timeUp', uid: u })
 				}
@@ -1791,6 +1863,12 @@ function toStaging(g: Game, uid: number) {
 	dropActive(g, uid)
 	log(g, `${nameOf(g, uid)} goes to the staging area.`)
 }
+/** "All riddle effects are ignored." (stage 3 of Dungeons Deep and Caverns Dim) */
+const riddlesOff = (g: Game) => Object.values(g.inst).some((i) => (i.zone !== 'quest' || i.side === 'B') && /All riddle effects are ignored/i.test(plain(sideDef(g, i.uid).text)))
+/** [baggins] resources spent or discarded: "Each time a [baggins] resource is spent or discarded, …" */
+function bagginsGone(g: Game, k: number) {
+	for (let x = 0; x < k; x++) fire(g, { k: 'baggins' })
+}
 /** An active location is gone: a second active location (Dark Passages) becomes the only one. */
 function dropActive(g: Game, uid: number) {
 	if (g.active2 === uid) g.active2 = null
@@ -1894,7 +1972,7 @@ function dealShadow(g: Game, uid: number) {
 		return
 	}
 	g.inst[uid].shadows.push(id)
-	fire(g, { k: 'shadowDealt', uid })
+	fire(g, { k: 'shadowDealt', uid, ...(riddleOf(card(id).text) && !riddlesOff(g) ? { riddle: true } : {}) })
 }
 
 /** Reveals one encounter card. */
@@ -1923,6 +2001,9 @@ function reveal(g: Game, p: number) {
 	if (doom) for (const q of active(g)) raiseThreat(g, q, doom, `Doomed: ${c.name}`)
 	for (const a of abilities(c.text)) if (a.kind === 'whenRevealed') jobs.push({ ...effJob(g, `When Revealed: ${c.name}`, a.body, uid, p, { srcId: id }), fx: 'wr' })
 	if (jobs.length && !/cannot be canceled/i.test(plain(c.text))) jobs.unshift(...collect(g, { k: 'wr', id, player: p, ...(uid != null ? { uid } : {}) }))
+	// "Riddle: …": the first player may answer it when the card is revealed ("must" cards answer it in their own effect)
+	const rid = riddleOf(c.text)
+	if (rid && !/must choose to answer the riddle on this card/i.test(plain(c.text)) && extraStages(g).some((i) => riddleStage(g, i.uid)) && !riddlesOff(g)) jobs.push({ title: `Riddle: ${c.name}`, steps: [{ s: 'if', cond: `__may:answer the riddle on ${c.name}`, then: parseEffect(rid, { name: c.name, players: active(g).length }) }], i: 0, src: null, srcId: id, player: g.first, that: [], picks: {} })
 	if (kws.some((k) => /^surge$/i.test(k)) || (uid != null && g.inst[uid] ? hasKw(g, uid, 'Surge') : uid == null && R.asIf(g, id, p, (u) => R.kwGains(g, u).gain.includes('Surge')))) {
 		log(g, `${c.name} has surge.`)
 		jobs.push(sys({ k: 'reveal', player: p }, p))
@@ -2347,7 +2428,14 @@ function sysJob(g: Game, k: SysJob) {
 				dealDamage(g, k.defender, dmg, 'attack', [k.enemy])
 				checkDeaths(g, [k.enemy])
 			} else if (k.defender == null) {
-				const hs = heroes(g, k.player).map((h) => h.uid)
+				let hs = heroes(g, k.player).map((h) => h.uid)
+				// "Damage from undefended attacks made by Gollum must be placed on Bilbo Baggins."
+				for (const i of Object.values(g.inst)) {
+					const m = (i.zone !== 'quest' || i.side === 'B') && /Damage from undefended attacks made by (.+?) must be placed on (.+?)\./i.exec(plain(sideDef(g, i.uid).text))
+					if (!m || bareName(m[1]) !== bareName(nameOf(g, k.enemy))) continue
+					const to = Object.values(g.inst).filter((x) => isCharacter(g, x.uid) && bareName(nameOf(g, x.uid)) === bareName(m[2])).map((x) => x.uid)
+					if (to.length) hs = to
+				}
 				if (hs.length) g.queue.push({ kind: 'undefended', player: k.player, enemy: k.enemy, dmg: atk, options: hs })
 			}
 			g.fight = undefined

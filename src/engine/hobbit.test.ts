@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { CARDS, starterDeck } from '../data/data'
 import { parseEffect, type Step } from './dsl'
 import { newGame, runJobs, tryApply } from './engine'
+import { botMove } from './bot'
 import { amount, readConstant } from './constants'
 import * as R from './rules'
 import type { Game, Inst, Job } from './types'
@@ -152,4 +153,96 @@ test('Front Porch: a blank text box stops its rules for the round', () => {
 	assert.equal(R.forbidden(g, 'beAttacked', gob), true)
 	g.inst[fp].blank = g.round
 	assert.equal(R.forbidden(g, 'beAttacked', gob), false)
+})
+
+// ───────── Dungeons Deep and Caverns Dim ─────────
+const riddleGame = (): Game => {
+	let g = newGame({ seed: 4, scenario: 'Q0A.3', mode: 'normal', players: [{ name: 'P1', deck: starterDeck('coreLeadership') }] })
+	for (let k = 0; k < 200 && !(g.phase === 'planning' && !g.queue.length); k++) {
+		const it = botMove(g)
+		if (!it) break
+		g = answer(g, it)
+	}
+	g.queue = []
+	g.jobs = []
+	return g
+}
+const playOut = (g: Game, max = 30): Game => {
+	for (let k = 0; k < max && g.queue.length; k++) {
+		const q = g.queue[0]
+		const it = q.kind === 'ask' ? { t: 'answer' as const, yes: true, pick: 0 } : q.kind === 'search' ? { t: 'search' as const, picks: [0] } : q.kind === 'choose' ? { t: 'choose' as const, uids: q.options.slice(0, 1) } : q.kind === 'manual' ? { t: 'manualDone' as const } : null
+		if (!it) break
+		g = answer(g, it)
+	}
+	return g
+}
+
+test('riddles: read apart from the abilities, answered from the card, ignored on stage 3', async () => {
+	const { abilities, riddleOf } = await import('./text')
+	const pocket = CARDS[idOf("What's In My Pocket?")]
+	assert.match(riddleOf(pocket.text) ?? '', /^Riddle: The first player names a sphere and cost/)
+	assert.ok(!abilities(pocket.text).some((a) => /Riddle:/.test(a.body)))
+	assert.deepEqual(read('The first player must choose to answer the riddle on this card. This effect cannot be canceled.').map((s) => s.s), ['asRiddle'])
+	const likes = read('The first player must choose to answer the riddle on this card. If he finds at least 1 match, discard cards from the encounter deck until another card with a riddle is discarded. Then, answer that riddle.')
+	assert.deepEqual(likes.map((s) => s.s), ['asRiddle', 'riddleChain'])
+	assert.deepEqual(read('Discard 2 resources from Bilbo Baggins\'s resource pool, or Gollum makes an attack against Bilbo Baggins.').map((s) => s.s), ['options'])
+	assert.deepEqual(read('Deal attacking enemy 2 additional shadow cards for this attack.'), [{ s: 'extraShadow', to: { r: 'attacker' }, n: 2 }])
+	assert.deepEqual(read('Return all Creature enemies to the staging area at the end of the combat phase.').map((s) => s.s), ['delay'])
+	assert.deepEqual(read('Attach We Hates It! to Gollum.', 'We Hates It!'), [{ s: 'attachSelf', to: { r: 'named', name: 'Gollum' } }])
+	assert.deepEqual(readConstant('No more than 4 progress can be placed on the current quest each round.', 'The Lower Gate')?.[0].t, 'quest')
+
+	// answering the riddle on the card discards from the first player's deck
+	let g = riddleGame()
+	const deck = g.players[0].deck.length
+	g = run(g, 'The first player must choose to answer the riddle on this card.', { srcId: pocket.id })
+	g = playOut(g)
+	assert.equal(g.players[0].deck.length, deck - 2)
+	assert.equal(typeof g.lastRiddle, 'number')
+})
+
+test('Not fair! Not fair!: misses take progress off the riddle area', () => {
+	let g = riddleGame()
+	const area = Object.values(g.inst).find((i) => CARDS[i.id].name === 'Riddles in the Dark')!
+	area.progress = 3
+	g.encounter = [idOf('Wild Wargs', 'Enemy'), idOf('Wild Wargs', 'Enemy'), idOf("What's In My Pocket?"), ...g.encounter]
+	g = run(g, 'The first player names a card type and then discards the top 3 cards of the encounter deck. For each of those cards that does not match the named type, remove 1 progress token from stage 2.')
+	g = answer(g, { t: 'answer', yes: true, pick: 0 }) // Enemy
+	assert.equal(g.inst[area.uid].progress, 2)
+})
+
+test('Fallen Stones: [baggins] resources spent cut the damage, and Pine Slopes raises threat for each', () => {
+	let g = riddleGame()
+	const bilbo = Object.values(g.inst).find((i) => CARDS[i.id].name === 'Bilbo Baggins')!
+	bilbo.res = 2
+	bilbo.ctl = 0
+	bilbo.zone = 'play'
+	bilbo.attachedTo = null
+	const pine = Object.values(CARDS).find((c) => c.name === 'Pine Slopes' && /spent or discarded/.test(c.text ?? ''))!
+	put(g, pine.id, 'staging')
+	const hero = Object.values(g.inst).find((i) => i.ctl === 0 && CARDS[i.id].type === 'Hero' && i.uid !== bilbo.uid)!
+	hero.exhausted = false
+	const t0 = g.players[0].threat
+	g = run(g, 'Deal 3 damage to each ready character. The first player may spend up to 3 [baggins] resources to reduce the damage dealt to each character by 1 for each [baggins] resource spent.')
+	const q = g.queue[0]
+	assert.ok(q?.kind === 'ask' && q.options?.length === 3)
+	g = answer(g, { t: 'answer', yes: true, pick: 2 })
+	g = playOut(g)
+	assert.equal(g.inst[hero.uid].damage, 1)
+	assert.equal(g.inst[bilbo.uid].res, 0)
+	assert.equal(g.players[0].threat, t0 + 2)
+})
+
+test('Into the Fire: undefended attacks by Gollum hit Bilbo; riddles are off', () => {
+	let g = riddleGame()
+	const bilbo = Object.values(g.inst).find((i) => CARDS[i.id].name === 'Bilbo Baggins')!
+	Object.assign(bilbo, { ctl: 0, zone: 'play', attachedTo: null })
+	const gollum = Object.values(g.inst).find((i) => CARDS[i.id].name === 'Gollum')!
+	Object.assign(gollum, { ctl: 0, zone: 'engaged', attachedTo: null })
+	for (const i of Object.values(g.inst)) if (CARDS[i.id].name === 'Riddles in the Dark') delete g.inst[i.uid]
+	put(g, idOf('Into the Fire'), 'quest', { side: 'B' })
+	g.jobs.unshift({ title: 'attack', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'attackDamage', enemy: gollum.uid, player: 0, defender: null } })
+	runJobs(g)
+	const q = g.queue[0]
+	assert.ok(q?.kind === 'undefended')
+	assert.deepEqual(q.options, [bilbo.uid])
 })

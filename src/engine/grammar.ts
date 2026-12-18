@@ -341,7 +341,11 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if (/^takes? the top treasure card from under .+ into (?:his|your) hand$/i.test(t)) return one({ s: 'treasure' })
 	if (/^the players (?:have )?discovered? |^they have discovered /i.test(t)) return one({ s: 'note', text: '' })
 	if ((m = /^(Gollum|this) (?:makes an attack against|attacks) (Bilbo Baggins)$/i.exec(t))) return one({ s: 'duel', by: /this/i.test(m[1]) ? { r: 'self' } : { r: 'named', name: m[1] }, on: { r: 'named', name: m[2] } })
-	if (/^the first player gains control of (?:the set-aside )?Bilbo Baggins$/i.test(t)) return one({ s: 'note', text: '' })
+	// the riddle area hands Bilbo to the first player when it leaves (dropExtraStages)
+	if (/^(?:the first player )?gains? control of (?:the set-aside )?Bilbo Baggins$/i.test(t)) return one({ s: 'note', text: '' })
+	if ((m = new RegExp(`^deal (.+?) ${NW} additional shadow cards?(?: for this attack)?$`, 'i').exec(t)) && (k = val(m[2])) != null && (to = R(m[1]))) return one({ s: 'extraShadow', to, n: k })
+	if ((m = new RegExp(`^discard ${NW} resources? from (.+?)(?:'s|') resource pool$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'token', what: 'res', to, n: neg(k, true) })
+	if ((m = new RegExp(`^add ${NW} (?:\\[\\w+\\] )?resources? to (.+?)(?:'s|') resource pool$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2]))) return one({ s: 'token', what: 'res', to, n: k })
 	if ((m = /^(.+?) (?:attacks|makes an attack against) (the first player|you|that player)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'immediateAttack', to, who: /first/i.test(m[2]) ? 'first' : /that/i.test(m[2]) ? 'that' : 'you' })
 	if ((m = new RegExp(`^remove ${NW} progress(?: tokens?)? from (stage \\d[AB]?|every quest stage in play|each quest stage(?: in play)?)$`, 'i').exec(t)) && (k = val(m[1])) != null && (to = R(m[2].replace(/^every/i, 'each')))) return one({ s: 'token', what: 'progress', to, n: neg(k, true) })
 	// ── damage, tokens ──
