@@ -38,6 +38,8 @@ export type Ev =
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
 	| { k: 'undefended'; uid: number; player: number }
 	| { k: 'shadowDealt' | 'shadowNone'; uid: number; riddle?: boolean; burgle?: boolean }
+	/** A Hide test was made. */
+	| { k: 'hide'; player: number; ok: boolean }
 	/** A [baggins] resource was spent or discarded (one event each). */
 	| { k: 'baggins' }
 	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean }
@@ -156,6 +158,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is dealt a shadow card with a riddle$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), riddle: true }]],
 	[/^(.+?) is dealt a shadow card with a burgle effect$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), burgle: true }]],
 	[/^each time an? \[baggins\] resource is spent or discarded$/, () => [{ k: 'baggins' }]],
+	[/^(a player|you|engaged player|the engaged player|the first player) (fails a|makes a successful|passes a) hide test$/, (m) => [{ k: 'hide', p: playerOf(m[1]), ok: !/fails/.test(m[2]) }]],
 	[/^(.+?) takes damage from an attack made by (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W(m[2]) }]],
 	// engagement
 	[/^you engage (.+?) with an? (?:engagement cost higher|higher engagement cost) than your threat$/, (m) => [{ k: 'engaged', p: 'you', who: W(m[1]), above: true }]],
@@ -303,6 +306,8 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return !x.quest || ev.uid === L.quest()
 		case 'damaged':
 			return !x.undefended || !!ev.undefended
+		case 'hide':
+			return x.ok === undefined || x.ok === ev.ok
 		case 'shadowDealt':
 			return (!x.riddle || !!ev.riddle) && (!x.burgle || !!ev.burgle)
 		case 'engaged':

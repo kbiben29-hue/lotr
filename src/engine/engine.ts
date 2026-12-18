@@ -1359,24 +1359,73 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		}
 		case 'hide': {
-			const opts = characters(g, job.player).filter((c) => !c.exhausted).map((c) => c.uid)
+			// what in play changes Hide tests
+			const texts = Object.values(g.inst).filter((i) => i.zone !== 'quest' || i.side === 'B').map((i) => ({ i, t: plain(sideDef(g, i.uid).text) }))
+			const on = (re: RegExp, where?: (i: Inst) => boolean) => texts.filter(({ i, t }) => re.test(t) && (!where || where(i))).length
+			const p = job.player
+			let x = s.n
+			x += on(/While .+? is engaged with a player, that player adds 1 to the Hide value for each Hide test he makes/i, (i) => i.zone === 'engaged' && i.ctl === p)
+			x += on(/While .+? is in the staging area, add 1 to each Hide X value/i, (i) => i.zone === 'staging')
+			x -= on(/While .+? is the Active location, reduce each Hide X value by 1/i, (i) => i.uid === g.active)
+			x = Math.max(0, x)
+			const most = on(/While .+? is in the staging area, players cannot commit more than 2 characters to a Hide test/i, (i) => i.zone === 'staging') ? 2 : 99
+			const opts = characters(g, p).filter((c) => !c.exhausted).map((c) => c.uid)
 			if (!job.picks[key] && opts.length) {
-				g.queue.push({ kind: 'choose', player: job.player, title: `${job.title}: Hide ${s.n}`, text: `Choose characters to exhaust: their [willpower] against the [threat] of the top ${s.n} card${s.n === 1 ? '' : 's'}.`, options: opts, min: 0, max: opts.length, key })
+				g.queue.push({ kind: 'choose', player: p, title: `${job.title}: Hide ${x}`, text: `Choose characters to exhaust (up to ${Math.min(most, opts.length)}): their [willpower] against the [threat] of the top ${x} card${x === 1 ? '' : 's'}.`, options: opts, min: 0, max: Math.min(most, opts.length), key })
 				return 'wait'
 			}
-			const who = (job.picks[key] ?? []).filter((u) => g.inst[u])
+			const who = (job.picks[key] ?? []).filter((u) => g.inst[u]).slice(0, most)
 			for (const u of who) g.inst[u].exhausted = true
-			const will = who.reduce((k, u) => k + stat(g, u, 'will'), 0)
+			const plus = on(/While .+? is the active location, characters get \+1 \[willpower\] while committed to Hide tests/i, (i) => i.uid === g.active)
+			const minus = on(/While .+? is engaged with you, characters you control get -1 \[willpower\] during Hide tests/i, (i) => i.zone === 'engaged' && i.ctl === p)
+			const will = who.reduce((k, u) => k + Math.max(0, stat(g, u, 'will') + plus - minus), 0)
 			let threat = 0
-			for (let k = 0; k < s.n && g.encounter.length; k++) {
+			for (let k = 0; k < x && g.encounter.length; k++) {
 				const id = g.encounter.shift()!
 				g.encDiscard.push(id)
 				threat += n((card(id) as { threat?: number }).threat)
 				log(g, `Hide: ${card(id).name}.`)
 			}
+			threat += 2 * on(/While .+? is in the staging area, add 2 to the total \[threat\] of the discarded cards when a player resolves a Hide test/i, (i) => i.zone === 'staging')
+			// "When a player makes a Hide test, add 1 to the total [threat] for each ally that player controls."
+			if (on(/When a player makes a Hide test, add 1 to the total \[threat\] for each ally that player controls/i, (i) => i.uid === g.quest)) threat += characters(g, p).filter((c) => /Ally/.test(typeOf(g, c.uid))).length
 			job.that = who
-			tally(g, will >= threat ? 'pass' : 'fail')
-			log(g, `Hide ${s.n}: ${will} [willpower] against ${threat} [threat]: ${will >= threat ? 'passed' : 'failed'}.`)
+			const ok = will >= threat
+			tally(g, ok ? 'pass' : 'fail')
+			if (!ok) g.players[p].hidFail = { round: g.round, phase: g.phase }
+			log(g, `Hide ${x}: ${will} [willpower] against ${threat} [threat]: ${pname(g, p)} ${ok ? 'passes' : 'fails'}.`)
+			const then = ok ? s.pass : s.fail
+			if (then) job.steps.splice(job.i + 1, 0, ...structuredClone(then))
+			fire(g, { k: 'hide', player: p, ok })
+			return 'ok'
+		}
+		case 'reshuffle': {
+			const k = g.encDiscard.map((id, i) => (R.printed(card(id), s.f) ? i : -1)).filter((i) => i >= 0).pop()
+			if (k == null) return 'ok'
+			const [id] = g.encDiscard.splice(k, 1)
+			g.encounter = shuffle([...g.encounter, id], g.rng)
+			log(g, `${card(id).name} is shuffled into the encounter deck.`)
+			return 'ok'
+		}
+		case 'engageNext': {
+			const e = job.attack
+			if (e == null || !g.inst[e] || !isEnemy(g, e)) return 'ok'
+			const from = g.inst[e].ctl ?? g.first
+			const to = nextPlayer(g, from)
+			engage(g, e, to)
+			g.jobs.splice(1, 0, sys({ k: 'enemyAttack', enemy: e, player: to }, to))
+			return 'ok'
+		}
+		case 'fetchNamed': {
+			const want = bareName(s.name)
+			for (const pile of [g.encounter, g.encDiscard, g.victory]) {
+				const k = pile.findIndex((id) => bareName(card(id).name) === want || bareName(card(id).name).replace(/u/g, 'û') === want.replace(/u/g, 'û'))
+				if (k < 0) continue
+				const [id] = pile.splice(k, 1)
+				comeIn(g, id, 'staging', g.first)
+				break
+			}
+			g.encounter = shuffle(g.encounter, g.rng)
 			return 'ok'
 		}
 		case 'after': {
@@ -2256,6 +2305,8 @@ function reveal(g: Game, p: number) {
 	fire(g, { k: 'revealed', id, player: p, ...(uid != null ? { uid } : {}) })
 	const doom = uid != null ? kwNum(g, uid, 'Doomed') : Number(kws.find((k) => /^Doomed \d+/i.test(k))?.split(' ')[1] ?? (kws.includes('Doomed X') ? active(g).length : 0))
 	if (doom) for (const q of active(g)) raiseThreat(g, q, doom, `Doomed: ${c.name}`)
+	const hideKw = Number(kws.find((k) => /^Hide \d+$/i.test(k))?.split(' ')[1] ?? 0)
+	if (hideKw) jobs.push({ title: `Hide ${hideKw}: ${c.name}`, steps: [{ s: 'hide', n: hideKw, kw: true }], i: 0, src: uid, srcId: id, player: p, that: [], picks: {} })
 	for (const a of abilities(c.text)) if (a.kind === 'whenRevealed') jobs.push({ ...effJob(g, `When Revealed: ${c.name}`, a.body, uid, p, { srcId: id }), fx: 'wr' })
 	if (jobs.length && !/cannot be canceled/i.test(plain(c.text))) jobs.unshift(...collect(g, { k: 'wr', id, player: p, ...(uid != null ? { uid } : {}) }))
 	// Desolation of Smaug: "the first treachery card revealed each round gains surge"

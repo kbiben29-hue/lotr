@@ -68,6 +68,8 @@ export type Cond =
 	| { c: 'state'; t: Target; s: 'attacking' | 'defending' | 'questing' | 'exhausted' | 'ready' | 'damaged' }
 	| { c: 'count'; of: Count; op: '>=' | '<=' | '='; n: number; /** + this many per player. */ per?: number }
 	| { c: 'threat'; who: 'you' | 'any' | 'first'; op: '>=' | '<='; n: number }
+	/** "you have failed a Hide test this round" */
+	| { c: 'hidFail'; who: 'you' | 'defending'; when: 'phase' | 'round' }
 	| { c: 'kw'; t: Target; kw: string }
 	| { c: 'noActive' }
 	| { c: 'free' }
@@ -235,6 +237,8 @@ export function condition(s0: string): C[] | null {
 	if (one1) return one1[1] === '~' ? [{ x: { c: 'zone', t: 'self', z: 'staging' } }] : condition(`there is at least one ${one1[1]} in the staging area`)
 	const sc = /^stage (\d)[AB]? is the current quest$|^the players are at stage (\d)[AB]?$/i.exec(s)
 	if (sc) return [{ x: { c: 'stage', n: Number(sc[1] ?? sc[2]) } }]
+	const hf = /^(you have|the defending player|you) (?:has )?failed a Hide test (?:this|~) (phase|round)$/i.exec(s)
+	if (hf) return [{ x: { c: 'hidFail', who: /defending/i.test(hf[1]) ? 'defending' : 'you', when: hf[2].toLowerCase() as 'phase' } }]
 	if (/^there (?:is|are) no progress(?: tokens?)? on this stage$/i.test(s)) return [{ x: { c: 'count', of: { o: 'progress' }, op: '<=', n: 0 } }]
 	if (/^the current quest has no progress(?: tokens?)? on it$/i.test(s)) return [{ x: { c: 'count', of: { o: 'questProgress' }, op: '<=', n: 0 } }]
 	const ph = /^it is the (resource|planning|quest|travel|encounter|combat|refresh) phase$/i.exec(s)
@@ -470,6 +474,10 @@ function read(t: string, cond: C[]): Rule[] | null {
 	}
 	if ((m = /^While attached, (.+)$/i.exec(t))) {
 		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'attached' } }])
+		if (r) return r
+	}
+	if ((m = /^(.+?) while in the staging area$/i.exec(t))) {
+		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'staging' } }])
 		if (r) return r
 	}
 	if ((m = /^(?:While|If|As long as) /i.exec(t))) {

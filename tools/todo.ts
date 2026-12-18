@@ -72,7 +72,7 @@ const RULES: Omit<Rule, 'id'>[] = [
 const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 
 // ───────── what the engine already does ─────────
-const LIVE_KEYWORDS = /^(surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|toughness (\d+|x)|regenerate \d+|guarded.*)$/i
+const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|toughness (\d+|x)|regenerate \d+|guarded.*)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
@@ -86,6 +86,15 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/treat the text box of each poisoned character as if it were blank/i, () => true],
 	// The Lonely Mountain: phaseBody('quest'), settle(), stat() / stacked(), the travel phase, the burgle step, stageBlocked()
 	[/^skip the quest phase\.?$/i, (_c, s) => s.type === 'Quest'],
+	// Hide tests: the hide step in engine.ts reads these
+	[/^while .+ is engaged with a player, that player adds 1 to the hide value for each hide test he makes\.?$/i, () => true],
+	[/^while .+ is the active location, reduce each hide x value by 1\.?$/i, () => true],
+	[/^while .+ is in the staging area, add 2 to the total \[threat\] of the discarded cards when a player resolves a hide test\.?$/i, () => true],
+	[/^while .+ is the active location, characters get \+1 \[willpower\] while committed to hide tests\.?$/i, () => true],
+	[/^while .+ is engaged with you, characters you control get -1 \[willpower\] during hide tests\.?$/i, () => true],
+	[/^while .+ is in the staging area, add 1 to each hide x value\.?$/i, () => true],
+	[/^while .+ is in the staging area, players cannot commit more than 2 characters to a hide test\.?$/i, () => true],
+	[/^when a player makes a hide test, add 1 to the total \[threat\] for each ally that player controls\.?$/i, (_c, s) => s.type === 'Quest'],
 	// The Battle of Five Armies: farEngaged(), reveal(), settle(), the token step (nightmareTaker)
 	[/^while .+ is in the staging area, it is considered to be engaged with the first player\.?$/i, () => true],
 	[/^the first \w+ revealed each round gains surge\.?$/i, () => true],

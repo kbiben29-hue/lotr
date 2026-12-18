@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**35 of 272 jobs done. 1436 of 5244 cards (27%) need nothing more.**
+**36 of 272 jobs done. 1464 of 5244 cards (28%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (6/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (7/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -68,9 +68,9 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-flies_and_spiders** ~~Flies and Spiders (The Hobbit)~~
 - [x] **Q-the_lonely_mountain** ~~The Lonely Mountain (The Hobbit)~~
 - [x] **Q-the_battle_of_five_armies** ~~The Battle of Five Armies (The Hobbit)~~
-- [ ] **Q-a_shadow_of_the_past** A Shadow of the Past (The Lord of the Rings Standalone) · 42
-- [ ] **Q-a_knife_in_the_dark** A Knife in the Dark (The Lord of the Rings Standalone) · 21
-- [ ] **Q-flight_to_the_ford** Flight to the Ford (The Lord of the Rings Standalone) · 36
+- [x] **Q-a_shadow_of_the_past** ~~A Shadow of the Past (The Lord of the Rings Standalone)~~
+- [ ] **Q-a_knife_in_the_dark** A Knife in the Dark (The Lord of the Rings Standalone) · 19
+- [ ] **Q-flight_to_the_ford** Flight to the Ford (The Lord of the Rings Standalone) · 34
 - [ ] **Q-the_ring_goes_south** The Ring Goes South (The Lord of the Rings Standalone) · 27
 - [ ] **Q-journey_in_the_dark** Journey in the Dark (The Lord of the Rings Standalone) · 19
 - [ ] **Q-breaking_of_the_fellowship** Breaking of the Fellowship (The Lord of the Rings Standalone) · 50
@@ -79,10 +79,10 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 29
 - [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 29
 - [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 23
-- [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 28
+- [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 27
 - [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
 - [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 11
-- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 39
+- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 38
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 29
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 26
 - [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 44
@@ -161,7 +161,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_hills_of_emyn_muil** The Hills of Emyn Muil (Core Set & Shadows of Mirkwood) · 21
 - [ ] **Q-the_dead_marshes** The Dead Marshes (Core Set & Shadows of Mirkwood) · 39
 - [ ] **Q-return_to_mirkwood** Return to Mirkwood (Core Set & Shadows of Mirkwood) · 44
-- [ ] **Q-into_the_pit** Into the Pit (Khazad-dûm & Dwarrowdelf) · 33
+- [ ] **Q-into_the_pit** Into the Pit (Khazad-dûm & Dwarrowdelf) · 32
 - [ ] **Q-the_seventh_level** The Seventh Level (Khazad-dûm & Dwarrowdelf) · 23
 - [ ] **Q-flight_from_moria** Flight from Moria (Khazad-dûm & Dwarrowdelf) · 58
 - [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 31

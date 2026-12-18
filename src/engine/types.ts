@@ -67,6 +67,8 @@ export interface Player {
 	kept?: boolean
 	/** Cards played this round (ids). */
 	played?: string[]
+	/** Failed a Hide test: round and phase. */
+	hidFail?: { round: number; phase: string }
 	/** Card list the deck was built from. */
 	heroes: string[]
 }

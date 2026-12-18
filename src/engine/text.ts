@@ -130,6 +130,12 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				body = body.slice(0, lose.index).trim()
 			}
 			// "If the players defeat this stage, they win the game."
+			// "… After Bucklebury Ferry leaves play as an explored location, the players win the game."
+			const ferry = /(?:^| )(After [^,"]+? leaves play as an explored location), (the players win the game\.)$/.exec(body)
+			if (ferry) {
+				out.push({ kind: 'forced', timing: ferry[1], body: ferry[2], raw: ferry[0].trim() })
+				body = body.slice(0, ferry.index).trim()
+			}
 			const win = /(?:^| )If the players defeat this stage, (?:they|the players)[^."]* (?:won|win) the game(?: and discovered [^."]+)?\.$/.exec(body)
 			if (win) {
 				out.push({ kind: 'forced', timing: 'When this stage is defeated', body: 'The players win the game.', raw: win[0].trim() })
@@ -142,10 +148,16 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			// always-on text after the effect: "Attached character cannot ready.", "If this Sack card is removed, …"
 			if (kind !== 'action' && kind !== 'response' && !/"/.test(body)) {
 				const all = sentences(body)
-				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~])/.test(s))
+				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~]|When a player (?:makes|fails) a Hide test)/.test(s))
 				if (at > 0) {
-					const rest = all.slice(at).join(' ')
-					out.push({ kind: 'passive', body: rest, raw: rest })
+					const still2: string[] = []
+					for (const x of all.slice(at)) {
+						const hm = /^(When a player fails a Hide test),\s*(.*)$/.exec(x)
+						if (hm) out.push({ kind: 'forced', timing: hm[1], body: hm[2], raw: x })
+						else still2.push(x)
+					}
+					const rest = still2.join(' ')
+					if (rest) out.push({ kind: 'passive', body: rest, raw: rest })
 					body = all.slice(0, at).join(' ')
 				}
 			}

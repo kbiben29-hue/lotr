@@ -160,7 +160,7 @@ export type Step =
 	/** Put the top card of the Sack deck on somebody. */
 	| { s: 'sack'; n: Amt }
 	/** Hide X test: exhaust characters, discard X encounter cards, compare [willpower] with [threat]. */
-	| { s: 'hide'; n: Amt; fail?: Step[]; pass?: Step[] }
+	| { s: 'hide'; n: Amt; fail?: Step[]; pass?: Step[]; /** Set off by the Hide X keyword of this card. */ kw?: boolean }
 	/** When the attack is over (and it destroyed a character). */
 	| { s: 'after'; kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; then: Step[] }
 	/** Each of these players does it as "you". */
@@ -222,6 +222,12 @@ export type Step =
 	| { s: 'exhaustN'; n: Amt }
 	/** After the attacks of an `ire` step: "the players cannot place progress on the current quest this round". */
 	| { s: 'noQuestProgress'; base: number }
+	/** "After this attack, the attacking enemy engages the next player then makes an immediate attack." */
+	| { s: 'engageNext' }
+	/** "shuffle a Nazgûl enemy from the discard pile into the encounter deck" */
+	| { s: 'reshuffle'; f: Filter }
+	/** Search the encounter deck, discard pile and victory display for a card by name and add it to the staging area. */
+	| { s: 'fetchNamed'; name: string }
 	| { s: 'advance'; n?: number; random?: boolean }
 	| { s: 'setUndefended' }
 	/** Cancels the effect about to resolve. */
@@ -322,7 +328,7 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 	strip(/^another\s+/, () => (f.other = true))
 	strip(/^(the|a|an|each|target|1|one)\s+/, () => {})
 	if (/^quests?(?: stages?| cards?)?$/.test(s)) return { ...f, type: 'quest' }
-	const tm = /^(?:([a-z][\w'-]*(?: or [a-z][\w'-]*)?)\s+)?(characters?|heroe?s?|allies|ally|enemies|enemy|locations?|attachments?|treachery|treacheries|events?|objectives?|cards?)$/i.exec(s)
+	const tm = /^(?:([a-z\u00C0-\u024F][\w\u00C0-\u024F'-]*(?: or [a-z\u00C0-\u024F][\w\u00C0-\u024F'-]*)?)\s+)?(characters?|heroe?s?|allies|ally|enemies|enemy|locations?|attachments?|treachery|treacheries|events?|objectives?|cards?)$/i.exec(s)
 	// "1 Stone-giant": a card by its name
 	if (!tm) return isCardName(s) && !/\s(?:or|and)\s/.test(s) ? { ...f, type: 'card', name: s } : null
 	const noun = tm[2].toLowerCase()
@@ -738,6 +744,51 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return []
 	}
 	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	// A Shadow of the Past (Hide tests)
+	if ((m = /^(?:Starting with the first player, )?(The first player|The engaged player|Each player|That player|You) makes? a Hide (\d+) test\.?$/i.exec(s))) {
+		const who: Who = /first/i.test(m[1]) ? 'first' : /each/i.test(m[1]) ? 'each' : /that/i.test(m[1]) ? 'that' : 'you'
+		const h: Step = { s: 'hide', n: Number(m[2]) }
+		return who === 'you' ? [h] : [{ s: 'perPlayer', who, steps: [h] }]
+	}
+	if ((m = /^The first player must make a Hide (\d+) test(?: to travel here)?\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'first', steps: [{ s: 'hide', n: Number(m[1]), fail: [{ s: 'note', text: '' }] }] }]
+	if ((m = /^Each player who fails this Hide test (.+?)\.?$/i.exec(s))) {
+		const h = flat(out).filter((x) => x.s === 'hide').pop()
+		const st = parseSentence(m[1].replace(/^raises his/i, 'Raise your').replace(/\bhis\b/g, 'your'), ctx)
+		if (!h || h.s !== 'hide' || !st) return null
+		h.fail = st
+		return []
+	}
+	if ((m = /^If the engaged player fails the hide test, (.+?)\.?$/i.exec(s))) {
+		const h = flat(out).filter((x) => x.s === 'hide').pop()
+		const st = parseSentence(m[1][0].toUpperCase() + m[1].slice(1), ctx)
+		if (!h || h.s !== 'hide' || !st) return null
+		h.fail = st
+		return []
+	}
+	if ((m = /^each player (?:must|much) either (.+?) or make a Hide (\d+) test\.?$/i.exec(s.replace(/^Starting with the first player, /i, '')))) {
+		const a = parseSentence(m[1][0].toUpperCase() + m[1].slice(1).replace(/\bhim\b/g, 'you'), ctx)
+		if (!a || a.some((x) => x.s === 'manual')) return null
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'options', labels: [m[1].replace(/\bhim\b/g, 'you'), `make a Hide ${m[2]} test`], opts: [a, [{ s: 'hide', n: Number(m[2]) }]] }] }]
+	}
+	if ((m = /^If you have failed a Hide test this (phase|round), (.+?)\.?$/i.exec(s))) {
+		const st = parseSentence(m[2].replace(/\bform\b/, 'from'), ctx)
+		return st && !st.some((x) => x.s === 'manual') ? [{ s: 'when', cond: [{ x: { c: 'hidFail', who: 'you', when: m[1].toLowerCase() as 'phase' } }], then: st }] : null
+	}
+	if ((m = /^Immediately travel to (.+?)\.?$/i.exec(s)) && (/^this( location)?$/i.test(m[1]) || m[1] === ctx.name)) return [{ s: 'activate', to: { r: 'self' } }]
+	if ((m = /^shuffle an? (.+?) enemy from the (?:encounter )?discard pile into the encounter deck,? if able\.?$/i.exec(s))) return [{ s: 'reshuffle', f: { type: 'enemy', trait: m[1] } }]
+	if (/^If another location is currently active, return it to the staging area\.?$/i.test(s)) return []
+	if ((m = /^each player engaged with an? (.+?) enemy may ready a hero he controls\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'cards', f: { type: 'enemy', trait: m[1], zone: 'engaged', ctl: 'you' } }, op: '>=', n: 1 } }], then: [{ s: 'ready', to: { r: 'choose', f: { type: 'hero', ctl: 'you' }, n: 1 } }] }] }]
+	if (/^After this attack, (?:the )?attacking enemy engages the next player then makes an immediate attack\.?$/i.test(s)) return [{ s: 'after', then: [{ s: 'engageNext' }] }]
+	if ((m = /^Search the encounter deck and discard pile for an? (.+?) enemy\.?$/i.exec(s))) return [{ s: 'note', text: `__piercing:${m[1]}` }]
+	if ((m = /^Either add it to the staging area or put it into play engaged with the first player\.?$/i.exec(s))) {
+		const p = out[out.length - 1]
+		if (!p || p.s !== 'note' || !p.text.startsWith('__piercing:')) return null
+		out.pop()
+		const f: Filter = { type: 'enemy', trait: p.text.slice(11) }
+		return [{ s: 'options', labels: ['add it to the staging area', 'put it into play engaged with the first player'], opts: [[{ s: 'fetchEnc', f, discardToo: true, to: 'staging' }], [{ s: 'perPlayer', who: 'first', steps: [{ s: 'fetchEnc', f, discardToo: true, to: 'engaged' }] }]] }]
+	}
+	if (/^\(Counts (?:as )?an? [\w ]+ attachment with the text:/i.test(s)) return []
+	if ((m = /^if (.+?) is not in play, the first player searches the encounter deck, discard pile, and victory display for (.+?) and adds it to the staging area\.?$/i.exec(s))) return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'cards', f: { type: 'card', name: m[2] } }, op: '<=', n: 0 } }], then: [{ s: 'fetchNamed', name: m[2] }] }]
 	// The Battle of Five Armies
 	if ((m = /^(.+?)\.? \((\d+) progress instead if 3 or more players (?:are )?in the game\.?\)$/i.exec(s))) return parseSentence(ctx.players >= 3 ? m[1].replace(/\b\d+ progress\b/, `${m[2]} progress`) : m[1], ctx)
 	if ((m = /^Choose a different quest to be the current quest until the end of the round, if able\.?$/i.exec(s))) return [{ s: 'switchQuest', doomed: 0 }]

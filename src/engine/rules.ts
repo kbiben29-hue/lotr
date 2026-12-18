@@ -28,7 +28,7 @@ export function rulesOf(s: Side): Rule[] {
 	if (s.text && s.type !== 'Rules') {
 		add(s.text, [])
 		// '(Counts as a Condition attachment with the text: "Attached hero …")'
-		for (const m of plain(s.text).replace(/(text:?,?) '((?:[^']|'(?=[a-z]))+)'/gi, '$1 "$2"').matchAll(/counts as an? [\w ,]+ attachment with the text:?,? "([^"]+)"/gi)) {
+		for (const m of plain(s.text).replace(/(text:?,?) '((?:[^']|'(?=[a-z]))+)'/gi, '$1 "$2"').matchAll(/counts (?:as )?an? [\w ,]+ attachment with the text:?,? "([^"]+)"/gi)) {
 			const cond: Rule['cond'] = [{ x: { c: 'zone', t: 'self', z: 'attached' } }]
 			out.push({ cond, t: 'self', eff: [{ e: 'text', text: m[1] }] })
 			add(m[1], cond)
@@ -179,6 +179,11 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 				case 'count': {
 					const k = countOf(g, src, x.of) - (x.per ?? 0) * g.players.filter((p) => !p.out).length
 					return x.op === '>=' ? k >= x.n : x.op === '<=' ? k <= x.n : k === x.n
+				}
+				case 'hidFail': {
+					const p = x.who === 'defending' ? g.combat?.player ?? youOf(g, src) : youOf(g, src)
+					const f = g.players[p]?.hidFail
+					return !!f && f.round === g.round && (x.when === 'round' || f.phase === g.phase || (f.phase === 'staging' && g.phase === 'quest') || (f.phase === 'quest' && g.phase === 'staging'))
 				}
 				case 'zone': {
 					if (x.z === 'victory') return typeof x.t === 'object' ? g.victory.some((id) => printed(sideOf(id), x.t as Filter)) : false
