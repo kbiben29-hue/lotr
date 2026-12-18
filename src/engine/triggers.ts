@@ -3,6 +3,7 @@
 // which wordings are understood.
 import { card, type Side } from '../data/data'
 import { isTrait } from './constants'
+import { isCardName } from './constants'
 import { filterOf, type Filter } from './dsl'
 import type { Ability } from './text'
 
@@ -86,7 +87,7 @@ function whoOf(s0: string): Who | null {
 	if (/^attached (?:[\w-]+ )?(hero|character|ally|enemy|location|quest|objective|card)$/.test(s)) return 'attached'
 	if (/^(active location|your active location)$/.test(s)) return 'active'
 	if (/^(a|any|an encounter) card$/.test(s)) return 'any'
-	if (!/^(a|an|any|another|each|your|1)\s/.test(s)) return null
+	if (!/^(a|an|any|another|each|your|1)\s/.test(s)) return isCardName(s) ? { type: 'card', name: s } : null
 	const t = s.replace(/^(any|your)\s/, 'a ').replace(/^1\s/, 'a ')
 	const multi = /^an? (enemy|location) or an? (enemy|location)$/.exec(t)
 	if (multi) return null

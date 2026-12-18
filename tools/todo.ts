@@ -86,6 +86,11 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/treat the text box of each poisoned character as if it were blank/i, () => true],
 	// The Lonely Mountain: phaseBody('quest'), settle(), stat() / stacked(), the travel phase, the burgle step, stageBlocked()
 	[/^skip the quest phase\.?$/i, (_c, s) => s.type === 'Quest'],
+	// The Battle of Five Armies: farEngaged(), reveal(), settle(), the token step (nightmareTaker)
+	[/^while .+ is in the staging area, it is considered to be engaged with the first player\.?$/i, () => true],
+	[/^the first \w+ revealed each round gains surge\.?$/i, () => true],
+	[/^if there are X progress tokens here, the players lose the game\.?$/i, () => true],
+	[/^X depends on the number of players in the game: 1 player: X equals \d+/i, () => true],
 	[/^while .+ is the active location, the first treachery card revealed each round gains surge\.?$/i, () => true],
 	[/^if the total number of progress on this stage is greater than the total remaining hit points on .+, remove .+ from play\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/'s \[threat\] is reduced by half \(round up\)\.?$/i, () => true],

@@ -235,6 +235,7 @@ export function condition(s0: string): C[] | null {
 	if (one1) return one1[1] === '~' ? [{ x: { c: 'zone', t: 'self', z: 'staging' } }] : condition(`there is at least one ${one1[1]} in the staging area`)
 	const sc = /^stage (\d)[AB]? is the current quest$|^the players are at stage (\d)[AB]?$/i.exec(s)
 	if (sc) return [{ x: { c: 'stage', n: Number(sc[1] ?? sc[2]) } }]
+	if (/^there (?:is|are) no progress(?: tokens?)? on this stage$/i.test(s)) return [{ x: { c: 'count', of: { o: 'progress' }, op: '<=', n: 0 } }]
 	if (/^the current quest has no progress(?: tokens?)? on it$/i.test(s)) return [{ x: { c: 'count', of: { o: 'questProgress' }, op: '<=', n: 0 } }]
 	const ph = /^it is the (resource|planning|quest|travel|encounter|combat|refresh) phase$/i.exec(s)
 	if (ph) return [{ x: { c: 'phase', phase: ph[1].toLowerCase() } }]

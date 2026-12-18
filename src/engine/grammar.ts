@@ -306,7 +306,7 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 		return f && one({ s: 'fetchEnc', f, discardToo: !!m[1], to: dest })
 	}
 	if ((m = /^search (?:the top (\d+|five|ten) cards of your deck|your deck)(?: and (?:your )?discard pile)? for (?:an?|1|any number of|up to \d+) (.+?)(?:,? and|\.) (?:(?:reveal it(?:,|, and| and) )?(?:add|put) (?:it|that card) (?:in)?to your hand|put it into play(?: under your control)?)$/i.exec(t)) && !/any number|up to/.test(t)) return one({ s: 'searchDeck', top: m[1] ? NUM[m[1].toLowerCase()] ?? Number(m[1]) : null, n: 1, what: m[2].replace(/ cards?$/i, ''), to: /hand$/i.test(t) ? 'hand' : 'play', who: 'you' })
-	if ((m = /^(?:put|return) the topmost (.+?) (?:card )?(?:in|from) the (?:encounter )?discard pile (?:to|into) (the staging area|play engaged with you)$/i.exec(t))) {
+	if ((m = /^(?:put|return|adds?|the first player adds) the topmost (.+?) (?:card )?(?:in|from) the (?:encounter )?discard pile (?:to|into) (the staging area|play engaged with you)$/i.exec(t))) {
 		const f = what(m[1])
 		return f && one({ s: 'fetchEnc', f, discardToo: true, only: 'discard', to: /engaged/.test(m[2]) ? 'engaged' : 'staging' })
 	}

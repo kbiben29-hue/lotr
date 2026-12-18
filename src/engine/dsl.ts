@@ -204,7 +204,7 @@ export type Step =
 	/** "Each Dragon enemy in the staging area makes an immediate attack against the player with the highest total [willpower] committed to the quest." */
 	| { s: 'willAttack'; f: Filter }
 	/** "Each Dragon enemy in play makes an immediate attack against each player in turn order. … For each character destroyed …, place 1 progress on each Dragon enemy in play." */
-	| { s: 'ire'; f: Filter; progress: boolean }
+	| { s: 'ire'; f: Filter; progress: boolean; block?: boolean }
 	| { s: 'ireEnd'; f: Filter; base: number }
 	/** "Then, spend X [baggins] resources or advance to stage 4A. X is the number of progress tokens on Smaug the Golden." */
 	| { s: 'spendOr'; name: string; sphere: string; or: Step[] }
@@ -214,6 +214,14 @@ export type Step =
 	| { s: 'guessType' }
 	/** "If the revealed card is not the named type, return Secret Entrance to the staging area." */
 	| { s: 'guessMiss' }
+	/** "Choose a different quest to be the current quest until the end of the round, if able. If it did not change, this card gains Doomed 3." */
+	| { s: 'switchQuest'; doomed: number }
+	/** "take control of Misty Mountain Eagle" (the first player) */
+	| { s: 'takeControl'; to: Ref }
+	/** "The players (as a group) exhaust X characters": the first player picks them. */
+	| { s: 'exhaustN'; n: Amt }
+	/** After the attacks of an `ire` step: "the players cannot place progress on the current quest this round". */
+	| { s: 'noQuestProgress'; base: number }
 	| { s: 'advance'; n?: number; random?: boolean }
 	| { s: 'setUndefended' }
 	/** Cancels the effect about to resolve. */
@@ -638,6 +646,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 	let list = sentences(t)
 	list = list.reduce<string[]>((a, s) => {
 		if (a.length && /^X is the number of progress tokens on /.test(s) && /spend X /.test(a[a.length - 1])) a[a.length - 1] += ' ' + s
+		else if (a.length && /^X is /.test(s) && /\(as a group\) exhaust X characters\.$/.test(a[a.length - 1])) a[a.length - 1] = a[a.length - 1].replace(/\.$/, `, where ${s}`)
 		else a.push(s)
 		return a
 	}, [])
@@ -729,6 +738,33 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return []
 	}
 	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	// The Battle of Five Armies
+	if ((m = /^(.+?)\.? \((\d+) progress instead if 3 or more players (?:are )?in the game\.?\)$/i.exec(s))) return parseSentence(ctx.players >= 3 ? m[1].replace(/\b\d+ progress\b/, `${m[2]} progress`) : m[1], ctx)
+	if ((m = /^Choose a different quest to be the current quest until the end of the round, if able\.?$/i.exec(s))) return [{ s: 'switchQuest', doomed: 0 }]
+	if ((m = /^If the current quest did not change as a result of this effect, this card gains Doomed (\d+)\.?$/i.exec(s))) {
+		const a = flat(out).filter((x) => x.s === 'switchQuest').pop()
+		if (!a || a.s !== 'switchQuest') return null
+		a.doomed = Number(m[1])
+		return []
+	}
+	if ((m = /^The first player may spend (\d+) \[(\w+)\] resources to \(choose one\): take control of (.+?), or discard this ally to (.+?)\.?$/i.exec(s))) {
+		const b = parseSentence(m[4][0].toUpperCase() + m[4].slice(1), ctx)
+		if (!b || b.some((x) => x.s === 'manual')) return null
+		return [{ s: 'perPlayer', who: 'first', steps: [{ s: 'pay', n: Number(m[1]), sphere: m[2][0].toUpperCase() + m[2].slice(1) }, { s: 'options', labels: [`take control of ${m[3]}`, `discard this ally to ${m[4]}`], opts: [[{ s: 'takeControl', to: { r: 'self' } }], [{ s: 'discard', to: { r: 'self' } }, ...b]] }] }]
+	}
+	if (/^the defending player must declare the character he controls with the most damage as the defender\.?$/i.test(s)) return [{ s: 'note', text: '' }]
+	if (/^\(Even if exhausted\.\)$/i.test(s)) return []
+	if ((m = /^The players \(as a group\) exhaust X characters, where X is (.+?)\.?$/i.exec(s))) {
+		const a = amount(m[1])
+		return a ? [{ s: 'exhaustN', n: a }] : null
+	}
+	if ((m = /^(\w[\w ]*?) makes an attack against each player in turn order\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'ire', f: { type: 'enemy', name: m[1] }, progress: false }]
+	if (/^If at least 1 character is destroyed by one of these attacks, the players cannot place progress on the current quest this round\.?$/i.test(s)) {
+		const a = flat(out).filter((x) => x.s === 'ire').pop()
+		if (!a || a.s !== 'ire') return null
+		a.block = true
+		return []
+	}
 	// The Lonely Mountain
 	if (/^(?:Then,? )?the first player makes a burgle attempt\.?$/i.test(s)) return [{ s: 'burgle' }]
 	if ((m = /^Then,? (.+)$/.exec(s)) && !/^Then,? (?:answer|all non-Baggins|make each)/i.test(s)) {

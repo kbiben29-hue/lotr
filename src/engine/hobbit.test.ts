@@ -341,3 +341,19 @@ test('The Lonely Mountain: stacked treasures, Smaug in the staging area, skipped
 	assert.deepEqual(read('Attach to the hero with the most resources without Dragon-Spell attached.', 'Dragon-Spell'), [{ s: 'attachSelf', to: { r: 'most', f: { without: { name: 'this' }, type: 'hero' }, stat: 'res' } }])
 	void g
 })
+
+// ───────── The Battle of Five Armies ─────────
+test('Five Armies: Bolg engaged from the staging area, Ravenous Warg picks the defender, wordings', () => {
+	const g = newGame({ seed: 7, scenario: 'Q0A.6', mode: 'normal', players: [{ name: 'P1', deck: starterDeck('coreLeadership') }] })
+	g.queue = []
+	g.jobs = []
+	const clouds = put(g, idOf('The Clouds Burst'), 'staging', { side: 'B' })
+	const bolg = put(g, Object.values(CARDS).find((c) => c.name === 'Bolg' && /Cannot leave the staging area/.test(c.text ?? ''))!.id, 'staging')
+	assert.ok(engaged(g, 0).some((i) => i.uid === bolg))
+	delete g.inst[clouds]
+	assert.ok(!engaged(g, 0).some((i) => i.uid === bolg))
+	assert.deepEqual(read('Bolg makes an attack against each player in turn order. If at least 1 character is destroyed by one of these attacks, the players cannot place progress on the current quest this round.'), [{ s: 'ire', f: { type: 'enemy', name: 'Bolg' }, progress: false, block: true }])
+	assert.deepEqual(read('Remove 1 progress from every quest stage in play. (2 progress instead if 3 or more players in the game.)').map((s) => s.s), ['token'])
+	assert.deepEqual(read('Choose a different quest to be the current quest until the end of the round, if able. If the current quest did not change as a result of this effect, this card gains Doomed 3.'), [{ s: 'switchQuest', doomed: 3 }])
+	assert.deepEqual(read('The players (as a group) exhaust X characters. X is the number of quest stages with no progress on them.').map((s) => s.s), ['exhaustN'])
+})

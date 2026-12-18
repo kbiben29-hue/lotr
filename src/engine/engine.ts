@@ -134,7 +134,11 @@ export const heroes = (g: Game, p: number) => characters(g, p).filter((i) => isH
 export const staging = (g: Game) => inZone(g, 'staging')
 export const engaged = (g: Game, p: number) => [...inZone(g, 'engaged', p).filter((i) => isEnemyType(typeOf(g, i.uid))), ...(p === g.first ? farEngaged(g) : [])]
 /** "Cannot leave the staging area … but is considered to be engaged with the first player." (Smaug the Magnificent) */
-const farEngaged = (g: Game) => Object.values(g.inst).filter((i) => i.zone === 'staging' && isEnemyType(typeOf(g, i.uid)) && /considered to be engaged with the first player/i.test(plain(sideDef(g, i.uid).text)))
+const farEngaged = (g: Game) => {
+	// "While Bolg is in the staging area, it is considered to be engaged with the first player." (on the quest card)
+	const named = Object.values(g.inst).flatMap((i) => (i.zone === 'quest' && i.side === 'A' ? [] : [...plain(sideDef(g, i.uid).text).matchAll(/While (.+?) is in the staging area, it is considered to be engaged with the first player/gi)].map((m) => bareName(m[1]))))
+	return Object.values(g.inst).filter((i) => i.zone === 'staging' && isEnemyType(typeOf(g, i.uid)) && (/considered to be engaged with the first player/i.test(plain(sideDef(g, i.uid).text)) || named.includes(bareName(nameOf(g, i.uid)))))
+}
 
 /** A card leaves play: to its owner's discard, the encounter discard or the victory display. */
 function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | 'deckShuffle' | 'encTop' | 'gone' = 'discard') {
@@ -1498,6 +1502,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				if (s.what === 'damage' && s.n > 0) dealDamage(g, u, s.n, job.title)
 				else if (s.what === 'damage') heal(g, u, -s.n)
 				else if (s.what === 'progress' && s.n > 0) addProgress(g, u, s.n)
+				else if (s.what === 'progress' && s.n < 0 && /Quest/.test(typeOf(g, u)) && nightmareTaker(g)) {
+					const nm = nightmareTaker(g)!
+					nm.progress += 1
+					log(g, `${nameOf(g, nm.uid)}: progress is placed here instead (${nm.progress}).`)
+				}
 				else {
 					const was = i[s.what]
 					i[s.what] = Math.max(0, was + s.n)
@@ -1798,6 +1807,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const add: Job[] = []
 			for (const p of turnOrder(g)) for (const u of ds) add.push(sys({ k: 'enemyAttack', enemy: u, player: p, noShadow: true }, p))
 			if (s.progress) add.push({ title: job.title, steps: [{ s: 'ireEnd', f: s.f, base: g.tally?.kill ?? 0 }], i: 0, src: null, player: job.player, that: [], picks: {} })
+			if (s.block) add.push({ title: job.title, steps: [{ s: 'noQuestProgress', base: g.tally?.kill ?? 0 }], i: 0, src: null, player: job.player, that: [], picks: {} })
 			g.jobs.splice(1, 0, ...add)
 			return 'ok'
 		}
@@ -1841,6 +1851,49 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			const top = g.encounter[0]
 			job.asked.miss = !top || !card(top).type.includes(TYPES[Number(job.asked[key]) || 0])
+			return 'ok'
+		}
+		case 'noQuestProgress': {
+			const q = g.current ?? g.quest
+			if ((g.tally?.kill ?? 0) > s.base && q != null) {
+				;(g.lasting ??= []).push({ src: q, uids: [q], rule: { cond: [], t: 'self', eff: [{ e: 'no', act: 'progress' }] }, until: 'round' })
+				log(g, 'No progress can be placed on the current quest this round.')
+			}
+			return 'ok'
+		}
+		case 'switchQuest': {
+			const cur = g.current ?? g.quest
+			const opts = [g.quest, ...staging(g).filter((i) => isSideQuest(g, i.uid) || (isExtraStage(g, i.uid) && !riddleStage(g, i.uid))).map((i) => i.uid)].filter((u): u is number => u != null && u !== cur)
+			if (!opts.length) {
+				if (s.doomed) for (const q of active(g)) raiseThreat(g, q, s.doomed, `Doomed ${s.doomed}: ${job.title}`)
+				return 'ok'
+			}
+			const us = chooseCards(g, job, key, opts, 1, g.first, `${job.title}: choose the current quest until the end of the round.`)
+			if (!us) return 'wait'
+			g.current = us[0] === g.quest ? null : us[0]
+			log(g, `${nameOf(g, us[0])} is the current quest this round.`)
+			return 'ok'
+		}
+		case 'takeControl': {
+			const us = refs(g, s.to, job, key, 'take control of')
+			if (!us) return 'wait'
+			for (const u of us) {
+				const i = g.inst[u]
+				i.zone = 'play'
+				i.ctl = g.first
+				i.attachedTo = null
+				log(g, `${pname(g, g.first)} takes control of ${nameOf(g, u)}.`)
+			}
+			return 'ok'
+		}
+		case 'exhaustN': {
+			const opts = Object.values(g.inst).filter((i) => isCharacter(g, i.uid) && !i.exhausted && i.ctl != null).map((i) => i.uid)
+			const k = Math.min(s.n, opts.length)
+			if (!k) return 'ok'
+			const us = chooseCards(g, job, key, opts, k, g.first, `${job.title}: exhaust ${k} character${k === 1 ? '' : 's'} (the players as a group).`)
+			if (!us) return 'wait'
+			for (const u of us) g.inst[u].exhausted = true
+			log(g, `Exhausted: ${us.map((u) => nameOf(g, u)).join(', ')}.`)
 			return 'ok'
 		}
 		case 'guessMiss':
@@ -2212,6 +2265,17 @@ function reveal(g: Game, p: number) {
 		log(g, `${c.name} gains surge.`)
 		jobs.push(sys({ k: 'reveal', player: p }, p))
 	}
+	// Bolg: "The first Goblin revealed each round gains surge."
+	for (const i of Object.values(g.inst)) {
+		if (i.zone === 'quest' && i.side === 'A') continue
+		const m = /^The first (\w+) revealed each round gains surge/im.exec(sentences(plain(sideDef(g, i.uid).text)).join('\n'))
+		if (!m || /treachery/i.test(m[1]) || !(c.traits ?? '').split('.').map((x) => x.trim().toLowerCase()).includes(m[1].toLowerCase())) continue
+		const k = `first:${m[1].toLowerCase()}`
+		if (g.inst[i.uid].used?.[k + g.round]) continue
+		g.inst[i.uid].used = { ...(g.inst[i.uid].used ?? {}), [k + g.round]: true }
+		log(g, `${c.name} is the first ${m[1]} this round: it gains surge.`)
+		jobs.push(sys({ k: 'reveal', player: p }, p))
+	}
 	// "Riddle: …": the first player may answer it when the card is revealed ("must" cards answer it in their own effect)
 	const rid = riddleOf(c.text)
 	if (rid && !/must choose to answer the riddle on this card/i.test(plain(c.text)) && extraStages(g).some((i) => riddleStage(g, i.uid)) && !riddlesOff(g)) jobs.push({ title: `Riddle: ${c.name}`, steps: [{ s: 'if', cond: `__may:answer the riddle on ${c.name}`, then: parseEffect(rid, { name: c.name, players: active(g).length }) }], i: 0, src: null, srcId: id, player: g.first, that: [], picks: {} })
@@ -2305,6 +2369,13 @@ function settle(g: Game) {
 			// completed side quests go to the victory display
 			removeInst(g, i.uid, vp || side ? 'victory' : 'discard')
 		}
+	}
+	// Nightmare Five Armies: "If there are X progress tokens here, the players lose the game. … 1 player: X equals 5 2 players: X equals 7 …"
+	for (const i of Object.values(g.inst)) {
+		const t = plain(sideDef(g, i.uid).text)
+		if (!/If there are X progress tokens here, the players lose the game/i.test(t)) continue
+		const x = new RegExp(`${active(g).length} players?: X equals (\\d+)`, 'i').exec(t)
+		if (x && i.progress >= Number(x[1])) return endGame(g, false, nameOf(g, i.uid))
 	}
 	if (!g.jobs.length && !g.queue.length && g.round > 0) {
 		const v = R.verdict(g, 'end')
@@ -2647,7 +2718,10 @@ function sysJob(g: Game, k: SysJob) {
 		}
 		case 'askDefend': {
 			if (!isEnemy(g, k.enemy) || g.players[k.player]?.out) return
-			const opts = defenders(g, k.player, k.enemy)
+			let opts = defenders(g, k.player, k.enemy)
+			// Ravenous Warg: "the defending player must declare the character he controls with the most damage as the defender. (Even if exhausted.)"
+			const most = mustDefend(g, k.enemy, k.player)
+			if (most != null) opts = [most]
 			g.queue.push({ kind: 'defend', player: k.player, enemy: k.enemy, options: opts })
 			return
 		}
@@ -2752,6 +2826,16 @@ export function defenders(g: Game, p: number, enemy?: number): number[] {
 	return Object.values(g.inst)
 		.filter((i) => isCharacter(g, i.uid) && !i.exhausted && !R.forbidden(g, 'defend', i.uid) && (i.ctl === p || hasKw(g, i.uid, 'Sentinel')) && !(enemy != null && shuns(g, enemy, i.uid)))
 		.map((i) => i.uid)
+}
+/** "While the players are at stage 5B, this card gains: Forced: When the players are instructed to remove any amount of progress from a quest stage, place 1 progress here instead." */
+const nightmareTaker = (g: Game) => Object.values(g.inst).find((i) => /While the players are at stage (\d)B, this card gains: "Forced: When the players are instruc?ted to remove any amount of progress from a quest stage, place 1 progress here instead/i.test(plain(sideDef(g, i.uid).text)) && g.stage === Number(/at stage (\d)B/.exec(plain(sideDef(g, i.uid).text))![1]))
+/** "must declare the character he controls with the most damage as the defender (even if exhausted)" */
+function mustDefend(g: Game, enemy: number, p: number): number | null {
+	if (!/must declare the character he controls with the most damage as the defender/i.test(plain(sideDef(g, enemy).text))) return null
+	const cs = Object.values(g.inst).filter((i) => i.ctl === p && i.zone === 'play' && isCharacter(g, i.uid))
+	if (!cs.length) return null
+	const top = Math.max(...cs.map((i) => i.damage))
+	return cs.find((i) => i.damage === top)!.uid
 }
 /** "Poisoned characters cannot be declared as attackers or defenders against Attercop." */
 export function shuns(g: Game, enemy: number, uid: number): boolean {
@@ -3151,6 +3235,7 @@ function step(g: Game, it: Intent): string | null {
 		case 'defend': {
 			if (h?.kind !== 'defend') return 'Not now.'
 			if (it.uid != null && !h.options.includes(it.uid)) return 'That character can’t defend.'
+			if (it.uid == null && mustDefend(g, h.enemy, h.player) != null) return `${nameOf(g, h.options[0])} must defend.`
 			g.queue.shift()
 			const e = g.inst[h.enemy]
 			if (it.uid != null) {
