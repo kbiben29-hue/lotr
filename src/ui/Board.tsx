@@ -251,16 +251,9 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 		if (head && !(seat != null && 'player' in head && head.player !== seat)) {
 			switch (head.kind) {
 				case 'commit':
-					if (isCharacter(g, uid) && i.ctl === head.player && !i.exhausted) {
-						setCommitSel((s) => (s.includes(uid) ? s.filter((x) => x !== uid) : [...s, uid]))
-						return
-					}
-					break
 				case 'defend':
-					if (head.options.includes(uid)) return void tryDispatch({ t: 'defend', uid })
-					break
 				case 'undefended':
-					if (head.options.includes(uid)) return void tryDispatch({ t: 'undefended', uid })
+					// characters open the bubble: Quest / Attack / Defend / Use ability
 					break
 				case 'travel':
 					if (head.options.includes(uid)) return void tryDispatch({ t: 'travel', uid })
@@ -284,10 +277,6 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 				case 'attack':
 					if (head.options.includes(uid)) {
 						setTarget(uid)
-						return
-					}
-					if (isCharacter(g, uid) && !i.exhausted && target != null) {
-						setAttackers((s) => (s.includes(uid) ? s.filter((x) => x !== uid) : [...s, uid]))
 						return
 					}
 					break
@@ -321,7 +310,48 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 
 	// actions on a card in play (bubble)
 	const bubbleActions = (uid: number) => {
-		const out: { label: string; run: () => void; off?: string | null }[] = []
+		const out: { label: string; run: () => void; off?: string | null; main?: boolean }[] = []
+		const i = g.inst[uid]
+		const mine = seat == null || i.ctl === seat
+		const live = head && !(seat != null && 'player' in head && head.player !== seat) ? head : null
+		if (isCharacter(g, uid) && (mine || (live?.kind === 'attack' && hasKw(g, uid, 'Ranged')))) {
+			const tired = i.exhausted ? 'exhausted' : null
+			// Quest
+			const questing = commitSel.includes(uid)
+			out.push({
+				main: true,
+				label: `${questing ? 'Stop questing' : 'Quest'} · [willpower] ${stat(g, uid, 'will')}`,
+				off: live?.kind !== 'commit' ? 'only when committing to the quest' : i.ctl !== live.player ? 'not this player\u2019s turn to commit' : tired,
+				run: () => setCommitSel((s) => (s.includes(uid) ? s.filter((x) => x !== uid) : [...s, uid])),
+			})
+			// Attack
+			const attacking = attackers.includes(uid)
+			const atk = live?.kind === 'attack' ? live : null
+			out.push({
+				main: true,
+				label: `${attacking ? 'Stop attacking' : 'Attack'} · [attack] ${stat(g, uid, 'atk')}`,
+				off: !atk ? 'only in the combat phase, when you attack' : !atk.options.length ? 'no enemy to attack' : i.ctl !== atk.player && !hasKw(g, uid, 'Ranged') ? 'needs Ranged to attack another player\u2019s enemy' : tired,
+				run: () => {
+					if (!atk) return
+					const add = () => setAttackers((s) => (s.includes(uid) ? s.filter((x) => x !== uid) : [...s, uid]))
+					if (target != null || attacking) return add()
+					if (atk.options.length === 1) return (setTarget(atk.options[0]), add())
+					setPick({ why: `Tap the enemy ${nameOf(g, uid)} attacks`, ok: (u) => atk.options.includes(u), done: (u) => (setTarget(u), setAttackers([uid])) })
+				},
+			})
+			// Defend (or take an undefended attack)
+			if (live?.kind === 'undefended' && live.options.includes(uid)) {
+				out.push({ main: true, label: `Take the ${live.dmg} damage`, run: () => tryDispatch({ t: 'undefended', uid }) })
+			} else {
+				const def = live?.kind === 'defend' ? live : null
+				out.push({
+					main: true,
+					label: `Defend${def ? ` vs ${nameOf(g, def.enemy)}` : ''} · [defense] ${stat(g, uid, 'def')}`,
+					off: !def ? 'only when an enemy attacks you' : tired ?? (def.options.includes(uid) ? null : 'can\u2019t defend this attack'),
+					run: () => def && tryDispatch({ t: 'defend', uid }),
+				})
+			}
+		}
 		for (const { line, a } of cardAbilities(g, uid)) {
 			const why = cantUse(g, g.inst[uid].ctl ?? me, uid, line)
 			out.push({ label: a.raw, run: () => tryDispatch({ t: 'ability', player: g.inst[uid].ctl ?? me, uid, line }), off: why })
@@ -554,12 +584,25 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 				<Floating className="bubble" x={bubble.x} y={bubble.y}>
 					<b>{nameOf(g, bubble.uid)}</b>
 					<StatLine g={g} uid={bubble.uid} />
-					{bubbleActions(bubble.uid).map((a, k) => (
-						<button key={k} disabled={!!a.off || !turnOk} title={a.off ?? ''} onClick={() => (setBubble(null), a.run())}>
-							<IconText text={a.label} />
-							{a.off && <small className="why"> — {a.off}</small>}
-						</button>
-					))}
+					{(() => {
+						const acts = bubbleActions(bubble.uid)
+						const main = acts.filter((a) => a.main)
+						const abil = acts.filter((a) => !a.main)
+						const row = (a: (typeof acts)[number], k: number) => (
+							<button key={k} className={a.main ? 'act' : ''} disabled={!!a.off || !turnOk} title={a.off ?? ''} onClick={() => (setBubble(null), a.run())}>
+								<IconText text={a.label} />
+								{a.off && <small className="why"> — {a.off}</small>}
+							</button>
+						)
+						return (
+							<>
+								{main.length > 0 && <div className="bubble-acts">{main.map(row)}</div>}
+								{main.length > 0 && <small className="bubble-head">Use ability</small>}
+								{main.length > 0 && !abil.length && <small className="bubble-none">No ability on this card</small>}
+								{abil.map(row)}
+							</>
+						)
+					})()}
 					<button className="ghost" onClick={() => (setSel({ kind: 'inst', uid: bubble.uid }), setBubble(null))}>
 						Look closer / card tools…
 					</button>
@@ -765,7 +808,7 @@ function PromptPanel({
 			return (
 				<div className="panel prompt">
 					<h3>{who}Commit characters to the quest</h3>
-					<p className="sub">Tap your glowing characters to send them questing (they exhaust). The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.</p>
+					<p className="sub">Tap a glowing character and choose <b>Quest</b> to send it questing (it exhausts). The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.</p>
 					<p className="total">
 						<Icon k="willpower" /> <b>{will + already}</b> willpower{already ? ` (${already} already questing)` : ''}
 					</p>
@@ -789,7 +832,7 @@ function PromptPanel({
 							<Icon k="attack" /> <b>{stat(g, e, 'atk')}</b> attack · {g.inst[e].shadows.length} shadow card{g.inst[e].shadows.length === 1 ? '' : 's'}
 						</span>
 					</div>
-					<p className="sub">Tap a glowing character to defend (it exhausts; damage = attack − its defense). Or let the attack through: all of it goes to one hero, and shadow effects get worse.</p>
+					<p className="sub">Tap a glowing character and choose <b>Defend</b> (it exhausts; damage = attack − its defense). Or let the attack through: all of it goes to one hero, and shadow effects get worse.</p>
 					<button onClick={() => dispatch({ t: 'defend', uid: null })}>No defender (undefended)</button>
 				</div>
 			)
@@ -799,7 +842,7 @@ function PromptPanel({
 				<div className="panel prompt">
 					<h3>{who}Undefended attack</h3>
 					<p>
-						Tap one of your glowing heroes to take all <b>{head.dmg}</b> damage from {nameOf(g, head.enemy)}.
+						Tap one of your glowing heroes and choose <b>Take the damage</b> for all <b>{head.dmg}</b> damage from {nameOf(g, head.enemy)}.
 					</p>
 				</div>
 			)
@@ -810,7 +853,7 @@ function PromptPanel({
 				<div className="panel prompt">
 					<h3>{who}Attack an enemy</h3>
 					{target == null ? (
-						<p className="sub">Tap an enemy to attack, then tap your ready characters to attack with them.</p>
+						<p className="sub">Tap a ready character and choose <b>Attack</b> (or tap an enemy first). Add more attackers the same way.</p>
 					) : (
 						<p>
 							Attacking <b>{nameOf(g, target)}</b> ({stat(g, target, 'hp') - g.inst[target].damage} hit points left): <Icon k="attack" /> {atk} vs <Icon k="defense" /> {def} → <b>{Math.max(0, atk - def)}</b> damage

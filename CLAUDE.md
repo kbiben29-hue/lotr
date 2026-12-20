@@ -74,7 +74,8 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
 - `src/ui/` — `Board.tsx` (table: quest row with encounter deck / quest / active location / staging area /
   victory display, player mats with engaged enemies, heroes, allies; fanned hand with drag to play; prompts in
-  `.tray`, collapsible; card tools in the viewer), `Screens.tsx` (home, box → quest → mode, players and decks,
+  `.tray`, collapsible; card tools in the viewer; tapping your character opens its bubble with Quest / Attack /
+  Defend (or Take the damage) then its abilities — `bubbleActions()`, each greyed with the reason when it can't be done now), `Screens.tsx` (home, box → quest → mode, players and decks,
   RingsDB import / browse / file upload, play style), `Online.tsx` (lobby with invite link, join screen),
   `Card.tsx`, `motion.ts`, `look.ts`, `styles.css`. `src/store.ts`: saved games (with `style`, `online`) and decks.
 - `src/net/` — online play like Afterlife: `transport.ts` (PeerJS from a CDN; `?net=local` = BroadcastChannel

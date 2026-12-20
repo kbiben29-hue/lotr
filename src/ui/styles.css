@@ -1721,3 +1721,28 @@ button.link {
 .walk-bar span {
 	position: relative;
 }
+/* character actions in the bubble: Quest / Attack / Defend, then abilities */
+.bubble-acts {
+	display: grid;
+	gap: 5px;
+}
+.bubble .act {
+	font-weight: 600;
+}
+.bubble .act:disabled {
+	font-weight: 400;
+	opacity: 0.6;
+}
+.bubble-head {
+	margin-top: 2px;
+	padding: 4px 4px 0;
+	border-top: 1px solid rgba(0, 0, 0, 0.15);
+	color: var(--muted);
+	font-size: 0.72rem;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.bubble-none {
+	padding: 0 4px;
+	color: var(--muted);
+}
