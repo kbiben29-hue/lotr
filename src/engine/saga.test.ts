@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, starterDeck } from '../data/data'
 import { parseEffect } from './dsl'
-import { defenders, newGame, runJobs, tryApply } from './engine'
+import { cantUse, defenders, newGame, noShadowHere, ringBearer, runJobs, stat, tryApply } from './engine'
+import { abilities } from './text'
 import type { Game, Inst, Job } from './types'
 
 const read = (t: string, name = 'Test Card') => parseEffect(t, { name, players: 1 })
@@ -96,4 +97,60 @@ test('A Knife in the Dark: out of play Ringwraiths, Weather Hills, weak defender
 	assert.ok(Object.values(g.inst).some((i) => CARDS[i.id].name === 'Squint-Eyed Southerner' && i.zone === 'staging'))
 	assert.deepEqual((read('Deal 2 damage to each ally with 0 [willpower].')[0] as { to: unknown }).to, { r: 'each', f: { statIs: { stat: 'will', n: 0, op: '=' }, type: 'ally' } })
 	assert.equal(read('Either shuffle an out of play Ringwraith into the encounter deck, or Southern Spy makes an immediate attack against you.')[0].s, 'options')
+})
+
+test('Flight to the Ford: the Ring-bearer\'s life, An Evil Wound, the burden deck, Race to Rivendell', () => {
+	let g = game('Q0B.03')
+	assert.ok(g.piles['Burden deck']?.length, 'the burden cards make a Burden deck')
+	assert.ok(!g.piles['Encounter deck 2'])
+	const frodo = ringBearer(g)!
+	assert.ok(frodo != null && /Ring-bearer/.test(CARDS[g.inst[frodo].id].traits ?? ''))
+	g = run(g, "Set the Ring-bearer's life at 15.")
+	g = run(g, 'Attach An Evil Wound to the Ring-bearer.')
+	assert.equal(g.life, 15)
+	const wound = Object.values(g.inst).find((i) => CARDS[i.id].name === 'An Evil Wound')!
+	assert.equal(wound.attachedTo, frodo)
+	// damage to the Ring-bearer comes off his life instead
+	g = run(g, 'Deal 2 damage to the Ring-bearer.')
+	assert.equal(g.inst[frodo].damage, 0)
+	assert.equal(g.life, 13)
+	g = run(g, "Reduce the Ring-bearer's life by 1.  Then, reduce the Ring-bearers [willpower], [attack], and [defense] to 0 until the end of the round.")
+	assert.equal(g.life, 12)
+	assert.equal(stat(g, frodo, 'will'), 0)
+	assert.equal(stat(g, frodo, 'def'), 0)
+	// the burden deck
+	const b = g.piles['Burden deck'].length
+	const e = g.encounter.length
+	g = run(g, 'Shuffle the top card of the burden deck into the encounter deck.')
+	assert.equal(g.piles['Burden deck'].length, b - 1)
+	assert.equal(g.encounter.length, e + 1)
+	// Race to Rivendell: +15 quest points while a Nazgûl is in play
+	for (const i of Object.values(g.inst)) if (i.zone === 'quest' || /Nazg/.test(CARDS[i.id].traits ?? '')) delete g.inst[i.uid]
+	const race = byText('Race To Rivendell', /\+15 quest points/)
+	g.quest = put(g, race, 'quest', { side: 'B' })
+	assert.equal(stat(g, g.quest, 'qp'), 15)
+	const rider = put(g, byText('Fell Rider', /beginning of the encounter phase/), 'staging')
+	assert.equal(stat(g, g.quest, 'qp'), 30)
+	assert.ok(abilities(CARDS[race].B!.text).some((a) => a.kind === 'forced' && /^At the end of the round$/i.test(a.timing ?? '')))
+	// Ettenmoors: no shadow cards for Nazgûl in the combat phase
+	g.active = put(g, byText('Ettenmoors', /shadow card/), 'active')
+	g.phase = 'combat'
+	assert.ok(noShadowHere(g, rider))
+	// The Troll's Camp: each hero +1 [willpower] / [attack] / [defense]
+	g.active = put(g, byText("The Troll's Camp", /each hero gets/), 'active')
+	const other = Object.values(g.inst).find((i) => i.ctl === 0 && CARDS[i.id].type === 'Hero' && i.uid !== frodo)!
+	assert.equal(stat(g, other.uid, 'atk'), Number(CARDS[other.id].atk) + 1)
+	// The Old Road's action is for campaign mode only
+	const road = put(g, byText('The Old Road', /campaign mode/), 'staging')
+	assert.match(cantUse(g, 0, road, 0) ?? '', /campaign/)
+	// life at zero loses the game
+	g = run(g, "Reduce the Ring-bearer's life by 12.")
+	assert.equal(g.ended?.win, false)
+	// readings
+	assert.equal(read("You must either shuffle the top card of the burden deck into the encounter deck and reveal an additional encounter card, or raise each player's threat by 3 and immediately end the quest phase (do not resolve the quest).")[0].s, 'options')
+	assert.deepEqual(read('Treat the text box of each character in play as blank (except for Traits) until the end of the round.'), [{ s: 'blank', to: { r: 'each', f: { type: 'character' } } }])
+	assert.deepEqual(read('Attach to the Ring-bearer. Limit 1 per hero.'), [{ s: 'attachSelf', to: { r: 'ringBearer' }, limit: true }])
+	assert.deepEqual(read('all engaged enemies are discarded.'), [{ s: 'discard', to: { r: 'each', f: { zone: 'engaged', type: 'enemy' } } }])
+	assert.equal((read('The first player must reveal the top card of the burden deck and resolve that card as if it were just revealed from the encounter deck.')[0] as { steps: { s: string }[] }).steps[0].s, 'burden')
+	assert.deepEqual(read('the first player must either reduce the Ring-bearer\'s life by 1 or engage Fell Rider.', 'Fell Rider')[0], { s: 'perPlayer', who: 'first', steps: [{ s: 'options', labels: ["reduce the Ring-bearer's life by 1", 'engage this'], opts: [[{ s: 'life', n: -1 }], [{ s: 'engage', to: { r: 'self' }, who: 'you' }]] }] })
 })

@@ -53,6 +53,9 @@ const sgn = (s: string) => Number(s.replace('−', '-'))
 export function stat(g: Game, uid: number, s: StatKey): number {
 	const i = g.inst[uid]
 	if (!i) return 0
+	// "reduce its [willpower] to 0 until the end of the round"
+	const fixed = i.mods.filter((m) => m.stat === s && m.set != null).pop()
+	if (fixed) return fixed.set!
 	const d = sideDef(g, uid)
 	const own = s === 'threat' && /Hero/.test(d.type) ? undefined : (d as unknown as Record<string, number | string | undefined>)[s]
 	let v = own === 'X' ? R.xOf(g, uid) : n(own)
@@ -276,10 +279,28 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 		log(g, `${nameOf(g, uid)}: toughness ${tough}.`)
 		if (k <= 0) return
 	}
+	// An Evil Wound: "When attached hero would take any amount of damage, reduce the Ring-bearer's life an equal amount instead."
+	if (attachments(g, uid).some((a) => /When attached hero would take any amount of damage, reduce the Ring-bearer's life an equal amount instead/i.test(plain(card(a.id).text)))) {
+		log(g, `${nameOf(g, uid)} would take ${k} damage${why ? ` (${why})` : ''}: An Evil Wound.`)
+		loseLife(g, k)
+		return
+	}
 	i.damage += k
 	tally(g, 'damage', k)
 	log(g, `${nameOf(g, uid)} takes ${k} damage${why ? ` (${why})` : ''}.`)
 	fire(g, { k: 'damaged', uid, by, undefended })
+}
+/** Flight to the Ford: the Ring-bearer's life goes down; at 0 the players lose (An Evil Wound). */
+function loseLife(g: Game, k: number) {
+	if (g.life == null || k <= 0) return
+	g.life = Math.max(0, g.life - k)
+	log(g, `💔 The Ring-bearer's life is reduced by ${k} (${g.life} left).`)
+	if (g.life <= 0 && Object.values(g.inst).some((i) => /If the Ring-bearer's life reaches zero, the players lose the game/i.test(plain(sideDef(g, i.uid).text)))) endGame(g, false, "The Ring-bearer's life reached zero.")
+}
+/** The hero with the Ring-bearer trait (or the one The One Ring is attached to). */
+export function ringBearer(g: Game): number | null {
+	const hs = Object.values(g.inst).filter((i) => isCharacter(g, i.uid) && i.zone === 'play')
+	return hs.find((i) => traitsOf(g, i.uid).includes('Ring-bearer'))?.uid ?? hs.find((i) => attachments(g, i.uid).some((a) => bareName(card(a.id).name) === 'one ring'))?.uid ?? null
 }
 function heal(g: Game, uid: number, k: number | 'all') {
 	const i = g.inst[uid]
@@ -389,6 +410,9 @@ export function newGame(s: GameSetup): Game {
 		sharedExtra5: 'Extra 5',
 		sharedExtra6: 'Extra 6',
 	}
+	// Flight to the Ford: "Shuffle each burden card … into a Burden deck."
+	const firstQuest = (sc?.cards ?? []).find(([id, , to]) => to === 'sharedQuestDeck' || to === 'sharedMainQuest')?.[0]
+	if (firstQuest && /into a Burden deck/i.test(plain(card(firstQuest).text))) PILE.sharedEncounterDeck2 = 'Burden deck'
 	for (const [id, k, to] of sc?.cards ?? []) {
 		for (let c = 0; c < k; c++) {
 			if (to === 'sharedQuestDeck' || to === 'sharedMainQuest') g.questDeck.push(id)
@@ -403,7 +427,7 @@ export function newGame(s: GameSetup): Game {
 		}
 	}
 	g.encounter = shuffle(g.encounter, g.rng)
-	if (g.piles['Encounter deck 2']) g.piles['Encounter deck 2'] = shuffle(g.piles['Encounter deck 2'], g.rng)
+	for (const k of ['Encounter deck 2', 'Burden deck']) if (g.piles[k]) g.piles[k] = shuffle(g.piles[k], g.rng)
 	for (const P of g.players) {
 		/* deck already shuffled */
 		void P
@@ -618,6 +642,10 @@ function refs(g: Game, r: Ref, job: Job, key: string, verb: string, k?: number):
 		}
 		case 'active':
 			return g.active != null ? [g.active] : []
+		case 'ringBearer': {
+			const u = ringBearer(g)
+			return u != null ? [u] : []
+		}
 		case 'quest':
 			return g.quest != null ? [g.quest] : []
 		case 'named': {
@@ -950,6 +978,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const us = refs(g, s.to, job, key, `attach ${job.title.replace(/^When Revealed: /, '')} to`)
 			if (!us) return 'wait'
 			if (!us.length || !job.srcId) return 'ok'
+			// "Limit 1 per hero."
+			if (s.limit && attachments(g, us[0]).some((a) => bareName(card(a.id).name) === bareName(card(job.srcId!).name))) {
+				log(g, `${nameOf(g, us[0])} already has ${card(job.srcId).name}.`)
+				return 'ok'
+			}
 			const k = g.encDiscard.lastIndexOf(job.srcId)
 			const here = job.src != null && g.inst[job.src] && job.src !== us[0] ? job.src : null
 			if (here == null && k >= 0) g.encDiscard.splice(k, 1)
@@ -1402,6 +1435,64 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const then = ok ? s.pass : s.fail
 			if (then) job.steps.splice(job.i + 1, 0, ...structuredClone(then))
 			fire(g, { k: 'hide', player: p, ok })
+			return 'ok'
+		}
+		case 'life': {
+			const k = numberNow(g, s.n, job)
+			if (s.set) {
+				g.life = k
+				log(g, `The Ring-bearer's life is ${k}.`)
+			} else if (k < 0) loseLife(g, -k)
+			else if (g.life != null) g.life += k
+			return 'ok'
+		}
+		case 'burden': {
+			const deck = g.piles['Burden deck']
+			const id = deck?.shift()
+			if (!id) {
+				log(g, '(The burden deck is empty.)')
+				return 'ok'
+			}
+			if (s.to === 'shuffle') {
+				g.encounter = shuffle([...g.encounter, id], g.rng)
+				log(g, 'The top card of the burden deck is shuffled into the encounter deck.')
+			} else {
+				g.encounter.unshift(id)
+				if (s.to === 'top') log(g, 'The top card of the burden deck goes on top of the encounter deck.')
+				else {
+					log(g, 'The top card of the burden deck is revealed.')
+					g.jobs.splice(1, 0, sys({ k: 'reveal', player: job.player }, job.player))
+				}
+			}
+			return 'ok'
+		}
+		case 'attachNamed': {
+			const us = refs(g, s.to, job, key, `attach ${s.name} to`)
+			if (!us) return 'wait'
+			if (!us.length) return 'ok'
+			const want = bareName(s.name)
+			let uid = Object.values(g.inst).find((i) => bareName(nameOf(g, i.uid)) === want && i.attachedTo == null)?.uid
+			if (uid == null) {
+				const id = takeNamed(g, s.name)
+				if (!id) {
+					log(g, `(${s.name} not found.)`)
+					return 'ok'
+				}
+				uid = addInst(g, id, 'attached', null, null)
+			}
+			g.inst[uid].zone = 'attached'
+			g.inst[uid].attachedTo = us[0]
+			g.inst[uid].ctl = g.inst[us[0]].ctl
+			log(g, `${nameOf(g, uid)} is attached to ${nameOf(g, us[0])}.`)
+			return 'ok'
+		}
+		case 'zero': {
+			const us = refs(g, s.to, job, key, 'reduce')
+			if (!us) return 'wait'
+			for (const u of us) {
+				for (const st of s.stats) g.inst[u].mods.push({ stat: st, n: 0, set: 0, until: 'round' })
+				log(g, `${nameOf(g, u)}'s ${s.stats.map((x) => STAT_LABEL[x]).join(', ')} are 0 until the end of the round.`)
+			}
 			return 'ok'
 		}
 		case 'shuffleAside': {
@@ -2321,7 +2412,7 @@ function dealShadow(g: Game, uid: number) {
 	}
 	const id = g.encounter.shift()
 	if (!id) return
-	if (R.forbidden(g, 'shadow', uid)) {
+	if (R.forbidden(g, 'shadow', uid) || noShadowHere(g, uid)) {
 		g.encounter.unshift(id)
 		return
 	}
@@ -2329,6 +2420,12 @@ function dealShadow(g: Game, uid: number) {
 	fire(g, { k: 'shadowDealt', uid, ...(riddleOf(card(id).text) && !riddlesOff(g) ? { riddle: true } : {}), ...(burgleOf(id) ? { burgle: true } : {}) })
 }
 
+/** Ettenmoors: "While Ettenmoors is the active location, do not deal Nazgûl enemies a shadow card during the combat phase." */
+export function noShadowHere(g: Game, uid: number): boolean {
+	if (g.active == null || g.phase !== 'combat') return false
+	const m = /While .+? is the active location, do not deal (\S+) enemies a shadow card during the combat phase/i.exec(plain(sideDef(g, g.active).text))
+	return !!m && traitsOf(g, uid).some((t) => bareName(t) === bareName(m[1]))
+}
 /** Reveals one encounter card. */
 function reveal(g: Game, p: number) {
 	if (!g.encounter.length) {
@@ -3135,6 +3232,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (!a) return 'No such ability.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`
+	if (/Use this action only if you are playing campaign mode/i.test(a.body)) return 'Only in campaign mode.'
 	if (a.phase && a.phase !== g.phase) return `Use it in the ${a.phase} phase.`
 	if (a.limit && i.used?.[`${line}:${a.limit}`]) return `Already used this ${a.limit}.`
 	if (!costSteps(g, a.cost, uid, i.ctl ?? p, nameOf(g, uid)).ok) return `You can’t pay for that now: ${a.cost}.`

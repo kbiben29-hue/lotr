@@ -220,7 +220,8 @@ export function amount(s0: string): Amount | null {
 
 export type C = { x: Cond; not?: boolean }
 export function condition(s0: string): C[] | null {
-	const s = s0.trim()
+	// "at least 1 Nazgûl enemy is in play" = "there is at least 1 Nazgûl enemy in play"
+	const s = s0.trim().replace(/^(at least (?:\d+|one) .+?) (?:is|are) in play$/i, 'there is $1 in play')
 	const both = /^(.+?) and (.+)$/.exec(s)
 	const pp = /^(.*?)(?:fewer than|less than) (\d+) ?(?:\[pp\]|per player) (.+)$/i.exec(s)
 	if (pp) {
@@ -460,7 +461,8 @@ export function readConstant(sentence: string, name: string): Rule[] | null {
 	const key = `${name}|${sentence}`
 	const hit = memo.get(key)
 	if (hit !== undefined) return hit
-	let t = bare(sentence).trim().replace(/\s+/g, ' ')
+	// "+1 [willpower], +1 [attack] +1 [defense]" (a missing "and")
+	let t = bare(sentence).trim().replace(/\s+/g, ' ').replace(/(\[\w+\]) ([+-]\d+ \[\w+\])(?=\.?$)/, '$1 and $2')
 	const nm = bare(name).trim()
 	if (nm.length > 1) t = t.replace(new RegExp(`(?:\\b[Tt]he )?(?<![\\w])${esc(nm.replace(/^The /, ''))}(?![\\w])`, 'g'), '~')
 	const out = read(t.replace(/(?<!["'])\.$/, ''), [])

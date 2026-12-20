@@ -338,6 +338,11 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 				<div className="title">
 					<b>Round {Math.max(1, g.round)}</b>
 					<span className="hide-narrow"> · {phaseName(g.phase)}</span>
+					{g.life != null && (
+						<span className="life-pill" title="The Ring-bearer's life (An Evil Wound): at 0 the players lose">
+							{' '}· ❤ {g.life}
+						</span>
+					)}
 				</div>
 				<div className="phase-pill">{banner}</div>
 				{net && (

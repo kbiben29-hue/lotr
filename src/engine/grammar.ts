@@ -48,6 +48,7 @@ function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 	if (/^(that|those|the chosen|the same|each of those|these) [\w'-]+$|^them$/i.test(s)) return { r: 'that' }
 	if (/^(?:the )?attached (hero|character|ally|enemy|location)$/i.test(s)) return { r: 'attached' }
 	if (/^(?:the |each )?active location$/i.test(s)) return { r: 'active' }
+	if (/^(?:the )?ring-bearer$/i.test(s)) return { r: 'ringBearer' }
 	const st = /^stage (\d)[AB]?$/i.exec(s)
 	if (st) return { r: 'stage', n: Number(st[1]) }
 	if (/^one of (?:your|his) hero(?:es|'s|es'|s')?$/i.test(s)) return { r: 'choose', f: { type: 'hero', ctl: 'you' }, n: 1 }
@@ -74,6 +75,8 @@ function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 		const f = filterOf('a ' + s, ctx)
 		if (f) return { r: 'choose', f, n: k }
 	}
+	// a card naming itself ("engage Fell Rider") means this one, not the first copy found
+	if (ctx.name && s.toLowerCase().replace(/^the /, '') === ctx.name.toLowerCase().replace(/^the /, '')) return { r: 'self' }
 	return isCardName(s) ? { r: 'named', name: s.replace(/^the /i, '') } : null
 }
 /** What to look for in a deck: "an Orc enemy", "a location". */
@@ -218,8 +221,9 @@ function lasting(s0: string, until: 'phase' | 'round' | 'game', ctx: Ctx): Step[
 	}
 	return null
 }
-function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): Step[] | null {
+function imperative(t0: string, ctx: Ctx, again: (t: string) => Step[] | null): Step[] | null {
 	let m: RegExpExecArray | null
+	let t = t0.replace(/ \(do not resolve the quest\)$/i, '')
 	if ((m = /^(?:must )?choose(?: one| 1)?:? (?:either )?(.+)$/i.exec(t) ?? /^either (.+)$/i.exec(t)) && / or /.test(m[1])) {
 		const body = m[1]
 		for (const x of body.matchAll(/,? or /g)) {
@@ -289,6 +293,16 @@ function imperative(t: string, ctx: Ctx, again: (t: string) => Step[] | null): S
 	if (/^shuffle (?:your deck|your deck if searched)$/i.test(t)) return one({ s: 'shuffleDeck', who: 'you' })
 	if (/^resolve this card's "?'?when revealed'?"? effects?$/i.test(t)) return one({ s: 'asRevealed' })
 
+	// ── Flight to the Ford: the Ring-bearer's life, the burden deck ──
+	if ((m = new RegExp(`^set the ring-bearer'?s life (?:at|to) ${NW}$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'life', n: k, set: true })
+	if ((m = new RegExp(`^reduce the ring-bearer'?s life by ${NW}$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'life', n: neg(k, true) })
+	if (/^shuffle the top card of the burden deck into the encounter deck$/i.test(t)) return one({ s: 'burden', to: 'shuffle' })
+	if (/^(?:place|put) the top card of the burden deck (?:on|onto|on top of) the encounter deck$/i.test(t)) return one({ s: 'burden', to: 'top' })
+	if (/^reveal the top card of the burden deck(?:,? and resolve (?:that|the|it)(?: card)? as if it (?:were|was) just revealed from the encounter deck)?$/i.test(t)) return one({ s: 'burden', to: 'reveal' })
+	if ((m = /^attach (.+?) to (the ring-bearer|.+)$/i.exec(t)) && isCardName(m[1]) && (to = R(m[2]))) return one({ s: 'attachNamed', name: m[1], to })
+	if (/^attach (?:this card |~ )?to the ring-bearer$/i.test(t)) return one({ s: 'attachSelf', to: { r: 'ringBearer' } })
+	if ((m = /^treat the text box of (each character|each hero|each ally)(?: in play)? as (?:if it were )?blank(?: \(except for traits\))? until the end of the round$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'blank', to })
+	if ((m = /^all (engaged enemies|enemies engaged with (?:you|each player)) are discarded$/i.exec(t))) return one({ s: 'discard', to: { r: 'each', f: { zone: 'engaged', type: 'enemy' } } })
 	// ── searching ──
 	if ((m = /^shuffle (?:1|one|an?) out of play (.+?) into the encounter deck$/i.exec(t))) return one({ s: 'shuffleAside', name: m[1] })
 	if ((m = /^search the encounter deck and discard pile and add each (.+?) found to the staging area$/i.exec(t))) {

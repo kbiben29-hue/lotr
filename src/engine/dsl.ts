@@ -71,6 +71,8 @@ export type Ref =
 	/** The one with the highest / lowest number (ties: the first player picks). */
 	| { r: 'most'; f: Filter; stat: StatKey | 'cost' | 'res' | 'atts' | 'poison'; low?: boolean; printed?: boolean }
 	| { r: 'named'; name: string }
+	/** "the Ring-bearer": the hero with the Ring-bearer trait. */
+	| { r: 'ringBearer' }
 
 /** A number, or one worked out when it happens ("X", "for each …"). */
 export type Amt = number | Amount
@@ -100,7 +102,7 @@ export type Step =
 	| { s: 'shuffleDiscardIn' }
 	| { s: 'toStaging'; to: Ref }
 	| { s: 'engage'; to: Ref; who: Who }
-	| { s: 'attachSelf'; to: Ref; text?: string }
+	| { s: 'attachSelf'; to: Ref; text?: string; /** "Limit 1 per hero": not onto one that has a copy already. */ limit?: boolean }
 	| { s: 'addNamed'; name: string; to: 'staging' | 'active' | 'hand' }
 	| { s: 'searchDeck'; top: number | null; n: number; what: string; to: 'hand' | 'play'; who: Who }
 	| { s: 'searchEnc'; what: string; to: 'staging'; who: Who; discardToo: boolean }
@@ -236,6 +238,14 @@ export type Step =
 	| { s: 'fetchAll'; f: Filter }
 	/** Weather Hills: an enemy goes face down under this location, out of play / comes back when it leaves. */
 	| { s: 'tuck'; f: Filter }
+	/** Flight to the Ford: "Set the Ring-bearer's life at 15." / "Reduce the Ring-bearer's life by 1." (`g.life`) */
+	| { s: 'life'; n: Amt; set?: boolean }
+	/** The burden deck: its top card is shuffled into / put on the encounter deck, or revealed as if from the encounter deck. */
+	| { s: 'burden'; to: 'shuffle' | 'top' | 'reveal' }
+	/** "Attach An Evil Wound to the Ring-bearer." (a card already in play or set aside) */
+	| { s: 'attachNamed'; name: string; to: Ref }
+	/** "reduce the Ring-bearer's [willpower], [attack], and [defense] to 0 until the end of the round" */
+	| { s: 'zero'; to: Ref; stats: Stat[] }
 	| { s: 'untuck' }
 	/** Search the encounter deck, discard pile and victory display for a card by name and add it to the staging area. */
 	| { s: 'fetchNamed'; name: string }
@@ -383,6 +393,7 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 	if (/^(the )?attacking enemy$/.test(lo)) return { r: 'attacker' }
 	if (/^(the )?defending character$/.test(lo)) return { r: 'defender' }
 	if (/^(the )?active location$/.test(lo)) return { r: 'active' }
+	if (/^(the )?ring-bearer$/.test(lo)) return { r: 'ringBearer' }
 	if (/^(the )?current quest( card)?$/.test(lo) || lo === 'the main quest' || lo === 'the current main quest' || lo === 'that quest' || lo === 'the quest') return { r: 'quest' }
 	if (/^each enemy and each location\b/.test(lo)) {
 		const f = filterOf('card' + lo.replace(/^each enemy and each location/, ''), ctx)
@@ -638,7 +649,7 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 		if (then && then.every((s) => s.s !== 'manual')) return [{ s: 'if', cond: cond[1], then }]
 	}
 	// "A and B" with two simple verbs
-	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|sack|set|it |that |this |each |attach) ?(.+)$/i.exec(t)
+	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|sack|set|immediately end|end the|it |that |this |each |attach) ?(.+)$/i.exec(t)
 	if (and) {
 		const a = parseSentence(and[1], ctx)
 		const b = parseSentence(`${and[2]} ${and[3]}`, ctx)
@@ -764,6 +775,19 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return []
 	}
 	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	// Flight to the Ford
+	if ((m = /^(?:then,? )?reduce (.+?)(?:'s|s'?) \[willpower\], \[attack\],? and \[defense\] to 0 until the end of the round\.?$/i.exec(s))) {
+		const to = refOf(m[1], ctx)
+		if (to) return [{ s: 'zero', to, stats: ['will', 'atk', 'def'] }]
+	}
+	if (/^Limit 1 per (?:hero|enemy|character)\.?$/i.test(s)) {
+		const at = flat(out).filter((x) => x.s === 'attachSelf').pop() as { limit?: boolean } | undefined
+		if (at) {
+			at.limit = true
+			return []
+		}
+	}
+	if (/^\(Use this action only if you are playing campaign mode\.\)$/i.test(s)) return []
 	// A Knife in the Dark
 	if ((m = /^(.+?) engages the first player and makes an immediate attack\.?$/i.exec(s)) && (m[1] === ctx.name || m[1].slice(0, 6) === ctx.name.slice(0, 6))) return [{ s: 'engage', to: { r: 'self' }, who: 'first' }, { s: 'immediateAttack', to: { r: 'self' }, who: 'first' }]
 	if (/^This effect cannot be canceled by the Ring-bearer's effect, or if The One Ring is exhausted\.?$/i.test(s)) return []

@@ -80,7 +80,8 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 	if (hit) return hit
 	const out: Ability[] = []
 	const parse = (t0: string) => {
-		let t = quoted(plain(noBurgle(t0)))
+		// "Forced: At the end of the round. Reduce …" (a misprinted comma)
+		let t = quoted(plain(noBurgle(t0))).replace(/\b(Forced|Response): (At the (?:beginning|end) of (?:the|each) (?:round|\w+ phase))\. ([A-Z])/g, (_, k, w, c) => `${k}: ${w}, ${c.toLowerCase()}`)
 		// drop leading keywords
 		for (;;) {
 			const m = KW.exec(t)
@@ -148,7 +149,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			// always-on text after the effect: "Attached character cannot ready.", "If this Sack card is removed, …"
 			if (kind !== 'action' && kind !== 'response' && !/"/.test(body)) {
 				const all = sentences(body)
-				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While [A-Z~]|When a player (?:makes|fails) a Hide test|The One Ring cannot ready while)/.test(s))
+				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While (?:[A-Z~]|at least \d)|When a player (?:makes|fails) a Hide test|The One Ring cannot ready while)/.test(s))
 				if (at > 0) {
 					const still2: string[] = []
 					for (const x of all.slice(at)) {

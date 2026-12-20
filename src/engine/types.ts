@@ -10,6 +10,8 @@ export interface Mod {
 	stat: Stat
 	n: number
 	until: 'phase' | 'round' | 'game'
+	/** "reduce its [willpower] to 0": the stat is this number, whatever else it gets. */
+	set?: number
 }
 
 /** A card in play. */
@@ -218,6 +220,8 @@ export interface Game {
 	stagingBonus?: number
 	/** Stage of the current quest (number). */
 	stage: number
+	/** Flight to the Ford: the Ring-bearer's life (An Evil Wound). */
+	life?: number
 }
 
 export type Intent =

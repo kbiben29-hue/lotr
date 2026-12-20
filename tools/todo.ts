@@ -87,6 +87,12 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	// The Lonely Mountain: phaseBody('quest'), settle(), stat() / stacked(), the travel phase, the burgle step, stageBlocked()
 	[/^skip the quest phase\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/^characters with \d+ \[willpower\] or less cannot defend attacks made by .+$/i, () => true],
+	// Flight to the Ford: dealDamage() / loseLife() (An Evil Wound), noShadowHere() (Ettenmoors), cantUse() (campaign-only actions)
+	[/^when attached hero would take any amount of damage, reduce the ring-bearer's life an equal amount instead\.?$/i, () => true],
+	[/^if the ring-bearer's life reaches zero, the players lose the game\.?$/i, () => true],
+	[/^while ~ is the active location, do not deal \S+ enemies a shadow card during the combat phase\.?$/i, () => true],
+	[/use this action only if you are playing campaign mode/i, () => true],
+	[/^reduce the ring-bearer's life an equal amount instead\.?$/i, (_c, s) => /would take any amount of damage/i.test(s.text ?? '')],
 	// Hide tests: the hide step in engine.ts reads these
 	[/^while .+ is engaged with a player, that player adds 1 to the hide value for each hide test he makes\.?$/i, () => true],
 	[/^while .+ is the active location, reduce each hide x value by 1\.?$/i, () => true],
