@@ -3,16 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { card, type CardDef, type PlayerDeck } from '../data/data'
 import { cardPool, cardProblem, checkDeck, copiesOf, copyLimit, DECK_TYPES, heroProblem, HOBBIT_PACKS, isSagaHero, MIN_CARDS, poolPacks, SAGA_PACKS, spheresOf } from '../data/builder'
-import { HandCard } from './Card'
+import { HandCard, Icon } from './Card'
 
 const SPHERES: [string, string][] = [
-	['Leadership', '♛'],
-	['Tactics', '⚒'],
-	['Spirit', '✧'],
-	['Lore', '❦'],
-	['Neutral', '○'],
-	['Fellowship', '◈'],
-	['Baggins', '◈'],
+	['Leadership', 'leadership'],
+	['Tactics', 'tactics'],
+	['Spirit', 'spirit'],
+	['Lore', 'lore'],
+	['Neutral', ''],
+	['Fellowship', 'fellowship'],
+	['Baggins', 'baggins'],
 ]
 const TYPE_NAME: Record<string, string> = { Ally: 'Allies', Attachment: 'Attachments', Event: 'Events' }
 const COSTS = [0, 1, 2, 3, 4, 5]
@@ -157,7 +157,7 @@ export function Builder({ start, onSave, onUse, onBack }: { start: PlayerDeck; o
 				<button className={`builder-check ${ck.ok ? 'good' : 'bad'}`} aria-expanded={checkOpen} onClick={() => setCheckOpen(!checkOpen)}>
 					<span>{ck.ok ? '✔ Legal deck' : `✖ ${ck.errors[0]}${ck.errors.length > 1 ? ` (+${ck.errors.length - 1} more)` : ''}`}</span>
 					<span>
-						{ck.warnings.length > 0 && `⚠ ${ck.warnings.length} · `}◉ {ck.threat} {checkOpen ? '▴' : '▾'}
+						{ck.warnings.length > 0 && `⚠ ${ck.warnings.length} · `}<Icon k="threat" /> {ck.threat} {checkOpen ? '▴' : '▾'}
 					</span>
 				</button>
 				{checkOpen && (
@@ -168,7 +168,9 @@ export function Builder({ start, onSave, onUse, onBack }: { start: PlayerDeck; o
 						{ck.warnings.map((e) => (
 							<li key={e}>⚠ {e}</li>
 						))}
-						<li>◉ Starting threat {ck.threat}</li>
+						<li>
+							<Icon k="threat" /> Starting threat {ck.threat}
+						</li>
 						{!ck.ok && deck.heroes.length > 0 && <li>You can still play it as it is.</li>}
 					</ul>
 				)}
@@ -196,7 +198,7 @@ export function Builder({ start, onSave, onUse, onBack }: { start: PlayerDeck; o
 						<div className="seg">
 							{SPHERES.map(([s, icon]) => (
 								<button key={s} className={`sphere ic-${s.toLowerCase()} ${activeSpheres.includes(s) ? 'on' : ''}`} aria-pressed={activeSpheres.includes(s)} onClick={() => setSpheres(toggle(spheres.length ? spheres : activeSpheres, s))}>
-									<span className={`ic ic-${s.toLowerCase()}`}>{icon}</span> {s}
+									{icon ? <Icon k={icon} /> : <span className="ic ic-neutral" />} {s}
 								</button>
 							))}
 						</div>

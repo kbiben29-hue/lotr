@@ -30,23 +30,9 @@ export function CardTile({ g, inst, onClick, selected, glow, small, big }: { g: 
 		>
 			<img src={cardImg(inst.id, inst.side)} alt={d.name} loading="lazy" draggable={false} />
 			<span className="badges">
-				{inst.damage > 0 && (
-					<span className="badge dmg" title="Damage">
-						✖{inst.damage}
-						{hp ? <small>/{hp}</small> : null}
-					</span>
-				)}
-				{(inst.progress > 0 || (qp != null && (inst.zone !== 'staging' || d.type === 'Quest'))) && (
-					<span className="badge prog" title="Progress">
-						▲{inst.progress}
-						{qp != null ? <small>/{qp}</small> : null}
-					</span>
-				)}
-				{inst.res > 0 && (
-					<span className="badge res" title="Resources">
-						◆{inst.res}
-					</span>
-				)}
+				{inst.res > 0 && <Token kind="resource" n={inst.res} title="Resources" />}
+				{inst.damage > 0 && <Token kind="damage" n={inst.damage} of={hp || undefined} title="Damage" />}
+				{(inst.progress > 0 || (qp != null && (inst.zone !== 'staging' || d.type === 'Quest'))) && <Token kind="progress" n={inst.progress} of={qp ?? undefined} title="Progress" />}
 				{mods && <span className="badge mod">{mods}</span>}
 			</span>
 			{inst.committed && <span className="flag quest">questing</span>}
@@ -82,23 +68,39 @@ export function HandCard({ id, onClick, selected, dim, note, side = 'A' }: { id:
 	)
 }
 
-const ICON: Record<string, string> = {
-	willpower: '☀',
-	attack: '⚔',
-	defense: '🛡',
-	threat: '◉',
-	leadership: '♛',
-	lore: '❦',
-	spirit: '✧',
-	tactics: '⚒',
-	baggins: '◈',
-	fellowship: '◈',
-	unique: '✱',
-	sunny: '☀',
+/** Icons are cut straight from the cards (public/icons) and the tokens from the DragnCards table, so they look like the game. */
+export const ICON_BASE = `${import.meta.env.BASE_URL}icons/`
+/** Printed card symbols: black glyphs from a card's stat scroll / title bar, and the sphere emblems. */
+const GLYPH = new Set(['willpower', 'attack', 'defense', 'threat', 'unique'])
+const SPHERE = new Set(['leadership', 'lore', 'spirit', 'tactics', 'baggins', 'fellowship'])
+const TOKEN: Record<string, string> = { resource: 'token-resource', damage: 'token-damage', progress: 'token-progress', hitpoints: 'token-hitpoints', hp: 'token-hitpoints', engage: 'token-engagementcost', time: 'token-time' }
+const ALIAS: Record<string, string> = { will: 'willpower', atk: 'attack', def: 'defense', sunny: 'willpower', res: 'resource' }
+const iconFile = (k: string) => {
+	const key = ALIAS[k.toLowerCase()] ?? k.toLowerCase()
+	if (GLYPH.has(key)) return { key, file: key, cls: 'glyph' }
+	if (SPHERE.has(key)) return { key, file: key, cls: 'sphere' }
+	if (TOKEN[key]) return { key, file: TOKEN[key], cls: 'token' }
+	return null
+}
+/** One game symbol, e.g. <Icon k="willpower" />, <Icon k="leadership" />, <Icon k="resource" />. */
+export function Icon({ k, title }: { k: string; title?: string }) {
+	const f = iconFile(k)
+	if (!f) return null
+	return <img className={`ic ic-${f.cls} ic-${f.key}`} src={`${ICON_BASE}${f.file}.png`} alt={f.key} title={title ?? f.key} draggable={false} />
+}
+/** A token on a card: the real token with its count on it (and “of” beside it). */
+export function Token({ kind, n, of, title }: { kind: 'resource' | 'damage' | 'progress'; n: number; of?: number; title: string }) {
+	return (
+		<span className={`tok tok-${kind}`} title={title}>
+			<img src={`${ICON_BASE}${TOKEN[kind]}.png`} alt="" draggable={false} />
+			<b>{n}</b>
+			{of != null && <small>/{of}</small>}
+		</span>
+	)
 }
 const iconHtml = (k: string) => {
-	const key = k.toLowerCase()
-	return ICON[key] ? `<span class="ic ic-${key}" title="${key}">${ICON[key]}</span>` : null
+	const f = iconFile(k)
+	return f ? `<img class="ic ic-${f.cls} ic-${f.key}" src="${ICON_BASE}${f.file}.png" alt="${f.key}" title="${f.key}">` : null
 }
 /** Plain text (log lines) with [attack]-style symbols shown as icons. */
 export function IconText({ text }: { text: string }) {

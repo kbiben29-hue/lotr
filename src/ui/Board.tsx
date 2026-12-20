@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMotion } from './motion'
 import { useLongPress } from './look'
 import { card, n as num, sideOf, type Stat } from '../data/data'
@@ -29,7 +29,7 @@ import {
 	typeOf,
 } from '../engine/engine'
 import type { Game, Intent, ManualOp, Prompt } from '../engine/types'
-import { CardTile, cardImg, ENC_BACK, HandCard, IconText, isLandscape, PLAYER_BACK, RulesText } from './Card'
+import { CardTile, cardImg, ENC_BACK, HandCard, Icon, IconText, isLandscape, PLAYER_BACK, RulesText } from './Card'
 
 type Dispatch = (it: Intent) => string | null
 type Sel = { kind: 'inst'; uid: number } | { kind: 'hand'; player: number; index: number } | { kind: 'card'; id: string; side?: 'A' | 'B' } | null
@@ -369,11 +369,11 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 						{g.quest != null && g.inst[g.quest] ? tile(g.quest, { big: true }) : <div className="empty-slot land">Quest</div>}
 						<div className={`meter ${qt.will > qt.threat ? 'good' : qt.will < qt.threat ? 'bad' : ''}`} title="Willpower committed vs threat in the staging area">
 							<span>
-								☀ <b>{qt.will}</b>
+								<Icon k="willpower" /> <b>{qt.will}</b>
 							</span>
 							<span>vs</span>
 							<span>
-								◉ <b>{qt.threat}</b>
+								<Icon k="threat" /> <b>{qt.threat}</b>
 							</span>
 						</div>
 						{blocked && <div className="blocked">⛔ {blocked}</div>}
@@ -409,7 +409,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 									<span className="chip">{pl.name}</span>
 									{k === g.first && <span className="first" title="First player">⚑ first</span>}
 									<span className={`threat ${pl.threat >= 40 ? 'hot' : ''}`} title="Threat">
-										◉ {pl.threat}
+										<Icon k="threat" /> {pl.threat}
 									</span>
 									{pl.out && <span className="out-tag">out: {pl.out}</span>}
 									<span className="piles small">
@@ -445,7 +445,8 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					<span className="res-line" title="Resources in each hero's pool">
 						{heroes(g, me).map((h) => (
 							<span key={h.uid} className={`res-chip sph-${(card(h.id).sphere ?? 'Neutral').toLowerCase()}`}>
-								{nameOf(g, h.uid).split(' ')[0]} ◆{h.res}
+								{nameOf(g, h.uid).split(' ')[0]} <Icon k="resource" />
+								{h.res}
 							</span>
 						))}
 					</span>
@@ -653,15 +654,21 @@ function promptBanner(g: Game, h: Prompt): string {
 
 function StatLine({ g, uid }: { g: Game; uid: number }) {
 	const t = typeOf(g, uid)
-	const parts: string[] = []
-	if (isCharacter(g, uid)) parts.push(`☀${stat(g, uid, 'will')}`, `⚔${stat(g, uid, 'atk')}`, `🛡${stat(g, uid, 'def')}`, `♥${stat(g, uid, 'hp') - g.inst[uid].damage}/${stat(g, uid, 'hp')}`)
-	else if (isEnemy(g, uid)) parts.push(`engage ${typeof sideDef(g, uid).eng === 'number' ? stat(g, uid, 'eng') : sideDef(g, uid).eng ?? '–'}`, `◉${stat(g, uid, 'threat')}`, `⚔${stat(g, uid, 'atk')}`, `🛡${stat(g, uid, 'def')}`, `♥${stat(g, uid, 'hp') - g.inst[uid].damage}/${stat(g, uid, 'hp')}`)
-	else if (isLocation(g, uid)) parts.push(`◉${stat(g, uid, 'threat')}`, `quest points ${sideDef(g, uid).qp ?? '–'}`)
+	const parts: [string, ReactNode][] = []
+	const hpLeft = () => `${stat(g, uid, 'hp') - g.inst[uid].damage}/${stat(g, uid, 'hp')}`
+	if (isCharacter(g, uid)) parts.push(['willpower', stat(g, uid, 'will')], ['attack', stat(g, uid, 'atk')], ['defense', stat(g, uid, 'def')], ['hp', hpLeft()])
+	else if (isEnemy(g, uid)) parts.push(['engage', typeof sideDef(g, uid).eng === 'number' ? stat(g, uid, 'eng') : sideDef(g, uid).eng ?? '–'], ['threat', stat(g, uid, 'threat')], ['attack', stat(g, uid, 'atk')], ['defense', stat(g, uid, 'def')], ['hp', hpLeft()])
+	else if (isLocation(g, uid)) parts.push(['threat', stat(g, uid, 'threat')], ['', `quest points ${sideDef(g, uid).qp ?? '–'}`])
 	const kw = keywords(g, uid)
 	if (!parts.length && !kw.length) return <small className="sub">{t}</small>
 	return (
 		<small className="statline">
-			{parts.join('  ')}
+			{parts.map(([k, v], n) => (
+				<span key={n} className="stat">
+					{k && <Icon k={k} title={k === 'hp' ? 'hit points' : k === 'engage' ? 'engagement cost' : k} />}
+					{v}
+				</span>
+			))}
 			{kw.length ? ` · ${kw.join(', ')}` : ''}
 		</small>
 	)
@@ -758,9 +765,9 @@ function PromptPanel({
 			return (
 				<div className="panel prompt">
 					<h3>{who}Commit characters to the quest</h3>
-					<p className="sub">Tap your glowing characters to send them questing (they exhaust). The staging area has ◉ {threat} threat — and more cards are about to be revealed.</p>
+					<p className="sub">Tap your glowing characters to send them questing (they exhaust). The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.</p>
 					<p className="total">
-						☀ <b>{will + already}</b> willpower{already ? ` (${already} already questing)` : ''}
+						<Icon k="willpower" /> <b>{will + already}</b> willpower{already ? ` (${already} already questing)` : ''}
 					</p>
 					<button className="primary" onClick={() => dispatch({ t: 'commit', player: head.player, uids: commitSel })}>
 						{commitSel.length ? `Quest with ${commitSel.length}` : 'Commit no one'}
@@ -779,7 +786,7 @@ function PromptPanel({
 					<div className="enemy-line">
 						<img src={cardImg(g.inst[e].id)} alt="" data-uid={e} />
 						<span>
-							⚔ <b>{stat(g, e, 'atk')}</b> attack · {g.inst[e].shadows.length} shadow card{g.inst[e].shadows.length === 1 ? '' : 's'}
+							<Icon k="attack" /> <b>{stat(g, e, 'atk')}</b> attack · {g.inst[e].shadows.length} shadow card{g.inst[e].shadows.length === 1 ? '' : 's'}
 						</span>
 					</div>
 					<p className="sub">Tap a glowing character to defend (it exhausts; damage = attack − its defense). Or let the attack through: all of it goes to one hero, and shadow effects get worse.</p>
@@ -806,7 +813,7 @@ function PromptPanel({
 						<p className="sub">Tap an enemy to attack, then tap your ready characters to attack with them.</p>
 					) : (
 						<p>
-							Attacking <b>{nameOf(g, target)}</b> ({stat(g, target, 'hp') - g.inst[target].damage} hit points left): ⚔ {atk} vs 🛡 {def} → <b>{Math.max(0, atk - def)}</b> damage
+							Attacking <b>{nameOf(g, target)}</b> ({stat(g, target, 'hp') - g.inst[target].damage} hit points left): <Icon k="attack" /> {atk} vs <Icon k="defense" /> {def} → <b>{Math.max(0, atk - def)}</b> damage
 						</p>
 					)}
 					<div className="btns">
@@ -1060,9 +1067,11 @@ function Viewer({ g, sel, me, dispatch, close, setPick }: { g: Game; sel: NonNul
 			<button onClick={() => op({ op: 'tokens', uid, what, delta: 1 })}>+</button>
 		</div>
 	)
-	const modBtn = (stat0: Stat, label: string) => (
+	const modBtn = (stat0: Stat, icon: string, label: string) => (
 		<div className="stepper">
-			<span>{label} (this phase)</span>
+			<span>
+				<Icon k={icon} /> {label} (this phase)
+			</span>
 			<button onClick={() => op({ op: 'mod', uid, stat: stat0, delta: -1, until: 'phase' })}>−1</button>
 			<b>{stat(g, uid, stat0)}</b>
 			<button onClick={() => op({ op: 'mod', uid, stat: stat0, delta: 1, until: 'phase' })}>+1</button>
@@ -1079,12 +1088,12 @@ function Viewer({ g, sel, me, dispatch, close, setPick }: { g: Game; sel: NonNul
 				{tok('res', 'Resources / tokens')}
 				{(isCharacter(g, uid) || isEnemy(g, uid)) && (
 					<>
-						{isCharacter(g, uid) && modBtn('will', '☀ Willpower')}
-						{modBtn('atk', '⚔ Attack')}
-						{modBtn('def', '🛡 Defense')}
+						{isCharacter(g, uid) && modBtn('will', 'willpower', 'Willpower')}
+						{modBtn('atk', 'attack', 'Attack')}
+						{modBtn('def', 'defense', 'Defense')}
 					</>
 				)}
-				{(isEnemy(g, uid) || isLocation(g, uid)) && modBtn('threat', '◉ Threat')}
+				{(isEnemy(g, uid) || isLocation(g, uid)) && modBtn('threat', 'threat', 'Threat')}
 				<button onClick={() => op({ op: 'exhaust', uid })}>{i.exhausted ? 'Ready' : 'Exhaust'}</button>
 				{isEnemy(g, uid) && i.zone === 'staging' && <button onClick={() => (op({ op: 'engage', uid, player: me }), close())}>Engage {g.players[me].name}</button>}
 				{isEnemy(g, uid) && i.zone === 'engaged' && <button onClick={() => (op({ op: 'toStaging', uid }), close())}>Back to the staging area</button>}
@@ -1130,7 +1139,7 @@ function CardFace({ id, side }: { id: string; side: 'A' | 'B' }) {
 			<img src={cardImg(id, side)} alt={s.name} />
 			<div>
 				<h3>
-					{s.unique ? '✱ ' : ''}
+					{s.unique ? <Icon k="unique" title="Unique" /> : null}
 					{s.name}
 				</h3>
 				<small>
