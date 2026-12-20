@@ -1746,3 +1746,19 @@ button.link {
 	padding: 0 4px;
 	color: var(--muted);
 }
+
+/* prompt tray: choose by tapping the cards, then confirm */
+.pick-row {
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px;
+	margin: 6px 0;
+}
+.pick-row .hand-note {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+.pick-row .hand-note img {
+	height: 0.9em;
+}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BACKS, card, IMG_BASE, sideOf, type CardDef } from '../data/data'
 import type { Game, Inst } from '../engine/types'
 import { isCharacter, isEnemy, isLocation, nameOf, questPoints, sideDef, stat } from '../engine/engine'
@@ -58,7 +59,7 @@ function summarizeMods(i: Inst) {
 }
 
 /** Card in hand / in a list (not in play). */
-export function HandCard({ id, onClick, selected, dim, note, side = 'A' }: { id: string; onClick?: () => void; selected?: boolean; dim?: boolean; note?: string; side?: 'A' | 'B' }) {
+export function HandCard({ id, onClick, selected, dim, note, side = 'A' }: { id: string; onClick?: () => void; selected?: boolean; dim?: boolean; note?: ReactNode; side?: 'A' | 'B' }) {
 	const c: CardDef = card(id)
 	return (
 		<button className={`hand-card ${selected ? 'selected' : ''} ${dim ? 'dim' : ''} ${isLandscape(id, side) ? 'land' : ''}`} onClick={onClick} title={c.name} data-look={id}>
