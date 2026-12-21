@@ -55,7 +55,7 @@ const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 	if (t === 'self') return uid === src
 	if (t === 'attached') return g.inst[src]?.attachedTo === uid
-	if (t === 'active') return g.active === uid
+	if (t === 'active') return g.active === uid || g.active2 === uid
 	if (t === 'quest') return uid === (g.current ?? g.quest)
 	if (typeof t === 'string') return false
 	return fit(g, src, t, uid)
@@ -74,6 +74,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.stage
 		case 'activeThreat':
 			return g.active != null && g.active !== src ? stat(g, g.active, 'threat') : 0
+		case 'activeDamage':
+			return [g.active, g.active2].reduce<number>((t, u) => t + (u != null ? g.inst[u]?.damage ?? 0 : 0), 0)
 		case 'res':
 			return (g.inst[on] ?? i)?.res ?? 0
 		case 'hostRes':
@@ -308,9 +310,9 @@ export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 
 	return null
 }
 /** Runs a check as if a card that isn't on the table (a treachery, an event) lay in front of a player. */
-export function asIf<T>(g: Game, id: string, p: number, f: (uid: number) => T): T {
+export function asIf<T>(g: Game, id: string, p: number, f: (uid: number) => T, last?: { damage: number; progress: number; res: number }): T {
 	const u = -1
-	g.inst[u] = { uid: u, id, side: 'A', zone: 'attached', ctl: p, owner: p, exhausted: false, damage: 0, progress: 0, res: 0, attachedTo: null, shadows: [], mods: [], enc: card(id).back !== 'player' }
+	g.inst[u] = { uid: u, id, side: 'A', zone: 'attached', ctl: p, owner: p, exhausted: false, damage: 0, progress: 0, res: 0, attachedTo: null, shadows: [], mods: [], enc: card(id).back !== 'player', ...last }
 	try {
 		return f(u)
 	} finally {

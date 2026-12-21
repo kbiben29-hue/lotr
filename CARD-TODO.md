@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**38 of 272 jobs done. 1506 of 5244 cards (29%) need nothing more.**
+**39 of 272 jobs done. 1524 of 5244 cards (29%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (9/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (10/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -71,7 +71,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-a_shadow_of_the_past** ~~A Shadow of the Past (The Lord of the Rings Standalone)~~
 - [x] **Q-a_knife_in_the_dark** ~~A Knife in the Dark (The Lord of the Rings Standalone)~~
 - [x] **Q-flight_to_the_ford** ~~Flight to the Ford (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_ring_goes_south** The Ring Goes South (The Lord of the Rings Standalone) · 27
+- [x] **Q-the_ring_goes_south** ~~The Ring Goes South (The Lord of the Rings Standalone)~~
 - [ ] **Q-journey_in_the_dark** Journey in the Dark (The Lord of the Rings Standalone) · 19
 - [ ] **Q-breaking_of_the_fellowship** Breaking of the Fellowship (The Lord of the Rings Standalone) · 48
 - [ ] **Q-the_urukhai** The Uruk-hai (The Lord of the Rings Standalone) · 39
@@ -172,7 +172,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-shadow_and_flame** Shadow and Flame (Khazad-dûm & Dwarrowdelf) · 21
 - [ ] **Q-peril_in_pelargir** Peril In Pelargir (Heirs of Númenor & Against the Shadow) · 36
 - [ ] **Q-into_ithilien** Into Ithilien (Heirs of Númenor & Against the Shadow) · 27
-- [ ] **Q-the_siege_of_cair_andros** The Siege of Cair Andros (Heirs of Númenor & Against the Shadow) · 31
+- [ ] **Q-the_siege_of_cair_andros** The Siege of Cair Andros (Heirs of Númenor & Against the Shadow) · 30
 - [ ] **Q-the_stewards_fear** The Steward's Fear (Heirs of Númenor & Against the Shadow) · 39
 - [ ] **Q-the_druadan_forest** The Drúadan Forest (Heirs of Númenor & Against the Shadow) · 35
 - [ ] **Q-encounter_at_amon_din** Encounter at Amon Dîn (Heirs of Númenor & Against the Shadow) · 37
@@ -199,14 +199,14 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_dread_realm** The Dread Realm (The Lost Realm & Angmar Awakened) · 39
 - [ ] **Q-voyage_across_belegaer** Voyage Across Belegaer (The Grey Havens & Dream-chaser) · 83
 - [ ] **Q-the_fate_of_numenor** The Fate of Númenor (The Grey Havens & Dream-chaser) · 95
-- [ ] **Q-raid_on_the_grey_havens** Raid on the Grey Havens (The Grey Havens & Dream-chaser) · 59
+- [ ] **Q-raid_on_the_grey_havens** Raid on the Grey Havens (The Grey Havens & Dream-chaser) · 58
 - [ ] **Q-flight_of_the_stormcaller** Flight of the Stormcaller (The Grey Havens & Dream-chaser) · 61
 - [ ] **Q-the_thing_in_the_depths** The Thing in the Depths (The Grey Havens & Dream-chaser) · 41
 - [ ] **Q-temple_of_the_deceived** Temple of the Deceived (The Grey Havens & Dream-chaser) · 58
 - [ ] **Q-the_drowned_ruins** The Drowned Ruins (The Grey Havens & Dream-chaser) · 75
-- [ ] **Q-a_storm_on_cobas_haven** A Storm on Cobas Haven (The Grey Havens & Dream-chaser) · 52
+- [ ] **Q-a_storm_on_cobas_haven** A Storm on Cobas Haven (The Grey Havens & Dream-chaser) · 53
 - [ ] **Q-the_city_of_corsairs** The City of Corsairs (The Grey Havens & Dream-chaser) · 56
-- [ ] **Q-escape_from_umbar** Escape from Umbar (The Sands of Harad & The Haradrim) · 24
+- [ ] **Q-escape_from_umbar** Escape from Umbar (The Sands of Harad & The Haradrim) · 23
 - [ ] **Q-desert_crossing** Desert Crossing (The Sands of Harad & The Haradrim) · 31
 - [ ] **Q-the_long_arm_of_mordor** The Long Arm of Mordor (The Sands of Harad & The Haradrim) · 29
 - [ ] **Q-the_mumakil** The Mûmakil (The Sands of Harad & The Haradrim) · 19

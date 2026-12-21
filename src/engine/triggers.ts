@@ -30,7 +30,7 @@ export type Ev =
 	| { k: 'revealed'; uid?: number; id: string; player: number }
 	| { k: 'drawn'; player: number }
 	| { k: 'destroyed'; uid: number; by: number[] }
-	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean }
+	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number }
 	| { k: 'healed' | 'ready' | 'exhaust'; uid: number }
 	| { k: 'engaged'; uid: number; player: number; optional?: boolean }
 	/** An attack by an enemy or a character: before it resolves, and after. */
@@ -141,6 +141,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) (?:takes|suffers|is dealt) (?:any (?:amount|number) of |1 or more )?damage( from an undefended attack)?(?: as (?:the|a) result of an attack)?$/, (m) => [{ k: 'damaged', who: W(m[1]), undefended: !!m[2] || undefined }]],
 	[/^(.+?) is (?:damaged|assigned any amount of damage)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
 	[/^(?:any amount of )?damage is placed on (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
+	[/^placing the (\d+)(?:st|nd|rd|th) damage(?: token)? here$/, (m) => [{ k: 'damaged', who: 'self', n: Number(m[1]) }]],
 	[/^(.+?) is healed(?: by .+)?$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
 	[/^(.+?) (?:attacks|makes an attack)(?: (?:against )?(?:you|a player))?$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
 	[/^(.+?) is (?:declared an as|declared as an|declared an) attacker(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
@@ -231,7 +232,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 export interface Look {
 	matches: (uid: number, f: Filter, you: number) => boolean
 	attachedTo: (uid: number) => number | null
-	active: () => number | null
+	active: () => number[]
 	quest: () => number | null
 	first: () => number
 	phase: () => string
@@ -275,7 +276,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		if (w === undefined || w === 'any') return true
 		if (w === 'self') return uid != null && uid === self
 		if (w === 'attached') return uid != null && self != null && L.attachedTo(self) === uid
-		if (w === 'active') return uid != null && uid === L.active()
+		if (w === 'active') return uid != null && L.active().includes(uid)
 		if (uid != null && L.has(uid)) return L.matches(uid, w, you) && !(w.other && uid === self)
 		// not on the table (a treachery, an event): only what's printed, nobody's "you control"
 		return id != null && !w.zone && typeFits(card(id), w)
@@ -305,7 +306,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'timeTick':
 			return !x.quest || ev.uid === L.quest()
 		case 'damaged':
-			return !x.undefended || !!ev.undefended
+			return (!x.undefended || !!ev.undefended) && (x.n === undefined || ((ev.was ?? 0) < x.n && (ev.now ?? 0) >= x.n))
 		case 'hide':
 			return x.ok === undefined || x.ok === ev.ok
 		case 'shadowDealt':

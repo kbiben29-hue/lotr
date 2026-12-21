@@ -154,3 +154,20 @@ test('Flight to the Ford: the Ring-bearer\'s life, An Evil Wound, the burden dec
 	assert.equal((read('The first player must reveal the top card of the burden deck and resolve that card as if it were just revealed from the encounter deck.')[0] as { steps: { s: string }[] }).steps[0].s, 'burden')
 	assert.deepEqual(read('the first player must either reduce the Ring-bearer\'s life by 1 or engage Fell Rider.', 'Fell Rider')[0], { s: 'perPlayer', who: 'first', steps: [{ s: 'options', labels: ["reduce the Ring-bearer's life by 1", 'engage this'], opts: [[{ s: 'life', n: -1 }], [{ s: 'engage', to: { r: 'self' }, who: 'you' }]] }] })
 })
+
+test('The One Ring is on the Ring-bearer, who follows the first player and takes the game with him', () => {
+	const g = newGame({ seed: 3, scenario: 'Q0B.01', mode: 'normal', players: ['coreLeadership', 'coreTactics'].map((d, k) => ({ name: `P${k}`, deck: starterDeck(d) })) })
+	const frodo = ringBearer(g)!
+	const ring = Object.values(g.inst).find((i) => CARDS[i.id].name === 'The One Ring')!
+	assert.equal(ring.attachedTo, frodo)
+	assert.equal(g.inst[frodo].ctl, 0)
+	g.queue = []
+	g.jobs = []
+	g.phase = 'refresh'
+	g.round = 1
+	g.first = 1
+	run(g, 'Draw 1 card.')
+	assert.deepEqual([g.inst[frodo].ctl, g.inst[ring.uid].ctl], [1, 1])
+	run(g, 'Deal 9 damage to the Ring-bearer.')
+	assert.equal(g.ended?.win, false)
+})

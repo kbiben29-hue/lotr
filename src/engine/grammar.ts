@@ -47,7 +47,8 @@ function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 	if (/^(this|it|him|her|here|itself)$|^this (enemy|location|card|ally|character|hero|objective|side quest)$/i.test(s)) return /^(it|him|her)$/i.test(s) ? (ctx.shadow ? { r: 'attacker' } : { r: 'it' }) : { r: 'self' }
 	if (/^(that|those|the chosen|the same|each of those|these) [\w'-]+$|^them$/i.test(s)) return { r: 'that' }
 	if (/^(?:the )?attached (hero|character|ally|enemy|location)$/i.test(s)) return { r: 'attached' }
-	if (/^(?:the |each )?active location$/i.test(s)) return { r: 'active' }
+	if (/^each active location$/i.test(s)) return { r: 'active', each: true }
+	if (/^(?:the |an )?active location$/i.test(s)) return { r: 'active' }
 	if (/^(?:the )?ring-bearer$/i.test(s)) return { r: 'ringBearer' }
 	const st = /^stage (\d)[AB]?$/i.exec(s)
 	if (st) return { r: 'stage', n: Number(st[1]) }
@@ -169,6 +170,11 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 function cond(s: string): C[] | null {
 	const t = s.trim()
 	let c: RegExpExecArray | null
+	if (/^it was engaged this round$/i.test(t)) return [{ x: { c: 'fighter', who: 'attacker', s: 'fresh' } }]
+	if ((c = /^no (\w+ enemy|enemy|location) is in the staging area$/i.exec(t))) {
+		const f = filter(`a ${c[1]} in the staging area`)
+		if (f) return [{ x: { c: 'count', of: { o: 'cards', f }, op: '<=', n: 0 } }]
+	}
 	if (/^(?:this attack|the attack|it) is undefended$|^this is an undefended attack$/i.test(t)) return [{ x: { c: 'undefended' } }]
 	if (/^(?:(?:you|he|the first player|that player|this|the) )*(?:fails?|is failed)(?: (?:this|the)(?: hide)? test)?$|^this test is failed$|^the (?:hide )?test fails$/i.test(t)) return [{ x: { c: 'did', what: 'fail' } }]
 	if (/^(?:you|he|the first player|that player) (?:pass(?:es)?|succeeds?)(?: (?:this|the)(?: hide)? test)?$/i.test(t)) return [{ x: { c: 'did', what: 'pass' } }]

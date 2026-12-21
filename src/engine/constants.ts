@@ -14,7 +14,7 @@ export interface Amount {
 	plus?: Amount
 }
 export type Count =
-	| { o: 'players' | 'stage' | 'activeThreat' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
+	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
 	/** About what the effect just touched: "that enemy's [threat]", "the discarded card's cost". */
 	| { o: 'that'; stat: StatKey | 'cost'; of?: 'attacker' }
 	| { o: 'found'; stat: StatKey | 'cost' }
@@ -80,14 +80,14 @@ export type Cond =
 	/** "If that card is an enemy": what the effect turned up. */
 	| { c: 'found'; f: Filter; cost?: number; op?: '<=' | '>=' }
 	/** Attacking enemy / defending character / "that character". */
-	| { c: 'fighter'; who: 'attacker' | 'defender' | 'that'; f?: Filter; s?: 'ready' | 'exhausted' | 'damaged' | 'questing' | 'staging'; cost?: number; op?: '<=' | '>=' }
+	| { c: 'fighter'; who: 'attacker' | 'defender' | 'that'; f?: Filter; s?: 'ready' | 'exhausted' | 'damaged' | 'questing' | 'staging' | 'fresh'; cost?: number; op?: '<=' | '>=' }
 	| { c: 'phase'; phase: string }
 	| { c: 'hands'; who: 'any' | 'each'; op: '>=' | '<='; n: number }
 	| { c: 'stage'; n: number }
 	| { c: 'holds'; t: Target; name: string }
 	| { c: 'decksEmpty'; both: boolean }
 /** What effects do, counted (`g.tally`). */
-export type Tally = 'unquest' | 'attack' | 'discard' | 'damage' | 'exhaust' | 'stage' | 'reveal' | 'progress' | 'resource' | 'engage' | 'kill' | 'killAlly' | 'killHero' | 'return' | 'pass' | 'fail'
+export type Tally = 'attach' | 'unquest' | 'attack' | 'discard' | 'damage' | 'exhaust' | 'stage' | 'reveal' | 'progress' | 'resource' | 'engage' | 'kill' | 'killAlly' | 'killHero' | 'return' | 'pass' | 'fail'
 export interface Rule {
 	cond: { x: Cond; not?: boolean }[]
 	t: Target | 'you' | 'players' | 'first'
@@ -147,6 +147,7 @@ export function count(s0: string): Count | null {
 	if (/^players?(?: in the game)?$/i.test(s)) return { o: 'players' }
 	if (/^(?:the )?stage number of the (?:main|current) quest$/i.test(s)) return { o: 'stage' }
 	if (/^(?:the )?\[threat\] of the active location$/i.test(s)) return { o: 'activeThreat' }
+	if (/^damage(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeDamage' }
 	if (/^resources?(?: tokens?)? (?:on (?:~|it|him|her|this \w+)|here|in (?:his|her|its) resource pool)$/i.test(s)) return { o: 'res' }
 	if (/^resources? (?:on|in) attached hero(?:'s)?(?: resource)?(?: pool)?$/i.test(s)) return { o: 'hostRes' }
 	if (/^(?:point of )?damage(?: tokens?)? (?:on (?:~|it|him|her)|here)$/i.test(s)) return { o: 'damage' }
@@ -246,6 +247,7 @@ export function condition(s0: string): C[] | null {
 	if (sc) return [{ x: { c: 'stage', n: Number(sc[1] ?? sc[2]) } }]
 	const hf = /^(you have|the defending player|you) (?:has )?failed a Hide test (?:this|~) (phase|round)$/i.exec(s)
 	if (hf) return [{ x: { c: 'hidFail', who: /defending/i.test(hf[1]) ? 'defending' : 'you', when: hf[2].toLowerCase() as 'phase' } }]
+	if (/^the first player controls the ring-bearer$/i.test(s)) return [{ x: { c: 'count', of: { o: 'cards', f: { type: 'character', trait: 'Ring-bearer', first: true } }, op: '>=', n: 1 } }]
 	if (/^there (?:is|are) no progress(?: tokens?)? on this stage$/i.test(s)) return [{ x: { c: 'count', of: { o: 'progress' }, op: '<=', n: 0 } }]
 	if (/^the current quest has no progress(?: tokens?)? on it$/i.test(s)) return [{ x: { c: 'count', of: { o: 'questProgress' }, op: '<=', n: 0 } }]
 	const ph = /^it is the (resource|planning|quest|travel|encounter|combat|refresh) phase$/i.exec(s)
@@ -530,7 +532,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy'))
 		return f && one(f, [{ e: 'no', act: 'gang' }])
 	}
-	if (/^cannot leave the staging area \(except by quest effects?\)(?: but is considered to be engaged with the first player)?$/i.test(t)) return one('self', [{ e: 'no', act: 'leaveStaging' }])
+	if (/^cannot leave the staging area(?: \(except by quest effects?\)(?: but is considered to be engaged with the first player)?| but is considered to be engaged with each player)$/i.test(t)) return one('self', [{ e: 'no', act: 'leaveStaging' }])
 	if ((m = /^While attached, (.+)$/i.exec(t))) {
 		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'attached' } }])
 		if (r) return r
@@ -550,6 +552,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if ((m = /^the (.+?) cards? gains? (surge|doomed \d+)$/i.exec(t)) && isCardName(m[1])) return one({ type: 'card', name: m[1] }, [{ e: 'kw', kw: m[2][0].toUpperCase() + m[2].slice(1) }])
 	if ((m = /^(?:each player|players) cannot commit more than (\d+) characters to (?:the|a) quest$/i.exec(t))) return one('players', [{ e: 'commitMax', n: Number(m[1]) }])
 	if ((m = /^reveal (\d+) additional encounter cards? per player during the staging step$/i.exec(t))) return one('players', [{ e: 'extra', what: 'reveal', n: Number(m[1]), per: true }])
+	if ((m = /^no more than (\d+) progress(?: tokens?)? can be placed on attached location (?:each|per) round$/i.exec(t))) return one('attached', [{ e: 'cap', n: { base: Number(m[1]) } }])
 	if ((m = /^no more than (\d+(?:\[pp\]| per player)?) progress(?: tokens?)? can be placed (?:on (?:this stage|this quest(?: stage| card)?|~|(the current quest))|here) (?:each|per|this) round$/i.exec(t))) {
 		const n = amount(m[1])
 		return n && one(m[2] ? 'quest' : 'self', [{ e: 'cap', n }])

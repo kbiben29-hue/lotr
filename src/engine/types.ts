@@ -46,6 +46,8 @@ export interface Inst {
 	guards?: number
 	/** An enemy that attacked this round (engagement order: lower = engaged first). */
 	order?: number
+	/** The round in which it last engaged a player ("if it was engaged this round"). */
+	engagedAt?: number
 	/** Poison tokens (Flies and Spiders). */
 	poison?: number
 	/** Unconscious: can't quest, attack, defend, collect resources, use abilities, be poisoned or ready (except by effects for unconscious characters). */
@@ -104,6 +106,8 @@ export interface Job {
 	base?: Partial<Record<Tally, number>>
 	/** Player choice made (for "each player" loops). */
 	who?: number
+	/** What was on its card when it left play ("X is the number of damage here" on an explored location). */
+	last?: { damage: number; progress: number; res: number }
 	/** Skip it when its card has left play meanwhile. */
 	alive?: boolean
 	/** Can be cancelled: a "When Revealed" effect / a shadow effect. */
@@ -149,7 +153,7 @@ export type Prompt =
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
-	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard' }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** What the card is for; one has to be picked. */ must?: string }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }
@@ -218,6 +222,16 @@ export interface Game {
 	notes?: string[]
 	/** "Raise the total [threat] in the staging area by N" until the end of the phase. */
 	stagingBonus?: number
+	/** Each damage on an active location adds this much [threat] to the staging area until the end of the phase (Shelterless Land). */
+	stagingDamage?: number
+	/** The Council of Elrond: the faceup cards, with whose they are. */
+	faceup?: { id: string; owner: number }[]
+	/** Which cards of the last `search` prompt were picked (their places). */
+	picked?: number[]
+	/** The Ring-bearer (and what's attached) is facedown under this enemy (Watcher in the Water). */
+	taken?: { by: number; cards: Inst[] }
+	/** This enemy's undefended damage goes on the active location (Regiments of Crows). */
+	toActive?: number
 	/** Stage of the current quest (number). */
 	stage: number
 	/** Flight to the Ford: the Ring-bearer's life (An Evil Wound). */

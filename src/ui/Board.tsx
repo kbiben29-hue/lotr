@@ -3,6 +3,7 @@ import { useMotion } from './motion'
 import { useLongPress } from './look'
 import { card, n as num, sideOf, type Stat } from '../data/data'
 import {
+	actives,
 	attachments,
 	attachTargetOk,
 	cantPlay,
@@ -413,7 +414,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					</div>
 					<div className="active-spot" data-drop="play">
 						<span className="zone-label">Active location</span>
-						{g.active != null && g.inst[g.active] ? tile(g.active) : <div className="empty-slot">—</div>}
+						{actives(g).length ? actives(g).map((u) => tile(u)) : <div className="empty-slot">—</div>}
 					</div>
 					<div className="staging" data-drop="play">
 						<span className="zone-label">Staging area</span>
@@ -421,6 +422,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					</div>
 					<div className="piles">
 						<Pile label="Victory" n={g.victory.length} face={g.victory[g.victory.length - 1]} anchor="victory" onClick={() => g.victory.length && setPileView({ title: `Victory display (${g.victory.reduce((s, id) => s + num(sideOf(id).vp), 0)} points)`, ids: g.victory.slice().reverse(), from: 'victory' })} />
+						{g.taken && g.inst[g.taken.by] && <Pile label={`Under ${nameOf(g, g.taken.by)}`} n={g.taken.cards.length} face={g.taken.cards[0].id} anchor="taken" onClick={() => setPileView({ title: `Under ${nameOf(g, g.taken!.by)}`, ids: g.taken!.cards.map((c) => c.id), from: 'taken' })} />}
 						{Object.entries(g.piles)
 							.filter(([, ids]) => ids.length)
 							.map(([name, ids]) => (
@@ -1108,15 +1110,15 @@ function Search1({ g, head, dispatch }: { g: Game; head: Extract<Prompt, { kind:
 		<div className="panel prompt">
 			<h3>{head.title}</h3>
 			<p className="sub">
-				{head.to === 'name' ? (head.from === 'hand' ? `Tap ${head.pick === 1 ? 'the card' : `${head.pick} cards`} to discard, or let the attempt fail.` : 'Tap the card you want to name.') : head.to === 'discard' ? `Tap the ${head.pick === 1 ? 'card' : `${head.pick} cards`} to discard.` : head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
+				{head.must ? `Tap the card to ${head.must}.` : head.to === 'name' ? (head.from === 'hand' ? `Tap ${head.pick === 1 ? 'the card' : `${head.pick} cards`} to discard, or let the attempt fail.` : 'Tap the card you want to name.') : head.to === 'discard' ? `Tap the ${head.pick === 1 ? 'card' : `${head.pick} cards`} to discard.` : head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
 			</p>
 			<div className="hand mini pile-list">
 				{head.cards.map((id, k) => (
 					<HandCard key={k} id={id} selected={sel.includes(k)} onClick={() => setSel(sel.includes(k) ? sel.filter((x) => x !== k) : sel.length < head.pick ? [...sel, k] : [k])} />
 				))}
 			</div>
-			<button className="primary" disabled={(head.to === 'discard' && sel.length < head.pick) || (head.to === 'name' && sel.length > 0 && sel.length < head.pick)} onClick={() => dispatch({ t: 'search', picks: sel })}>
-				{head.to === 'name' ? (head.from === 'hand' ? (sel.length ? 'Discard' : 'Let it fail') : sel.length ? 'Name it' : 'Name nothing') : head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
+			<button className="primary" disabled={(!!head.must && !sel.length) || (head.to === 'discard' && sel.length < head.pick) || (head.to === 'name' && sel.length > 0 && sel.length < head.pick)} onClick={() => dispatch({ t: 'search', picks: sel })}>
+				{head.must ? 'Confirm' : head.to === 'name' ? (head.from === 'hand' ? (sel.length ? 'Discard' : 'Let it fail') : sel.length ? 'Name it' : 'Name nothing') : head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
 			</button>
 		</div>
 	)
@@ -1198,8 +1200,8 @@ function Viewer({ g, sel, me, dispatch, close, setPick }: { g: Game; sel: NonNul
 				{isEnemy(g, uid) && i.zone === 'staging' && <button onClick={() => (op({ op: 'engage', uid, player: me }), close())}>Engage {g.players[me].name}</button>}
 				{isEnemy(g, uid) && i.zone === 'engaged' && <button onClick={() => (op({ op: 'toStaging', uid }), close())}>Back to the staging area</button>}
 				{isEnemy(g, uid) && <button onClick={() => op({ op: 'shadow', uid })}>Deal a shadow card</button>}
-				{isLocation(g, uid) && g.active !== uid && <button onClick={() => (op({ op: 'activate', uid }), close())}>Make it the active location</button>}
-				{isLocation(g, uid) && g.active === uid && <button onClick={() => (op({ op: 'toStaging', uid }), close())}>Back to the staging area</button>}
+				{isLocation(g, uid) && !actives(g).includes(uid) && <button onClick={() => (op({ op: 'activate', uid }), close())}>Make it the active location</button>}
+				{isLocation(g, uid) && actives(g).includes(uid) && <button onClick={() => (op({ op: 'toStaging', uid }), close())}>Back to the staging area</button>}
 				{i.enc && i.zone !== 'quest' && <button onClick={() => (op({ op: 'victory', uid }), close())}>To the victory display</button>}
 				{!i.enc && <button onClick={() => (op({ op: 'toHand', uid }), close())}>Return to hand</button>}
 				{i.zone !== 'quest' && (

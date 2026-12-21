@@ -64,7 +64,8 @@ export type Ref =
 	| { r: 'attached' }
 	| { r: 'attacker' }
 	| { r: 'defender' }
-	| { r: 'active' }
+	/** With 2 active locations: one of them, or `each`. */
+	| { r: 'active'; each?: boolean }
 	| { r: 'quest' }
 	| { r: 'choose'; f: Filter; n?: number; by?: Who }
 	| { r: 'each'; f: Filter }
@@ -121,7 +122,7 @@ export type Step =
 	| { s: 'pickPlayer'; who: Who }
 	| { s: 'threatPer'; who: Who; n: number; per: 'uncommitted' | 'engaged' | 'enemiesEngaged' }
 	| { s: 'noDefense'; to: Ref }
-	| { s: 'stagingThreat'; n: number }
+	| { s: 'stagingThreat'; n: number; /** For each damage on each active location. */ perDamage?: boolean }
 	| { s: 'discardTop'; who: Who; n: Amt }
 	| { s: 'shuffleDeck'; who: Who }
 	| { s: 'peekEnc'; n: number; mayBottom: boolean }
@@ -168,7 +169,7 @@ export type Step =
 	/** Hide X test: exhaust characters, discard X encounter cards, compare [willpower] with [threat]. */
 	| { s: 'hide'; n: Amt; fail?: Step[]; pass?: Step[]; /** Set off by the Hide X keyword of this card. */ kw?: boolean }
 	/** When the attack is over (and it destroyed a character). */
-	| { s: 'after'; kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; then: Step[] }
+	| { s: 'after'; kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; then: Step[]; /** The attack this card is about to make. */ mine?: boolean }
 	/** Each of these players does it as "you". */
 	| { s: 'perPlayer'; who: Who; steps: Step[] }
 	/** Until the end of the phase / round. */
@@ -181,7 +182,7 @@ export type Step =
 	/** The second encounter deck takes over. */
 	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
-	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** The player chooses which one (else the topmost). */ choose?: boolean }
+	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean }
 	| { s: 'putFromHand'; f: Filter }
 	| { s: 'assign'; n: Amt; f: Filter }
 	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
@@ -233,7 +234,7 @@ export type Step =
 	/** "shuffle a Nazgûl enemy from the discard pile into the encounter deck" */
 	| { s: 'reshuffle'; f: Filter }
 	/** "shuffle 1 out of play Ringwraith into the encounter deck" (from the set-aside cards) */
-	| { s: 'shuffleAside'; name: string }
+	| { s: 'shuffleAside'; name: string; all?: boolean }
 	/** "Search the encounter deck and discard pile and add each Nazgûl enemy found to the staging area." */
 	| { s: 'fetchAll'; f: Filter }
 	/** Weather Hills: an enemy goes face down under this location, out of play / comes back when it leaves. */
@@ -247,6 +248,19 @@ export type Step =
 	/** "reduce the Ring-bearer's [willpower], [attack], and [defense] to 0 until the end of the round" */
 	| { s: 'zero'; to: Ref; stats: Stat[] }
 	| { s: 'untuck' }
+	/** The Council of Elrond: 4 faceup cards; the first player plays 1 for free, 1 goes to hand, 1 is discarded, 1 is shuffled in. */
+	| { s: 'council' }
+	/** "reveals cards from the encounter deck until there is at least X [threat] in the staging area" */
+	| { s: 'revealUntil'; n: Amt }
+	/** The Ring-bearer goes under Watcher in the Water / comes back exhausted with 1 damage. */
+	| { s: 'takeBearer'; by: string }
+	| { s: 'freeBearer' }
+	/** "The players as a group must discard X allies from play." */
+	| { s: 'groupDiscard'; n: Amt; f: Filter }
+	/** A set-aside card comes into play engaged with you. */
+	| { s: 'asideIn'; name: string }
+	/** "Undefended damage from this attack must be assigned to the active location." */
+	| { s: 'undefActive' }
 	/** Search the encounter deck, discard pile and victory display for a card by name and add it to the staging area. */
 	| { s: 'fetchNamed'; name: string }
 	| { s: 'advance'; n?: number; random?: boolean }
@@ -392,7 +406,8 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 	if (/^(the )?attached (hero|character|ally|enemy|location|card)$/.test(lo)) return { r: 'attached' }
 	if (/^(the )?attacking enemy$/.test(lo)) return { r: 'attacker' }
 	if (/^(the )?defending character$/.test(lo)) return { r: 'defender' }
-	if (/^(the )?active location$/.test(lo)) return { r: 'active' }
+	if (/^(the |an )?active location$/.test(lo)) return { r: 'active' }
+	if (/^each active location$/.test(lo)) return { r: 'active', each: true }
 	if (/^(the )?ring-bearer$/.test(lo)) return { r: 'ringBearer' }
 	if (/^(the )?current quest( card)?$/.test(lo) || lo === 'the main quest' || lo === 'the current main quest' || lo === 'that quest' || lo === 'the quest') return { r: 'quest' }
 	if (/^each enemy and each location\b/.test(lo)) {
@@ -788,6 +803,45 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		}
 	}
 	if (/^\(Use this action only if you are playing campaign mode\.\)$/i.test(s)) return []
+	// The Ring Goes South
+	if (/^each player places the top card of his deck faceup in front of him, in player order, until there are a total of 4 faceup cards between the players\.?$/i.test(s)) return [{ s: 'council' }]
+	if (/^The first player chooses 1 faceup card to play(?:er)? for 0 cost, 1 to add to its owner'?s hand, 1 to discard, and 1 to shuffle into its owner's deck\.?$/i.test(s) && flat(out).some((x) => x.s === 'council')) return []
+	if ((m = /^(?:Then, )?either shuffle (.+?) into the encounter deck, or raise each player's threat by (\d+)\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'first', steps: [{ s: 'options', labels: [`shuffle ${m[1]} into the encounter deck`, `raise each player's threat by ${m[2]}`], opts: [[{ s: 'shuffleAside', name: m[1] }], [{ s: 'threat', who: 'each', n: Number(m[2]) }]] }] }]
+	if ((m = /^The first player reveals cards from the encounter deck until there is at least X \[threat\] in the staging area, where X is (.+?)\.?$/i.exec(s))) {
+		const a = amount(m[1])
+		return a ? [{ s: 'revealUntil', n: a }] : null
+	}
+	if ((m = /^One of those enemies must be (.+?), if able\.?$/i.exec(s))) {
+		const a = flat(out).filter((x) => x.s === 'fetchEnc').pop()
+		if (!a || a.s !== 'fetchEnc') return null
+		a.prefer = m[1]
+		return []
+	}
+	if ((m = /^Discard all tokens from the Ring-bearer and place it \(and each card attached to it\) facedown under (.+?)\.?$/i.exec(s))) return [{ s: 'takeBearer', by: m[1] }]
+	if (/^the first player takes control of the Ring-bearer, exhausted with 1 damage on it\.?$/i.test(s)) return [{ s: 'freeBearer' }]
+	if ((m = /^the players,? as a group,? (exhaust|must discard) X (characters in play|allies from play), where X is (.+?)\.?$/i.exec(s))) {
+		const a = amount(m[3])
+		return !a ? null : /^exhaust/i.test(m[1]) ? [{ s: 'exhaustN', n: a }] : [{ s: 'groupDiscard', n: a, f: { type: 'ally' } }]
+	}
+	if (/^Undefended damage from this attack must be assigned to the active location\.?$/i.test(s)) return [{ s: 'undefActive' }]
+	if ((m = /^each player puts 1 copy of (.+?) into play engaged with him\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'asideIn', name: m[1] }] }]
+	if (/^Shuffle any remaining copies, and the encounter discard pile, into the encounter deck\.?$/i.test(s)) {
+		const a = flat(out).filter((x) => x.s === 'asideIn').pop()
+		return a && a.s === 'asideIn' ? [{ s: 'shuffleAside', name: a.name, all: true }, { s: 'shuffleDiscardIn' }] : null
+	}
+	if (/^Until the end of the phase, add 1 to the total \[threat\] in the staging area for each damage on each active location\.?$/i.test(s)) return [{ s: 'stagingThreat', n: 1, perDamage: true }]
+	if ((m = /^If it destroys an? (character|ally|hero), (.+)$/i.exec(s)) && out[out.length - 1]?.s === 'immediateAttack') {
+		const st = parseSentence(m[2][0].toUpperCase() + m[2].slice(1), ctx)
+		return st && !st.some((x) => x.s === 'manual') ? [{ s: 'after', kill: m[1].toLowerCase() as 'character', then: st, mine: true }] : null
+	}
+	if ((m = /^If (.+?) is not attached to the active location, it gains surge\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'when', cond: [{ x: { c: 'did', what: 'attach' }, not: true }], then: [{ s: 'surge' }] }]
+	if (/^\(Counts as an? [\w ]+ attachment with the text,? "Limit 1 per (?:location|hero|character|enemy)\./i.test(s)) {
+		const at = flat(out).filter((x) => x.s === 'attachSelf').pop() as { limit?: boolean } | undefined
+		if (at) {
+			at.limit = true
+			return []
+		}
+	}
 	// A Knife in the Dark
 	if ((m = /^(.+?) engages the first player and makes an immediate attack\.?$/i.exec(s)) && (m[1] === ctx.name || m[1].slice(0, 6) === ctx.name.slice(0, 6))) return [{ s: 'engage', to: { r: 'self' }, who: 'first' }, { s: 'immediateAttack', to: { r: 'self' }, who: 'first' }]
 	if (/^This effect cannot be canceled by the Ring-bearer's effect, or if The One Ring is exhausted\.?$/i.test(s)) return []

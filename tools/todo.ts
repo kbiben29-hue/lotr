@@ -93,6 +93,10 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^while ~ is the active location, do not deal \S+ enemies a shadow card during the combat phase\.?$/i, () => true],
 	[/use this action only if you are playing campaign mode/i, () => true],
 	[/^reduce the ring-bearer's life an equal amount instead\.?$/i, (_c, s) => /would take any amount of damage/i.test(s.text ?? '')],
+	// The Gates of Moria: twoActive(), lastInLine() / addProgress(), settle(), farEngaged()
+	[/^there can be 2 active locations\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^progress must be placed on each other active location before it can be placed here\.?$/i, () => true],
+	[/^if there are \d+ damage tokens here, the players lose the game\.?$/i, () => true],
 	// Hide tests: the hide step in engine.ts reads these
 	[/^while .+ is engaged with a player, that player adds 1 to the hide value for each hide test he makes\.?$/i, () => true],
 	[/^while .+ is the active location, reduce each hide x value by 1\.?$/i, () => true],

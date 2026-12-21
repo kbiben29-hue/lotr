@@ -27,6 +27,10 @@ export const plain = (t?: string) =>
 		.replace(/([a-z)\]]\.)(?=[A-Z][a-z]+ )/g, '$1 ')
 		.replace(/(\]|trait|icon) (?=(?:If|Response:|Action:|Forced:) )/g, '$1. ')
 		.replace(/\s+/g, ' ')
+		// misprints in the card database (The Ring Goes South)
+		.replace(/\bdestoys\b/g, 'destroys')
+		.replace(/"when revealed' effect/gi, "'when revealed' effect")
+		.replace(/^Cannot have attachments or be optionally engaged, While (.+?) is in the staging area it gains, "Forced" AFter a player plays an ally, he must /, 'Cannot have attachments. Cannot be optionally engaged. While $1 is in the staging area, it gains: "Forced: After a player plays an ally, that player must ')
 		.trim()
 
 const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour)\.\s*/i
@@ -125,7 +129,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 		marks.forEach((mk, i) => {
 			let body = t.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
 			// "… If Arador leaves play, the players lose the game." at the end is a rule of its own
-			const lose = / If ([^,"]+? (?:leaves play|is destroyed|is ever destroyed)),\s*((?:the players (?:lose|win)|you are eliminated)[^."]*\.)$/.exec(body)
+			const lose = / If ([^,"]+? (?:leaves play|is destroyed|is ever destroyed|is explored)),\s*((?:the players (?:lose|win)|you are eliminated)[^."]*\.)$/.exec(body)
 			if (lose) {
 				out.push({ kind: 'forced', timing: 'When ' + lose[1].replace(' ever', ''), body: lose[2], raw: lose[0].trim() })
 				body = body.slice(0, lose.index).trim()
@@ -247,7 +251,7 @@ export function sentences(t: string): string[] {
 		if (!q && depth === 0 && (ch === '.' || ch === '!') && (i + 1 >= t.length || t[i + 1] === ' ')) {
 			out.push(cur.trim())
 			cur = ''
-		} else if (!q && ch === ')' && depth === 0 && /\.\)$/.test(cur) && (i + 1 >= t.length || t[i + 1] === ' ')) {
+		} else if (!q && ch === ')' && depth === 0 && /\."?\)$/.test(cur) && (i + 1 >= t.length || t[i + 1] === ' ')) {
 			out.push(cur.trim())
 			cur = ''
 		}

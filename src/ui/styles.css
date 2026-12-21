@@ -699,6 +699,9 @@ select {
 	border: 1px dashed rgba(240, 230, 205, 0.2);
 	min-width: calc(var(--cw) + 20px);
 	display: grid;
+	/* side by side when there are 2 (The Gates of Moria) */
+	grid-auto-flow: column;
+	gap: 8px;
 	justify-items: center;
 }
 .empty-slot {

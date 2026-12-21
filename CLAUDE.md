@@ -69,6 +69,12 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   Flight to the Ford: `g.life` (`life` step, `loseLife()`; An Evil Wound turns the Ring-bearer's damage into life in
   `dealDamage()`), the `Burden deck` pile (sharedEncounterDeck2 when the first quest's setup names it; `burden` step),
   `ringBearer()` / `{ r: 'ringBearer' }`, `attachNamed`, `zero` (stat set to 0: `Mod.set`), `noShadowHere()` (Ettenmoors).
+  The One Ring: attached to the Ring-bearer in `newGame()`; `settle()` hands him to the first player.
+  The Ring Goes South: `actives()` = both active locations (`g.active`, `g.active2`; `twoActive()`: the quest allows 2), `{ r: 'active', each }`,
+  `council` step (`g.faceup`, `play(…, freeFor)`), `revealUntil`, `takeBearer` / `freeBearer` (`g.taken`: the Ring-bearer under Watcher in the
+  Water), `engagesAll()` / `facing()` (engaged with every player), `lastInLine()` (Doors of Durin), `Job.last` (damage on a location that has
+  just been explored), `Inst.engagedAt`, `g.toActive`. A new stage's effects run at once (`startQuestDeck`), before the phase goes on. Misprints: `plain()`.
+  Tests: `goes-south.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
