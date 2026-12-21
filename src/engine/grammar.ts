@@ -445,6 +445,7 @@ function imperative(t0: string, ctx: Ctx, again: (t: string) => Step[] | null): 
 	if (/^shuffle all encounter cards back into the encounter deck and set it aside, inactive$/i.test(t)) return one({ s: 'swapDeck' })
 	if (/^the second encounter deck becomes the active encounter deck$/i.test(t)) return one({ s: 'note', text: '' })
 	if ((m = /^shuffle (?:all|each) cop(?:y|ies) of (.+?) from the encounter discard pile into the encounter deck$/i.exec(t)) && (m[1] === 'this' || isCardName(m[1]))) return one({ s: 'shuffleNamed', name: m[1] === 'this' ? ctx.name : m[1] })
+	if (/^progress cannot be placed on (?:the|the current|this) quest until the end of the round$/i.test(t)) return one({ s: 'lasting', to: { r: 'quest' }, eff: [{ e: 'no', act: 'progress' }], until: 'round' })
 	// ── enemies ──
 	if ((m = /^engage (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'engage', to, who: 'you' })
 	if ((m = /^(.+?) engages? (you|the defending player|that player|the first player|the player with the highest threat|the next player)$/i.exec(t)) && !/next/i.test(m[2]) && (to = R(m[1]))) return one({ s: 'engage', to, who: /first/i.test(m[2]) ? 'first' : /highest/i.test(m[2]) ? 'highest' : /that/i.test(m[2]) ? 'that' : /def/i.test(m[2]) ? 'defending' : 'you' })

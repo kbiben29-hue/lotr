@@ -48,6 +48,8 @@ export interface Inst {
 	order?: number
 	/** The round in which it last engaged a player ("if it was engaged this round"). */
 	engagedAt?: number
+	/** "Loses all keywords for the remainder of the game" (The Balrog). */
+	noKw?: boolean
 	/** Poison tokens (Flies and Spiders). */
 	poison?: number
 	/** Unconscious: can't quest, attack, defend, collect resources, use abilities, be poisoned or ready (except by effects for unconscious characters). */
@@ -108,6 +110,8 @@ export interface Job {
 	who?: number
 	/** What was on its card when it left play ("X is the number of damage here" on an explored location). */
 	last?: { damage: number; progress: number; res: number }
+	/** Cards discarded by this effect so far ("that hero's threat cost"). */
+	lost?: string[]
 	/** Skip it when its card has left play meanwhile. */
 	alive?: boolean
 	/** Can be cancelled: a "When Revealed" effect / a shadow effect. */
@@ -232,6 +236,10 @@ export interface Game {
 	taken?: { by: number; cards: Inst[] }
 	/** This enemy's undefended damage goes on the active location (Regiments of Crows). */
 	toActive?: number
+	/** Weapons waiting for an enemy that isn't in play yet (Fiery Whip, Flaming Sword on The Balrog). */
+	waiting?: { on: string; id: string }[]
+	/** Encounter cards the first player reveals on top of the usual ones this round (Drums in the Deep). */
+	moreReveals?: number
 	/** Stage of the current quest (number). */
 	stage: number
 	/** Flight to the Ford: the Ring-bearer's life (An Evil Wound). */

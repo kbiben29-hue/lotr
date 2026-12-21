@@ -59,6 +59,36 @@ interface Raw {
 }
 const data = raw as unknown as Raw
 
+/**
+ * The card database often prints the first sentences of the text in the keyword line ("Cannot have attachments.",
+ * "Attach to a hero.", "X is the number of players in the game."): put them back in the text, where they are read.
+ */
+const RULE = /^(?:Attach |Cannot |Can only |Limit \d|(?:The )?[Pp]layers? |The (?:first|engaged|last) player |X (?:is|equals) |Play only |While |When |At the |Forced: |Setup: .|If |Each |Enters play |Encounter card effects |Enemies |Progress |Reduce |Lower |You must |You cannot |S?[Hh]e |Attached |No more than |Add \d|Only one |All )|\bcannot\b|\bare immune to /
+const bareTitle = (s: string) => s.replace(/^The /, '')
+function unmixed(s: Side) {
+	if (!s.kw || s.type === 'Rules') return
+	const parts = s.kw.split(/(?<=\.)\s+/).filter(Boolean)
+	const moved = parts.filter((x) => RULE.test(x) || (/ /.test(bareTitle(x).slice(s.name.length)) && bareTitle(x).startsWith(bareTitle(s.name) + ' ')))
+	if (!moved.length) return
+	s.kw = parts.filter((x) => !moved.includes(x)).join(' ') || undefined
+	const add = moved.map((x) => (/[.!"]$/.test(x) ? x : x + '.')).filter((x) => !(s.text ?? '').includes(x))
+	s.text = [...add, ...(s.text ? [s.text] : [])].join(' ')
+}
+/** Cards the database has wrong, by what is printed on them (effects in our own words). */
+const FIXES: Record<string, Partial<Side>> = {
+	// Cut Off (Journey in the Dark, Nightmare): its shadow effect stands where the text should be
+	'7e9a0e02-59cd-46de-83a8-4b8fe49c7021': {
+		text: 'When Revealed: Either deal 1 damage to each character you control, or progress cannot be placed on the current quest until the end of the round.',
+		shadow: 'Shadow: If this attack destroys a character, remove all progress from the current quest.',
+	},
+}
+for (const [id, fix] of Object.entries(FIXES)) if (data.cards[id]) Object.assign(data.cards[id], fix)
+for (const c of Object.values(data.cards)) {
+	if (c.name === 'Very Weary' && !c.shadow) c.shadow = 'Shadow: Deal 1 damage to the defending character.'
+	unmixed(c)
+	if (c.B) unmixed(c.B)
+}
+
 export const IMG_BASE = data.img
 export const BACKS = data.backs
 export const CARDS = data.cards

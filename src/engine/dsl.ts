@@ -182,7 +182,7 @@ export type Step =
 	/** The second encounter deck takes over. */
 	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
-	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean }
+	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean }
 	| { s: 'putFromHand'; f: Filter }
 	| { s: 'assign'; n: Amt; f: Filter }
 	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
@@ -265,6 +265,14 @@ export type Step =
 	| { s: 'fetchNamed'; name: string }
 	| { s: 'advance'; n?: number; random?: boolean }
 	| { s: 'setUndefended' }
+	/** "Each player adds 1 different location to the staging area." */
+	| { s: 'ownLocation' }
+	/** "Any player may trigger this response": once somebody has, the others aren't asked. */
+	| { s: 'anyOnce' }
+	/** "Loses all keywords for the remainder of the game." */
+	| { s: 'loseKw'; to: Ref }
+	/** "Attach to the Balrog (even if out of play)": waits for him if need be. */
+	| { s: 'attachFar'; name: string }
 	/** Cancels the effect about to resolve. */
 	| { s: 'cancel'; what: 'wr' | 'shadow' }
 
@@ -676,6 +684,8 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 /** A whole effect → steps; sentences it can't read become manual steps (in order). */
 export function parseEffect(text: string, ctx: Ctx): Step[] {
 	let t = text
+	// "Forced: After a player …, he deals 1 damage …": that player
+	t = t.replace(/^he (?=deals|discards|raises|must|exhausts)/i, 'That player ')
 	// "X is the number of players …"
 	if (/X is the number of players/i.test(t)) t = t.replace(/,?\s*where X is the number of players(?: in the game)?/gi, '').replace(/X is the number of players(?: in the game)?\.?/gi, '').replace(/\bX\b/g, String(ctx.players))
 	// riddles: one step for the whole text
@@ -803,6 +813,21 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		}
 	}
 	if (/^\(Use this action only if you are playing campaign mode\.\)$/i.test(s)) return []
+	// Journey in the Dark
+	if (/^Each player adds 1 different location to the staging area\.?$/i.test(s)) return [{ s: 'ownLocation' }]
+	if (/^\(?Any player may trigger this (?:response|effect|ability)\.?\)?$/i.test(s)) return [{ s: 'anyOnce' }]
+	if ((m = /^(?:Then, )?(.+?) loses all keywords for the remainder of the game\.?$/i.exec(s))) {
+		const to = refOf(m[1], ctx)
+		if (to) return [{ s: 'loseKw', to }]
+	}
+	if ((m = /^Attach to (.+?) \(even if out of play\) as an? \w+ attachment with the text: ".+"\.?$/i.exec(s))) return [{ s: 'attachFar', name: m[1] }]
+	if ((m = /^(.+?) makes an attack if (?:it|he) is in play\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'immediateAttack', to: { r: 'named', name: m[1] }, who: 'first' }]
+	// "Remove 1 damage token from Doom, Doom, Doom, or The Balrog makes an attack, if able.": he comes when the last token goes
+	if ((m = /^(Remove 1 damage token from .+?), or (.+?) makes an attack, if able\.?$/i.exec(s)) && isCardName(m[2])) {
+		const a = parseSentence(m[1], ctx)
+		if (a && a.every((x) => x.s !== 'manual')) return [{ s: 'when', cond: [{ x: { c: 'zone', t: { type: 'card', name: m[2] }, z: 'play' } }], then: [{ s: 'immediateAttack', to: { r: 'named', name: m[2] }, who: 'first' }], else: a }]
+	}
+	if (/^Each player searches the encounter deck and discard pile for a different enemy and adds it to the staging area(?: to travel here)?\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'fetchEnc', f: { type: 'enemy' }, discardToo: true, to: 'staging', differ: true }] }]
 	// The Ring Goes South
 	if (/^each player places the top card of his deck faceup in front of him, in player order, until there are a total of 4 faceup cards between the players\.?$/i.test(s)) return [{ s: 'council' }]
 	if (/^The first player chooses 1 faceup card to play(?:er)? for 0 cost, 1 to add to its owner'?s hand, 1 to discard, and 1 to shuffle into its owner's deck\.?$/i.test(s) && flat(out).some((x) => x.s === 'council')) return []
@@ -1017,7 +1042,7 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 function instead(s: string, ctx: Ctx): Step[] | null {
 	const m = /^(.+?)\.? \((.+?) instead if (.+?)\.?\)\.?$/i.exec(s)
 	if (!m || /undefended/i.test(m[3])) return null
-	const c = parseSentence(`If ${m[3]}, surge`, ctx)
+	const c = parseSentence(`If ${ctx.shadow ? m[3].replace(/^his threat/i, "the defending player's threat") : m[3]}, surge`, ctx)
 	const a = parseSentence(m[1], ctx)
 	const num2 = /^([+−–-]?(?:\d+|an?|one|two|three|X))\b ?(.*)$/i.exec(m[2])
 	let alt = m[2]

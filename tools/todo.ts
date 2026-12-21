@@ -12,6 +12,7 @@ import { parseEffect } from '../src/engine/dsl'
 import { readAttach, readConstant, readPlayIf } from '../src/engine/constants'
 import { readCost } from '../src/engine/costs'
 import { MILLED, setupLeft } from '../src/engine/engine'
+import { definesX } from '../src/engine/rules'
 import { triggersOf, type Trig } from '../src/engine/triggers'
 import { abilities, keywordsIn, plain, sentences, type Ability } from '../src/engine/text'
 
@@ -97,6 +98,17 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^there can be 2 active locations\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/^progress must be placed on each other active location before it can be placed here\.?$/i, () => true],
 	[/^if there are \d+ damage tokens here, the players lose the game\.?$/i, () => true],
+	// Journey in the Dark: phaseBody('quest'), stageBlocked(), trample(), addProgress(), farEngaged() / attackable(), the card tools' `fetch`
+	[/^if there are no enemies in the staging area at the beginning of the quest phase, the first player reveals an additional encounter card during the staging step\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^the players cannot advance unless there are X resource tokens on this stage\.?$/i, (_c, s) => s.type === 'Quest'],
+	[/^for each point of excess combat damage dealt by .+ remove 1 progress from the current quest\.?$/i, () => true],
+	[/^while .+ is in the staging area, progress must be placed on .+ before it can be placed on the current quest\.?$/i, () => true],
+	[/^while in the staging area, .+ is considered to be engaged with the first player and only the first player can declare attackers against .+$/i, () => true],
+	[/^each hero in each player's discard pile cannot leave the discard pile\.?$/i, (c) => c.type === 'Nightmare'],
+	// weakDefender(), attachTargetOk(); objectives the setup attaches
+	[/^allies cannot defend against ~\.?$/i, () => true],
+	[/^cannot have non-\w+ attachments\.?$/i, () => true],
+	[/^attach to (the ring-bearer|bilbo baggins)\.?$/i, (_c, s) => s.type === 'Objective'],
 	// Hide tests: the hide step in engine.ts reads these
 	[/^while .+ is engaged with a player, that player adds 1 to the hide value for each hide test he makes\.?$/i, () => true],
 	[/^while .+ is the active location, reduce each hide x value by 1\.?$/i, () => true],
@@ -170,7 +182,7 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 	const out: Problem[] = []
 	const add = (kind: Kind | null, label: string, t: string) => out.push({ card: c, text: `${label}: ${t}`, rule: kind && !campaign(c) && !contract(c) ? ruleFor(c.type === 'Nightmare' ? 'nightmare' : kind, t) : undefined })
 	const quest = /^Quest$/.test(s.type)
-	const ctx = { name: s.name, players: 2, player: c.back === 'player' }
+	const ctx = { name: s.name, players: 2, player: c.back === 'player', x: definesX(s) }
 	const self = (t: string) => t.split(s.name).join('~')
 	for (const k of keywordsIn(s.kw, s.text)) if (!LIVE_KEYWORDS.test(k)) add('keyword', 'keyword', k)
 	const live = (t: string) => !!readConstant(t, s.name) || (/^attach/i.test(t) && s.type === 'Attachment' && c.back === 'player' && !!readAttach(t)) || (/^play only/i.test(t) && !!readPlayIf(t)) || LIVE_TEXT.some(([re, ok]) => re.test(self(t).trim()) && ok(c, s))

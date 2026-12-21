@@ -28,7 +28,7 @@ export function rulesOf(s: Side): Rule[] {
 	if (s.text && s.type !== 'Rules') {
 		add(s.text, [])
 		// '(Counts as a Condition attachment with the text: "Attached hero …")'
-		for (const m of plain(s.text).replace(/(text:?,?) '((?:[^']|'(?=[a-z]))+)'/gi, '$1 "$2"').matchAll(/counts (?:as )?an? [\w ,]+ attachment with the text:?,? "([^"]+)"/gi)) {
+		for (const m of plain(s.text).replace(/(text:?,?) '((?:[^']|'(?=[a-z]))+)'/gi, '$1 "$2"').matchAll(/(?:counts|as)(?: as)? an? [\w ,]+ attachment with the text:?,? "([^"]+)"/gi)) {
 			const cond: Rule['cond'] = [{ x: { c: 'zone', t: 'self', z: 'attached' } }]
 			out.push({ cond, t: 'self', eff: [{ e: 'text', text: m[1] }] })
 			add(m[1], cond)
@@ -63,7 +63,7 @@ function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
 
 /** What the effect being carried out just touched (set by engine.ts while it works out a number). */
-export const about: { that: number[]; found: string[]; attacker?: number } = { that: [], found: [] }
+export const about: { that: number[]; found: string[]; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[] } = { that: [], found: [] }
 export function countOf(g: Game, src: number, c: Count, on = src): number {
 	const i = g.inst[src]
 	const first = g.players[g.first]
@@ -92,11 +92,20 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return xOf(g, src)
 		case 'that': {
 			const u = c.of === 'attacker' ? (about.attacker != null && g.inst[about.attacker] ? about.attacker : undefined) : about.that.find((u) => g.inst[u])
-			return u == null ? 0 : c.stat === 'cost' ? n(sideDef(g, u).cost) : stat(g, u, c.stat)
+			return u == null ? 0 : c.stat === 'cost' ? n(sideDef(g, u).cost) : c.printed ? n((sideDef(g, u) as unknown as Record<string, number | string | undefined>)[c.stat]) : stat(g, u, c.stat)
 		}
 		case 'found': {
-			const s = about.found.length ? sideOf(about.found[about.found.length - 1]) : undefined
+			const id = about.found[about.found.length - 1]
+			const s = id ? sideOf(id) : undefined
+			// a printed X ("X is the number of players")
+			if (s && c.stat !== 'cost' && (s as unknown as Record<string, unknown>)[c.stat] === 'X') return asIf(g, id, g.first, (u) => xOf(g, u))
 			return s ? n(c.stat === 'cost' ? s.cost : (s as unknown as Record<string, number | string | undefined>)[c.stat]) : 0
+		}
+		case 'lost':
+			return (about.lost ?? []).reduce((t, id) => t + n(sideOf(id).cost), 0)
+		case 'binnedCost': {
+			const id = g.binned ? g.binned[g.binned.length - 1] : about.found[about.found.length - 1]
+			return id ? n(sideOf(id).cost) : 0
 		}
 		case 'poison':
 			return (g.inst[on] ?? i)?.poison ?? 0
@@ -158,6 +167,7 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 				case 'did':
 				case 'found':
 				case 'fighter':
+				case 'cmp':
 					// about the effect being carried out: engine.ts `jobCond()`
 					return false
 				case 'phase':
@@ -175,7 +185,7 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 				case 'free':
 					return !Object.values(g.inst).some((i) => i.guards === src)
 				case 'threat': {
-					const ts = x.who === 'any' ? g.players.filter((p) => !p.out).map((p) => p.threat) : [g.players[x.who === 'first' ? g.first : youOf(g, src)]?.threat ?? 0]
+					const ts = x.who === 'any' ? g.players.filter((p) => !p.out).map((p) => p.threat) : [g.players[x.who === 'first' ? g.first : x.who === 'defending' ? g.combat?.player ?? youOf(g, src) : youOf(g, src)]?.threat ?? 0]
 					return ts.some((t) => (x.op === '>=' ? t >= x.n : t <= x.n))
 				}
 				case 'count': {

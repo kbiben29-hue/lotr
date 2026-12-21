@@ -26,6 +26,8 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 - `scripts/build-game-data.mjs` — compacts both into `src/data/game.json` (cards, boxes, decks, codes).
   Hero threat cost is `cost`; quest stage number is `cost`; quest points `qp` (side B).
 - `src/data/data.ts` — typed access, `starterDeck()`, `ringsDeck()` (RingsDB JSON → PlayerDeck).
+  The database prints rules in the keyword line (`kw`: “Cannot have attachments.”): `unmixed()` moves them into `text` when the data loads.
+  `FIXES` there corrects cards the database has wrong.
 - `src/data/builder.ts` — deck building without UI: `cardPool()` (player cards, reprints folded together, no boons /
   treasures / contracts / player side quests), `poolPacks()`, `checkDeck()`, `copyLimit()`, `cardProblem()`,
   `heroProblem()`. `src/ui/Builder.tsx` is the screen; `DeckPicker` opens it. Decks have an `id` (store.ts);
@@ -75,6 +77,10 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   Water), `engagesAll()` / `facing()` (engaged with every player), `lastInLine()` (Doors of Durin), `Job.last` (damage on a location that has
   just been explored), `Inst.engagedAt`, `g.toActive`. A new stage's effects run at once (`startQuestDeck`), before the phase goes on. Misprints: `plain()`.
   Tests: `goes-south.test.ts`.
+  Journey in the Dark: `ownLocation` step (setup: each player keeps one of the prepared locations), `immediateAttack` by name, `loseKw`
+  (`Inst.noKw`), `attachFar` / `g.waiting` (weapons for an enemy not in play yet), `anyOnce` (“Any player may trigger this response”: each is
+  asked), `Job.lost` (what was discarded as the cost), `trample()` (excess damage), `g.moreReveals`, condition `cmp`; progress on the quest
+  goes on Mines of Moria first (`addProgress()`). Tests: `moria.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

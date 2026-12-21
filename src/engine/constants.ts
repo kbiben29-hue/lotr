@@ -16,10 +16,14 @@ export interface Amount {
 export type Count =
 	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
 	/** About what the effect just touched: "that enemy's [threat]", "the discarded card's cost". */
-	| { o: 'that'; stat: StatKey | 'cost'; of?: 'attacker' }
+	| { o: 'that'; stat: StatKey | 'cost'; of?: 'attacker'; printed?: boolean }
 	| { o: 'found'; stat: StatKey | 'cost' }
 	/** "the combined printed cost of the cards he discarded" (from his hand, just now). */
 	| { o: 'discardCost' }
+	/** The hero just discarded to pay for this ("that hero's threat cost"). */
+	| { o: 'lost' }
+	/** The card just discarded at random from a hand (else the one from the deck). */
+	| { o: 'binnedCost' }
 	/** Poison on the card / in play. */
 	| { o: 'poison' | 'poisonAll' }
 	/** Events discarded at random by the current effect. */
@@ -67,7 +71,7 @@ export type Cond =
 	| { c: 'is'; t: Target; f: Filter }
 	| { c: 'state'; t: Target; s: 'attacking' | 'defending' | 'questing' | 'exhausted' | 'ready' | 'damaged' }
 	| { c: 'count'; of: Count; op: '>=' | '<=' | '='; n: number; /** + this many per player. */ per?: number }
-	| { c: 'threat'; who: 'you' | 'any' | 'first'; op: '>=' | '<='; n: number }
+	| { c: 'threat'; who: 'you' | 'any' | 'first' | 'defending'; op: '>=' | '<='; n: number }
 	/** "you have failed a Hide test this round" */
 	| { c: 'hidFail'; who: 'you' | 'defending'; when: 'phase' | 'round' }
 	| { c: 'kw'; t: Target; kw: string }
@@ -86,6 +90,8 @@ export type Cond =
 	| { c: 'stage'; n: number }
 	| { c: 'holds'; t: Target; name: string }
 	| { c: 'decksEmpty'; both: boolean }
+	/** Two numbers compared ("that character's printed [willpower] is less than the discarded card's [threat]"). */
+	| { c: 'cmp'; a: Amount; op: '<' | '>'; b: Amount }
 /** What effects do, counted (`g.tally`). */
 export type Tally = 'attach' | 'unquest' | 'attack' | 'discard' | 'damage' | 'exhaust' | 'stage' | 'reveal' | 'progress' | 'resource' | 'engage' | 'kill' | 'killAlly' | 'killHero' | 'return' | 'pass' | 'fail'
 export interface Rule {
@@ -163,8 +169,10 @@ export function count(s0: string): Count | null {
 	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
 	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
 	if (/^the tens digit of the first player's threat$/i.test(s)) return { o: 'firstTens' }
+	if (/^that hero's threat cost$/i.test(s)) return { o: 'lost' }
+	if (/^the cost of the discarded card$/i.test(s)) return { o: 'binnedCost' }
 	const own = /^(that (?:enemy|location|character|ally|hero)|(?:the )?attacking enemy|the (?:enemy|location|character)|the discarded (?:card|enemy|location|ally)|that card|the revealed card)'s (?:printed )?(\[\w+\]|(?:resource )?cost|engagement cost|hit points|quest points)(?: strength)?$/i.exec(s)
-	if (own) return { o: /card|discarded/i.test(own[1]) ? 'found' : 'that', stat: STAT[own[2].toLowerCase()] ?? 'cost', ...(/attacking/i.test(own[1]) ? { of: 'attacker' } : {}) } as Count
+	if (own) return { o: /card|discarded/i.test(own[1]) ? 'found' : 'that', stat: STAT[own[2].toLowerCase()] ?? 'cost', ...(/attacking/i.test(own[1]) ? { of: 'attacker' } : {}), ...(/^that (?!card)/i.test(own[1]) && /'s printed \[/i.test(s) ? { printed: true } : {}) } as Count
 	if (/^quest stages?\b/i.test(s)) {
 		const f = filter('a ' + s)
 		return f && { o: 'cards', f }
@@ -277,6 +285,11 @@ export function condition(s0: string): C[] | null {
 	if (/^(?:(?:~|he|it|she) is )?free of encounters$/i.test(s)) return [{ x: { c: 'free' } }]
 	if ((m = /^there is no active location$/i.exec(s))) return [{ x: { c: 'noActive' } }]
 	if ((m = /^your threat is (?:less than (\d+)|(\d+) or (less|lower|higher|greater|more))$/i.exec(s))) return [{ x: { c: 'threat', who: 'you', op: m[1] || /less|lower/.test(m[3]) ? '<=' : '>=', n: m[1] ? Number(m[1]) - 1 : Number(m[2]) } }]
+	if ((m = /^the defending player's threat is (\d+) or (?:higher|greater|more)$/i.exec(s))) return [{ x: { c: 'threat', who: 'defending', op: '>=', n: Number(m[1]) } }]
+	if ((m = /^(.+?'s (?:printed )?\[\w+\]) is (less|greater|higher|more) than (.+?'s (?:printed )?\[\w+\])$/i.exec(s))) {
+		const [a, b] = [count(m[1]), count(m[3])]
+		if (a && b) return [{ x: { c: 'cmp', a: { base: 0, mul: 1, of: a }, op: /less/i.test(m[2]) ? '<' : '>', b: { base: 0, mul: 1, of: b } } }]
+	}
 	if ((m = /^any player(?:'s threat is|s? has (?:a )?threat of) (\d+) or (?:higher|greater|more)$/i.exec(s))) return [{ x: { c: 'threat', who: 'any', op: '>=', n: Number(m[1]) } }]
 	if ((m = /^(.+?) (?:is|are) (not )?(in the staging area|(?:the|your) active location|in play|in the victory display|engaged with (?:a player|you)|(?:the|your) current quest)$/i.exec(s))) {
 		const neg = !!m[2]
@@ -519,6 +532,13 @@ function read(t: string, cond: C[]): Rule[] | null {
 	}
 	if ((m = /^(?:the players|players|they) (?:have )?(win|won|lose|lost) the game$/i.exec(t))) return cond.length ? one('players', [{ e: 'end', win: /^w/i.test(m[1]) }]) : null
 	if (/^(?:the )?players cannot (?:advance(?: from this stage| to the next stage)?|defeat this stage|win(?: the game)?)$|^this stage cannot be (?:defeated|completed)$/i.test(t)) return one('players', [{ e: 'block' }])
+	// "The players cannot defeat stage 3B (unless …)": only while they are there
+	if ((m = /^(?:the )?players cannot defeat stage (\d)[AB]?$/i.exec(t))) return [{ cond: [...cond, { x: { c: 'stage', n: Number(m[1]) } }], t: 'players', eff: [{ e: 'block' }] }]
+	if ((m = /^(?:the )?players cannot optionally engage (.+)$/i.exec(t))) {
+		const f = target(m[1])
+		if (f) return one(f, [{ e: 'no', act: 'optEngage' }])
+	}
+	if (/^~ and shadow cards dealt to ~ are immune to player card effects$/i.test(t)) return one('self', [{ e: 'kw', kw: 'Immune to player card effects' }])
 	if (/^any time (?:the )?players would place (?:any )?progress(?: tokens?)? on (?:this quest|this stage|~), discard an equal number of cards from the encounter deck instead$/i.test(t)) return one('self', [{ e: 'mill' }])
 	if ((m = /^(?:the )?players cannot play attachment(?: card)?s on (.+)$/i.exec(t))) {
 		const f = target(m[1]) ?? filter('a ' + m[1].replace(/enemies/i, 'enemy').replace(/s$/, ''))
