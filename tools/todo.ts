@@ -21,6 +21,12 @@ const FILE = new URL('../CARD-TODO.md', import.meta.url)
 /** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
 const HANDLED: Record<string, string> = {
 	'51223bd0-ffd1-11df-a976-1801204c9045': 'Great Cavern Room: forcedTravel() in engine.ts makes it the only travel choice once the condition holds',
+	'00008179-c6a7-46d0-be2f-b4b3b748afc2': 'Searching the Woods: splitUp() / takeFirst() / reveal() in engine.ts',
+	'f4e81861-8cf6-41e7-b347-af7879fa8b06': 'Guard the Hobbits: splitUp() / takeFirst() / reveal() in engine.ts',
+	'7dbe33ca-5c8f-411a-ae21-d4b8ceb46f00': 'The Seat of Amon Hen: splitUp() / takeFirst() / reveal() in engine.ts',
+	'8f133b99-75d7-43b8-acec-3e298724134a': 'Orc Hunting: splitUp() / takeFirst() / reveal() in engine.ts',
+	'c10ac747-573f-46c7-a228-8b6d1cd8875a': 'The Ring-bearer Sets Out: splitUp() / takeFirst() / reveal() in engine.ts',
+	'8948aa81-f7fb-4979-9add-555598df529a': 'Seat of Seeing: no burden cards outside campaign mode',
 }
 
 // ───────── game features Kris asked for: they come before the cards and are ticked by name (`done F4`) ─────────
@@ -145,6 +151,20 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^cards in the riddle area are immune/i, () => true],
 	[/^players cannot draw cards\.?$/i, (_c, s) => s.type === 'Location'],
 ]
+/** Breaking of the Fellowship: phaseBody(), weakDefender(), stat(), addProgress(), milled(), reveal(), stageBlocked() in engine.ts */
+for (const re of [
+	/^skip the encounter phase\.?$/i,
+	/^while .+ is the active location, skip the combat phase\.?$/i,
+	/^allies with fewer printed hit points than ~ cannot defend against ~\.?$/i,
+	/^x is the number of players at this stage\.?$/i,
+	/^~ gets \+\d+ \[attack\] against characters with \d+ or fewer printed hit points\.?$/i,
+	/^if ~ is discarded, reveal it instead\.?$/i,
+	/^during the quest phase, reveal 1 additional encounter card for each player in the game\.?$/i,
+	/^when this stage is defeated, the players win the game\.?$/i,
+	/^while ~ is in play, the players cannot win the game\.?$/i,
+	/^if frodo's choice is not in play, any time players would place progress on this quest/i,
+]) LIVE_TEXT.push([re, () => true])
+
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */
 const FINE = /^(limit \d+( cop(y|ies))? (per|of .* per) deck|\(|unique|setup: |victory \d|you are playing|campaign mode only|[\d\W]*$|do not read|note:|begin with the standard|its effect remains|finally, flip|flip this (setup )?card over)/i
 

@@ -417,7 +417,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 						{actives(g).length ? actives(g).map((u) => tile(u)) : <div className="empty-slot">—</div>}
 					</div>
 					<div className="staging" data-drop="play">
-						<span className="zone-label">Staging area</span>
+						<span className="zone-label">{g.split ? `${g.players[g.split.here].name}’s staging area` : 'Staging area'}</span>
 						<div className="row center">{stagingCards.length ? stagingCards.map((u) => tile(u)) : <span className="empty">empty</span>}</div>
 					</div>
 					<div className="piles">

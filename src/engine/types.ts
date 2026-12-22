@@ -3,7 +3,7 @@ import type { Rule, Tally } from './constants'
 import type { Step } from './dsl'
 
 /** Where a card in play sits. */
-export type Zone = 'play' | 'staging' | 'engaged' | 'active' | 'quest' | 'attached'
+export type Zone = 'play' | 'staging' | 'engaged' | 'active' | 'quest' | 'attached' | 'away'
 
 /** A stat change that lasts until the end of the phase / round (or for good). */
 export interface Mod {
@@ -20,6 +20,11 @@ export interface Inst {
 	id: string
 	side: 'A' | 'B'
 	zone: Zone
+	/** Zone 'away': whose staging area it is in (see split.ts), and the zone it has there. */
+	area?: number
+	was?: Zone
+	/** Fallen into Evil: this hero is an enemy now. */
+	evil?: boolean
 	/** Player who controls it (player cards, engaged enemies); null = the encounter / shared. */
 	ctl: number | null
 	/** Whose deck / discard pile it belongs to (player cards). */
@@ -240,7 +245,19 @@ export interface Game {
 	waiting?: { on: string; id: string }[]
 	/** Encounter cards the first player reveals on top of the usual ones this round (Drums in the Deep). */
 	moreReveals?: number
-	/** Stage of the current quest (number). */
+	/** Separate staging areas: the one in focus, the others' quest / active location, and who is still to play this phase. */
+	split?: { here: number; solo: boolean; todo: number[]; areas: Record<number, { quest: number | null; stage: number; active: number | null; active2: number | null; current: number | null }> }
+	/** Enemies' engagement costs are 0 until the end of the engagement phase. */
+	freeEngage?: boolean
+	/** The round in which the travel phase is skipped. */
+	noTravel?: number
+	/** Added to the archery total until the end of the round. */
+	archery?: number
+	/** The round in which Actions and Responses can't be triggered (Discord and Distrust). */
+	noTrigger?: number
+	/** The first player token stays where it is for the rest of the game. */
+	keepFirst?: boolean
+	/** Stage of the current quest (number).  */
 	stage: number
 	/** Flight to the Ford: the Ring-bearer's life (An Evil Wound). */
 	life?: number

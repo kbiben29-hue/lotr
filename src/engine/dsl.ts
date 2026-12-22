@@ -77,6 +77,40 @@ export type Ref =
 
 /** A number, or one worked out when it happens ("X", "for each …"). */
 export type Amt = number | Amount
+export type Breaking = 'bearerOut' | 'freeEngage' | 'noTravel' | 'frodoOut' | 'split' | 'areaThreat' | 'discardLocation' | 'readyPlayer' | 'raiseToEngage' | 'hunter' | 'mustEngage' | 'smallBoost' | 'growing' | 'followFirst' | 'arrows' | 'arrowRain' | 'arrowDiscard' | 'discord' | 'fallen' | 'takeFirst' | 'areaDamage' | 'toFirst' | 'left' | 'toughest'
+/** Sentences only that quest has, and what they do. */
+const BREAKING: [RegExp, Breaking | null, number?][] = [
+	[/^Remove the Ring-bearer, and each card attached to it, from the game/i, 'bearerOut'],
+	[/^Reduce each enemy's engagement cost to 0 until the end of the engagement phase/i, 'freeEngage'],
+	[/^Skip the travel phase this round/i, 'noTravel'],
+	[/^shuffle the Seat of Seeing and Frodo's Choice into the encounter discard pile/i, 'frodoOut'],
+	[/^Then, place the encounter discard pile on the bottom of the encounter deck/i, null],
+	[/^Starting with the first player, each player creates his own staging area/i, 'split'],
+	[/^(?:In player order, each player moves 1 encounter card from this staging area to his|When there are no encounter cards left at this stage, discard it)\.?$/i, null],
+	[/^if the total \[threat\] of encounter cards in this staging area is less than 4, reveal 1 encounter card/i, 'areaThreat'],
+	[/^discard a non-unique location in any staging area/i, 'discardLocation'],
+	[/^Ready each of that player's heroes/i, 'readyPlayer'],
+	[/^Either choose a player to reveal an encounter card, or .+ makes an immediate attack against you/i, 'hunter'],
+	[/^A player at this staging area must engage an enemy in any staging area/i, 'mustEngage'],
+	[/^Attacking enemy gets \+1 \[attack\] \(\+2 \[attack\] instead if the defending character has fewer printed hit points/i, 'smallBoost'],
+	[/^Either move 1 enemy engaged with you to the first player's staging area, or .+ gains doomed 2 and surge/i, 'growing'],
+	[/^After this attack, move attacking enemy to the first player's staging area/i, 'followFirst'],
+	[/^Until the end of the round, add 1 to the archery total at this stage for each ally/i, 'arrows'],
+	[/^Until the end of the round, add 6 to the archery total at this stage/i, 'arrowRain'],
+	[/^You may discard X cards from hand to reduce the archery total/i, 'arrowDiscard'],
+	[/^Until the end of the round, players cannot trigger Action or Response effects/i, 'discord'],
+	[/^Attach to a hero and move it to the first player's staging area/i, 'fallen'],
+	[/^\(?Counts as a Condition attachment with the text: "Attached hero loses the hero card type/i, null],
+	[/^(?:Attached hero loses the hero card type|If Fallen into Evil is discarded, return attached hero)/i, null],
+	[/^Take control of the first player token and the Ring-bearer/i, 'takeFirst'],
+	[/^For the rest of the game, you cannot lose control of the first player token/i, null],
+	[/^each player at this stage deals 2 damage to a character he controls/i, 'areaDamage', 2],
+	[/^move it to the first player's staging area/i, 'toFirst'],
+	[/^add it to the staging area to the left, if able/i, 'left'],
+	[/moves to the staging area to the left, if able/i, 'left'],
+	[/^A player at this stage must engage the highest toughness enemy in the staging area/i, 'toughest'],
+]
+
 export type Step =
 	| { s: 'manual'; text: string }
 	| { s: 'draw'; who: Who; n: Amt }
@@ -267,6 +301,8 @@ export type Step =
 	| { s: 'setUndefended' }
 	/** "Each player adds 1 different location to the staging area." */
 	| { s: 'ownLocation' }
+	/** One-card rules of Breaking of the Fellowship (run in engine.ts `breaking()`). */
+	| { s: 'breaking'; do: Breaking; n?: number }
 	/** "Any player may trigger this response": once somebody has, the others aren't asked. */
 	| { s: 'anyOnce' }
 	/** "Loses all keywords for the remainder of the game." */
@@ -647,6 +683,8 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 		.replace(/\.$/, '')
 		.replace(/−/g, '-')
 	if (!t) return []
+	// Breaking of the Fellowship
+	for (const [re, d, n] of BREAKING) if (re.test(t.replace(/^then,?\s+(?=move|add)/i, ''))) return d ? [{ s: 'breaking', do: d, ...(n ? { n } : {}) }] : []
 	// "(If …, …)" written in parentheses
 	const par = /^\((.+)\)$/.exec(t)
 	if (par && !/instead if this attack is undefended/i.test(t)) t = par[1].replace(/\.$/, '')

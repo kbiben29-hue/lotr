@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**40 of 272 jobs done. 1534 of 5229 cards (29%) need nothing more.**
+**41 of 272 jobs done. 1559 of 5229 cards (30%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (11/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (12/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -73,7 +73,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-flight_to_the_ford** ~~Flight to the Ford (The Lord of the Rings Standalone)~~
 - [x] **Q-the_ring_goes_south** ~~The Ring Goes South (The Lord of the Rings Standalone)~~
 - [x] **Q-journey_in_the_dark** ~~Journey in the Dark (The Lord of the Rings Standalone)~~
-- [ ] **Q-breaking_of_the_fellowship** Breaking of the Fellowship (The Lord of the Rings Standalone) · 49
+- [x] **Q-breaking_of_the_fellowship** ~~Breaking of the Fellowship (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_urukhai** The Uruk-hai (The Lord of the Rings Standalone) · 39
 - [ ] **Q-helms_deep** Helm's Deep (The Lord of the Rings Standalone) · 24
 - [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 28
@@ -241,7 +241,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_battle_of_laketown** The Battle of Lake-town (Print on Demand) · 35
 - [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 37
 - [ ] **Q-the_old_forest** The Old Forest (Print on Demand) · 27
-- [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 30
+- [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 29
 - [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 56
 - [ ] **Q-murder_at_the_prancing_pony** Murder at the Prancing Pony (Print on Demand) · 34
 - [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 24

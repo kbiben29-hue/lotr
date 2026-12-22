@@ -68,6 +68,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 - Saga mechanics: the `hide` step reads every Hide modifier in play and fires the `hide` event (`Player.hidFail`,
   condition `hidFail`); the Hide X keyword makes the revealing player test first (`reveal()`). Out of play cards
   (`shuffleAside`), `fetchAll`, `tuck` / `untuck` (Weather Hills), `weakDefender()`. Accents: `canonTrait()` (Nazgûl).
+  Breaking of the Fellowship: `split.ts` (separate staging areas: only the one in focus is visible, the rest are zone `away`;
+  `active()` is that player from quest to combat), `breaking` step (`BREAKING` in dsl.ts), Fallen into Evil = `Inst.evil`.
+  Tests: `breaking.test.ts`.
   Flight to the Ford: `g.life` (`life` step, `loseLife()`; An Evil Wound turns the Ring-bearer's damage into life in
   `dealDamage()`), the `Burden deck` pile (sharedEncounterDeck2 when the first quest's setup names it; `burden` step),
   `ringBearer()` / `{ r: 'ringBearer' }`, `attachNamed`, `zero` (stat set to 0: `Mod.set`), `noShadowHere()` (Ettenmoors).
