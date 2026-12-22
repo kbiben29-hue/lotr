@@ -43,8 +43,8 @@ export type Ev =
 	/** A [baggins] resource was spent or discarded (one event each). */
 	| { k: 'baggins' }
 	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean }
-	/** A "When Revealed" effect was cancelled. */
-	| { k: 'canceled'; id: string }
+	/** A "When Revealed" effect (or a shadow effect) was cancelled. */
+	| { k: 'canceled'; id: string; shadow?: boolean }
 	| { k: 'victory'; uid: number }
 	/** About to resolve: a "When Revealed" effect / a shadow effect (for cancels). */
 	| { k: 'wr'; id: string; uid?: number; player: number }
@@ -77,6 +77,8 @@ export interface Trig {
 	/** "dealt a shadow card with a riddle / a burgle effect". */
 	riddle?: boolean
 	burgle?: boolean
+	/** "an encounter card effect is canceled": shadow effects too. */
+	anyFx?: boolean
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -180,6 +182,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is added to the victory display$/, (m) => [{ k: 'victory', who: W(m[1]) }]],
 	[/^(.+?) (?:readies|is readied)$/, (m) => [{ k: 'ready', who: W(m[1]) }]],
 	[/^(.+?) (?:exhausts|is exhausted)$/, (m) => [{ k: 'exhaust', who: W(m[1]) }]],
+	[/^an encounter card effect is cancel+ed$/, () => [{ k: 'canceled', anyFx: true }]],
 	[/^(?:the |a )?'when revealed' effects?(?: of (a|an) (treachery|enemy|location))? is cancel+ed$/, (m) => [{ k: 'canceled', who: m[2] ? ({ type: m[2] } as Filter) : 'any' }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat from the doomed keyword$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]), doomed: true }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat(?: by any amount)?$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]) }]],
@@ -315,6 +318,8 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
 		case 'threatUp':
 			return !x.doomed || !!ev.doomed
+		case 'canceled':
+			return !!x.anyFx || !ev.shadow
 		case 'attacks':
 			return x.after === ev.after
 		default:

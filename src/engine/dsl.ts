@@ -216,7 +216,7 @@ export type Step =
 	/** The second encounter deck takes over. */
 	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
-	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean }
+	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean; /** "reveal it": its "When Revealed" effects happen. */ reveal?: boolean }
 	| { s: 'putFromHand'; f: Filter }
 	| { s: 'assign'; n: Amt; f: Filter }
 	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
@@ -276,6 +276,14 @@ export type Step =
 	/** Flight to the Ford: "Set the Ring-bearer's life at 15." / "Reduce the Ring-bearer's life by 1." (`g.life`) */
 	| { s: 'life'; n: Amt; set?: boolean }
 	/** The burden deck: its top card is shuffled into / put on the encounter deck, or revealed as if from the encounter deck. */
+	/** The Uruk-hai: the pursuit value. */
+	| { s: 'pursuit'; n: Amt; set?: boolean }
+	/** Each player hands over a hero / Grishnákh takes a Captive / the one he has takes damage. */
+	| { s: 'captive'; do: 'take' | 'attach' | 'hurt'; n?: number }
+	/** "The players cannot place more than 3 progress on the current quest this round." */
+	| { s: 'questCap'; n: number }
+	/** "each enemy engaged with you adds its [threat] to the total [threat] in the staging area" (this round) */
+	| { s: 'engagedThreat' }
 	| { s: 'burden'; to: 'shuffle' | 'top' | 'reveal' }
 	/** "Attach An Evil Wound to the Ring-bearer." (a card already in play or set aside) */
 	| { s: 'attachNamed'; name: string; to: Ref }
@@ -479,6 +487,21 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 }
 
 const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][] = [
+	// The Uruk-hai: Captives (removeInst() puts Grishnákh's back)
+	[/^each player chooses 1 non-\[fellowship\] hero he controls to be a Captive\b.*$/i, () => ({ s: 'captive', do: 'take' })],
+	[/^the first player attaches 1 of the Captives to (?:him|this)$/i, () => ({ s: 'captive', do: 'attach' })],
+	[/^if this is defeated, place the attached Captive faceup underneath To Isengard$/i, () => []],
+	[/^deal (\d+) damage to the attached Captive$/i, (m) => ({ s: 'captive', do: 'hurt', n: Number(m[1]) })],
+	[/^the players cannot place more than (\d+) progress on the current quest this round$/i, (m) => ({ s: 'questCap', n: Number(m[1]) })],
+	// (stageBlocked() keeps to it)
+	[/^the players cannot defeat this stage while .+ is in play$/i, () => []],
+	[/^until the end of the round, each enemy engaged with you adds its \[threat\] to the total \[threat\] in the staging area$/i, () => ({ s: 'engagedThreat' })],
+	// "increase the pursuit value by 1 to place 1 progress on Wold of Rohan"
+	[/^(increase the pursuit value by \d+) to (?!travel)(.+)$/i, (m, c) => {
+		const a = parseSentence(m[1], c)
+		const b = parseSentence(m[2][0].toUpperCase() + m[2].slice(1), c)
+		return a && b && [...a, ...b]
+	}],
 	// players choosing cards ("The first player chooses 1 character currently committed to a quest.")
 	[/^(the first player|each player|the defending player|the player with the highest threat) (?:must )?chooses? (?:and \w+ )?(1|a|an|one) (.+)$/i, (m, c) => {
 		const f = filterOf(m[3], c)
@@ -692,6 +715,9 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 	if (ctx.name) {
 		const nm = ctx.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 		t = t.replace(new RegExp(`\\b${nm}\\b`, 'g'), 'this')
+		// "Grishnakh" on Grishnákh
+		const flat = nm.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+		if (flat !== nm) t = t.replace(new RegExp(`\\b${flat}\\b(?!'s [A-Z])`, 'g'), 'this')
 	}
 	t = t.replace(/^then,?\s+/i, '').replace(/^you may\s+/i, '')
 	for (const [re, fn] of STEP_RE) {
@@ -710,7 +736,7 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 		if (then && then.every((s) => s.s !== 'manual')) return [{ s: 'if', cond: cond[1], then }]
 	}
 	// "A and B" with two simple verbs
-	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|sack|set|immediately end|end the|it |that |this |each |attach) ?(.+)$/i.exec(t)
+	const and = /^(.+?),? (?:and|then|and then) (draw|ready|heal|deal|raise|increase|add|exhaust|place|discard|reveal|return|remove|reduce|lower|put|attach|shuffle|engage|sack|set|immediately end|end the|it |that |this |each |attach) ?(.+)$/i.exec(t)
 	if (and) {
 		const a = parseSentence(and[1], ctx)
 		const b = parseSentence(`${and[2]} ${and[3]}`, ctx)

@@ -43,7 +43,7 @@ let depth = 0
 function* inForce(g: Game): Generator<{ src: number; r: Rule; uids?: number[] }> {
 	for (const l of g.lasting ?? []) yield { src: l.src, r: l.rule, uids: l.uids }
 	for (const i of Object.values(g.inst)) {
-		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A') || i.blank === g.round || (i.poison && midnight(g))) continue
+		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A') || i.blank === g.round || i.captive || (i.poison && midnight(g))) continue
 		const rs = rulesOf(sideDef(g, i.uid))
 		for (const r of rs) if (r.eff.length) yield { src: i.uid, r }
 	}
@@ -125,6 +125,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return Math.floor((g.players[youOf(g, src)]?.threat ?? 0) / 10)
 		case 'firstTens':
 			return Math.floor((first?.threat ?? 0) / 10)
+		case 'pursuit':
+			return g.pursuit ?? 0
+		case 'pursuitTens':
+			return Math.floor((g.pursuit ?? 0) / 10)
 		case 'attached': {
 			const at = c.host ? i?.attachedTo ?? on : on
 			return attachments(g, at).filter((a) => fit(g, src, { ...c.f, other: undefined }, a.uid)).length
@@ -282,6 +286,7 @@ export const traitGains = (g: Game, uid: number): string[] => [...on(g, uid, 'tr
 export const icons = (g: Game, uid: number): string[] => [...on(g, uid, 'icon')].map(({ e }) => (e.e === 'icon' ? e.sphere : ''))
 /** A card's abilities: printed, then gained ("While in the staging area, it gains: …"). */
 export function abilitiesOf(g: Game, uid: number): Ability[] {
+	if (g.inst[uid].captive) return []
 	const own = printedAbilities(sideDef(g, uid))
 	let more: Ability[] | null = null
 	for (const { e } of on(g, uid, 'text')) if (e.e === 'text') more = [...(more ?? []), ...abilities(e.text).filter((a) => a.kind !== 'passive')]

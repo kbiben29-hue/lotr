@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**41 of 272 jobs done. 1559 of 5229 cards (30%) need nothing more.**
+**42 of 272 jobs done. 1584 of 5229 cards (30%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (12/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (13/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -74,10 +74,10 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-the_ring_goes_south** ~~The Ring Goes South (The Lord of the Rings Standalone)~~
 - [x] **Q-journey_in_the_dark** ~~Journey in the Dark (The Lord of the Rings Standalone)~~
 - [x] **Q-breaking_of_the_fellowship** ~~Breaking of the Fellowship (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_urukhai** The Uruk-hai (The Lord of the Rings Standalone) · 39
-- [ ] **Q-helms_deep** Helm's Deep (The Lord of the Rings Standalone) · 24
-- [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 28
-- [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 36
+- [x] **Q-the_urukhai** ~~The Uruk-hai (The Lord of the Rings Standalone)~~
+- [ ] **Q-helms_deep** Helm's Deep (The Lord of the Rings Standalone) · 23
+- [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 27
+- [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 35
 - [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 23
 - [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 26
 - [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
@@ -175,8 +175,8 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_siege_of_cair_andros** The Siege of Cair Andros (Heirs of Númenor & Against the Shadow) · 29
 - [ ] **Q-the_stewards_fear** The Steward's Fear (Heirs of Númenor & Against the Shadow) · 39
 - [ ] **Q-the_druadan_forest** The Drúadan Forest (Heirs of Númenor & Against the Shadow) · 35
-- [ ] **Q-encounter_at_amon_din** Encounter at Amon Dîn (Heirs of Númenor & Against the Shadow) · 38
-- [ ] **Q-assault_on_osgiliath** Assault on Osgiliath (Heirs of Númenor & Against the Shadow) · 29
+- [ ] **Q-encounter_at_amon_din** Encounter at Amon Dîn (Heirs of Númenor & Against the Shadow) · 37
+- [ ] **Q-assault_on_osgiliath** Assault on Osgiliath (Heirs of Númenor & Against the Shadow) · 28
 - [ ] **Q-the_blood_of_gondor** The Blood of Gondor (Heirs of Númenor & Against the Shadow) · 44
 - [ ] **Q-the_morgul_vale** The Morgul Vale (Heirs of Númenor & Against the Shadow) · 21
 - [ ] **Q-fords_of_isen** Fords of Isen (The Voice of Isengard & The Ring-maker) · 26
@@ -191,7 +191,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-intruders_in_chetwood** Intruders in Chetwood (The Lost Realm & Angmar Awakened) · 30
 - [ ] **Q-the_weather_hills** The Weather Hills (The Lost Realm & Angmar Awakened) · 24
 - [ ] **Q-deadmens_dike** Deadmen's Dike (The Lost Realm & Angmar Awakened) · 28
-- [ ] **Q-the_wastes_of_eriador** The Wastes of Eriador (The Lost Realm & Angmar Awakened) · 30
+- [ ] **Q-the_wastes_of_eriador** The Wastes of Eriador (The Lost Realm & Angmar Awakened) · 29
 - [ ] **Q-escape_from_mount_gram** Escape from Mount Gram (The Lost Realm & Angmar Awakened) · 48
 - [ ] **Q-across_the_ettenmoors** Across the Ettenmoors (The Lost Realm & Angmar Awakened) · 48
 - [ ] **Q-the_treachery_of_rhudaur** The Treachery of Rhudaur (The Lost Realm & Angmar Awakened) · 41
@@ -199,7 +199,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_dread_realm** The Dread Realm (The Lost Realm & Angmar Awakened) · 39
 - [ ] **Q-voyage_across_belegaer** Voyage Across Belegaer (The Grey Havens & Dream-chaser) · 83
 - [ ] **Q-the_fate_of_numenor** The Fate of Númenor (The Grey Havens & Dream-chaser) · 78
-- [ ] **Q-raid_on_the_grey_havens** Raid on the Grey Havens (The Grey Havens & Dream-chaser) · 60
+- [ ] **Q-raid_on_the_grey_havens** Raid on the Grey Havens (The Grey Havens & Dream-chaser) · 61
 - [ ] **Q-flight_of_the_stormcaller** Flight of the Stormcaller (The Grey Havens & Dream-chaser) · 61
 - [ ] **Q-the_thing_in_the_depths** The Thing in the Depths (The Grey Havens & Dream-chaser) · 41
 - [ ] **Q-temple_of_the_deceived** Temple of the Deceived (The Grey Havens & Dream-chaser) · 58
@@ -224,7 +224,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_ghost_of_framsburg** The Ghost of Framsburg (The Wilds of Rhovanion & Ered Mithrin) · 28
 - [ ] **Q-mount_gundabad** Mount Gundabad (The Wilds of Rhovanion & Ered Mithrin) · 53
 - [ ] **Q-the_fate_of_wilderland** The Fate of Wilderland (The Wilds of Rhovanion & Ered Mithrin) · 11
-- [ ] **Q-the_river_running** The River Running (A Shadow in the East & The Vengeance of Mordor) · 19
+- [ ] **Q-the_river_running** The River Running (A Shadow in the East & The Vengeance of Mordor) · 18
 - [ ] **Q-danger_in_dorwinian** Danger in Dorwinian (A Shadow in the East & The Vengeance of Mordor) · 33
 - [ ] **Q-temple_of_doom** Temple of Doom (A Shadow in the East & The Vengeance of Mordor) · 36
 - [ ] **Q-wrath_and_ruin** Wrath and Ruin (A Shadow in the East & The Vengeance of Mordor) · 22
@@ -239,12 +239,12 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_caves_of_nibindum_2** The Caves of Nibin-Dûm (The Dark of Mirkwood) · 1
 - [ ] **Q-the_massing_at_osgiliath** The Massing at Osgiliath (Print on Demand) · 29
 - [ ] **Q-the_battle_of_laketown** The Battle of Lake-town (Print on Demand) · 35
-- [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 37
+- [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 36
 - [ ] **Q-the_old_forest** The Old Forest (Print on Demand) · 27
 - [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 29
 - [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 56
 - [ ] **Q-murder_at_the_prancing_pony** Murder at the Prancing Pony (Print on Demand) · 34
-- [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 24
+- [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 25
 - [ ] **Q-epic_the_siege_of_annuminas** Epic The Siege of Annúminas (Print on Demand) · 23
 - [ ] **Q-attack_on_dol_guldur** Attack on Dol Guldur (Print on Demand) · 58
 - [ ] **Q-the_wizards_quest** The Wizard's Quest (Print on Demand) · 71
@@ -253,7 +253,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-escape_from_khazaddum** Escape from Khazad-dûm (Print on Demand) · 62
 - [ ] **Q-the_hunt_for_the_dreadnaught** The Hunt for the Dreadnaught (Print on Demand) · 89
 - [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
-- [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 29
+- [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 28
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39
 - [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 50
 - [ ] **Q-alep_fire_on_the_eastemnet** Fire on the Eastemnet (ALeP - Children of Eorl & Oaths of the Rohirrim) · 31

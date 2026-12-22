@@ -410,6 +410,13 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 								<Icon k="threat" /> <b>{qt.threat}</b>
 							</span>
 						</div>
+						{g.pursuit != null && (
+							<div className="meter" title="The pursuit value: at 30 or more at the end of the refresh phase the players lose">
+								<span>
+									👣 <b>{g.pursuit}</b> / 30
+								</span>
+							</div>
+						)}
 						{blocked && <div className="blocked">⛔ {blocked}</div>}
 					</div>
 					<div className="active-spot" data-drop="play">

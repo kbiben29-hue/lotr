@@ -31,6 +31,9 @@ export const plain = (t?: string) =>
 		.replace(/\bdestoys\b/g, 'destroys')
 		.replace(/"when revealed' effect/gi, "'when revealed' effect")
 		.replace(/^Cannot have attachments or be optionally engaged, While (.+?) is in the staging area it gains, "Forced" AFter a player plays an ally, he must /, 'Cannot have attachments. Cannot be optionally engaged. While $1 is in the staging area, it gains: "Forced: After a player plays an ally, that player must ')
+		// a card name with its own exclamation mark isn't the end of a sentence
+		.replace(/To Isengard!(?= (?:to|and)\b)/g, 'To Isengard')
+		.replace(/To Isengard!/g, 'To Isengard.')
 		.trim()
 
 const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour)\.\s*/i

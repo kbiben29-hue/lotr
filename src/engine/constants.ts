@@ -14,7 +14,7 @@ export interface Amount {
 	plus?: Amount
 }
 export type Count =
-	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' }
+	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' | 'pursuit' | 'pursuitTens' }
 	/** About what the effect just touched: "that enemy's [threat]", "the discarded card's cost". */
 	| { o: 'that'; stat: StatKey | 'cost'; of?: 'attacker'; printed?: boolean }
 	| { o: 'found'; stat: StatKey | 'cost' }
@@ -168,6 +168,9 @@ export function count(s0: string): Count | null {
 	if (/^cards? in the first player's hand$/i.test(s)) return { o: 'firstHand' }
 	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
 	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
+	if (/^the pursuit value$/i.test(s)) return { o: 'pursuit' }
+	if (/^the tens digit of the pursuit value$/i.test(s)) return { o: 'pursuitTens' }
+	if (/^the discarded card's cost$/i.test(s)) return { o: 'binnedCost' }
 	if (/^the tens digit of the first player's threat$/i.test(s)) return { o: 'firstTens' }
 	if (/^that hero's threat cost$/i.test(s)) return { o: 'lost' }
 	if (/^the cost of the discarded card$/i.test(s)) return { o: 'binnedCost' }
@@ -285,6 +288,7 @@ export function condition(s0: string): C[] | null {
 	if (/^(?:(?:~|he|it|she) is )?free of encounters$/i.test(s)) return [{ x: { c: 'free' } }]
 	if ((m = /^there is no active location$/i.exec(s))) return [{ x: { c: 'noActive' } }]
 	if ((m = /^your threat is (?:less than (\d+)|(\d+) or (less|lower|higher|greater|more))$/i.exec(s))) return [{ x: { c: 'threat', who: 'you', op: m[1] || /less|lower/.test(m[3]) ? '<=' : '>=', n: m[1] ? Number(m[1]) - 1 : Number(m[2]) } }]
+	if ((m = /^the pursuit value is (\d+) or (?:higher|greater|more)$/i.exec(s))) return [{ x: { c: 'count', of: { o: 'pursuit' }, op: '>=', n: Number(m[1]) } }]
 	if ((m = /^the defending player's threat is (\d+) or (?:higher|greater|more)$/i.exec(s))) return [{ x: { c: 'threat', who: 'defending', op: '>=', n: Number(m[1]) } }]
 	if ((m = /^(.+?'s (?:printed )?\[\w+\]) is (less|greater|higher|more) than (.+?'s (?:printed )?\[\w+\])$/i.exec(s))) {
 		const [a, b] = [count(m[1]), count(m[3])]

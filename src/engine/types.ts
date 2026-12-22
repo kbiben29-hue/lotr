@@ -61,6 +61,8 @@ export interface Inst {
 	ko?: boolean
 	/** "Treat its printed text box as if it were blank": the round it is blank for. */
 	blank?: number
+	/** The Uruk-hai: a Captive, under To Isengard! or held by Grishnákh (zone 'attached'): nobody's hero, its text is blank. */
+	captive?: boolean
 }
 
 export interface Player {
@@ -125,7 +127,7 @@ export interface Job {
 	alt?: Step[]
 }
 export type SysJob =
-	| { k: 'reveal'; player: number }
+	| { k: 'reveal'; player: number; /** …and it engages that player. */ engage?: boolean }
 	| { k: 'questResolve'; done?: boolean }
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
@@ -162,7 +164,7 @@ export type Prompt =
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
-	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** What the card is for; one has to be picked. */ must?: string }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** What the card is for; one has to be picked. */ must?: string; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }
@@ -261,6 +263,13 @@ export interface Game {
 	stage: number
 	/** Flight to the Ford: the Ring-bearer's life (An Evil Wound). */
 	life?: number
+	/** The Uruk-hai: how far ahead the Orcs are. */
+	pursuit?: number
+	/** Progress placed on the current quest in this round, and the most it can get in that round (Unseen Barrier). */
+	questGot?: { round: number; n: number }
+	questCap?: { round: number; n: number }
+	/** Players whose engaged enemies add their [threat] to the staging area in that round (Fighting Uruk-hai). */
+	engagedThreat?: { round: number; players: number[] }
 }
 
 export type Intent =

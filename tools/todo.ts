@@ -162,6 +162,12 @@ for (const re of [
 	/^during the quest phase, reveal 1 additional encounter card for each player in the game\.?$/i,
 	/^when this stage is defeated, the players win the game\.?$/i,
 	/^while ~ is in play, the players cannot win the game\.?$/i,
+	// The Uruk-hai: Inst.captive (matches(), inForce(), abilitiesOf(), immuneTo(), settle()), shuns()
+	/^treat each captive's text box as blank\.?$/i,
+	/^captive heroes are in play but are not under any player's control\.?$/i,
+	/^if there are no captives in play, the players lose the game\.?$/i,
+	/^each captive is immune to player card effects\.?$/i,
+	/^allies cannot be declared as attackers or defenders against \w+\.?$/i,
 	/^if frodo's choice is not in play, any time players would place progress on this quest/i,
 ]) LIVE_TEXT.push([re, () => true])
 

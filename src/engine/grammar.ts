@@ -20,6 +20,7 @@ function toYou(s: string): string {
 	return s
 		.replace(/^(?:must|may) /i, '')
 		.replace(/^(\w+?)(?:es|s)\b/i, (m, v) => VERB3[m.toLowerCase()] ?? v)
+		.replace(/, (reveals) it, and /gi, ', reveal it, and ')
 		.replace(/ and (\w+s)\b/gi, (m, v) => (VERB3[v.toLowerCase()] ? ` and ${VERB3[v.toLowerCase()]}` : m))
 		.replace(/\b(?:he or she|he|she|they|that player) (?:controls?|owns?)\b/gi, 'you control')
 		.replace(/\b(?:controlled by|under the control of) that player\b/gi, 'you control')
@@ -142,6 +143,8 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 		const s = lasting(forThis[1], 'phase', ctx)
 		if (s) return s
 	}
+	// "gets +X [threat] until the end of the round, where X is …"
+	if ((m = /^(.+?) until the end of the (phase|round), (where X is .+)$/i.exec(t))) return again(`Until the end of the ${m[2]}, ${m[1]}, ${m[3]}`)
 	// who does it
 	for (const [re, who] of WHO) {
 		if (!(m = re.exec(t))) continue
@@ -302,6 +305,9 @@ function imperative(t0: string, ctx: Ctx, again: (t: string) => Step[] | null): 
 	// ── Flight to the Ford: the Ring-bearer's life, the burden deck ──
 	if ((m = new RegExp(`^set the ring-bearer'?s life (?:at|to) ${NW}$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'life', n: k, set: true })
 	if ((m = new RegExp(`^reduce the ring-bearer'?s life by ${NW}$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'life', n: neg(k, true) })
+	// ── The Uruk-hai: the pursuit value ──
+	if ((m = new RegExp(`^set the pursuit value (?:at|to) ${NW}$`, 'i').exec(t)) && (k = val(m[1])) != null) return one({ s: 'pursuit', n: k, set: true })
+	if ((m = new RegExp(`^(increase|raise|reduce|lower) the pursuit value by ${NW}$`, 'i').exec(t)) && (k = val(m[2])) != null) return one({ s: 'pursuit', n: neg(k, /^(reduce|lower)/i.test(m[1])) })
 	if (/^shuffle the top card of the burden deck into the encounter deck$/i.test(t)) return one({ s: 'burden', to: 'shuffle' })
 	if (/^(?:place|put) the top card of the burden deck (?:on|onto|on top of) the encounter deck$/i.test(t)) return one({ s: 'burden', to: 'top' })
 	if (/^reveal the top card of the burden deck(?:,? and resolve (?:that|the|it)(?: card)? as if it (?:were|was) just revealed from the encounter deck)?$/i.test(t)) return one({ s: 'burden', to: 'reveal' })
@@ -326,10 +332,10 @@ function imperative(t0: string, ctx: Ctx, again: (t: string) => Step[] | null): 
 		to = nm.toLowerCase() === ctx.name.toLowerCase().replace(/^the /, '') || /^(this|~)/i.test(nm) ? { r: 'self' } : R(nm)
 		return to && one({ s: 'blank', to })
 	}
-	if ((m = /^(?:the first player )?search the encounter deck(,? (?:and|or) (?:the )?(?:encounter )?discard pile)?,? for (.+?),? and (add (?:it|them|him|her) to the staging area|(?:put|bring) (?:it|him|her) into play,? engaged with (?:the first player|you|him|that player)|put (?:it|them) into the staging area|put it into play(?: in the staging area)?|put it into play engaged with you|reveal it|make it the active location|reveal it,? and add it to the staging area)$/i.exec(t))) {
+	if ((m = /^(?:the first player )?search the encounter deck(,? (?:and|or) (?:the )?(?:encounter )?discard pile)?,? for (.+?)(?:,? and |, (?=reveal it))(add (?:it|them|him|her) to the staging area|(?:put|bring) (?:it|him|her) into play,? engaged with (?:the first player|you|him|that player)|put (?:it|them) into the staging area|put it into play(?: in the staging area)?|(?:reveal it,? and )?put it into play engaged with you|reveal it|make it the active location|reveal it,? and add it to the staging area)$/i.exec(t))) {
 		const f = what(m[2])
 		const dest = /engaged/i.test(m[3]) ? 'engaged' : /active/i.test(m[3]) ? 'active' : 'staging'
-		return f && one({ s: 'fetchEnc', f, discardToo: !!m[1], to: dest })
+		return f && one({ s: 'fetchEnc', f, discardToo: !!m[1], to: dest, ...(/reveal it/i.test(m[3]) ? { reveal: true } : {}) })
 	}
 	if ((m = /^search (?:the top (\d+|five|ten) cards of your deck|your deck)(?: and (?:your )?discard pile)? for (?:an?|1|any number of|up to \d+) (.+?)(?:,? and|\.) (?:(?:reveal it(?:,|, and| and) )?(?:add|put) (?:it|that card) (?:in)?to your hand|put it into play(?: under your control)?)$/i.exec(t)) && !/any number|up to/.test(t)) return one({ s: 'searchDeck', top: m[1] ? NUM[m[1].toLowerCase()] ?? Number(m[1]) : null, n: 1, what: m[2].replace(/ cards?$/i, ''), to: /hand$/i.test(t) ? 'hand' : 'play', who: 'you' })
 	if ((m = /^(?:put|return|adds?|the first player adds) the topmost (.+?) (?:card )?(?:in|from) the (?:encounter )?discard pile (?:to|into) (the staging area|play engaged with you)$/i.exec(t))) {

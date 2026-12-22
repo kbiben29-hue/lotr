@@ -84,6 +84,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   (`Inst.noKw`), `attachFar` / `g.waiting` (weapons for an enemy not in play yet), `anyOnce` (“Any player may trigger this response”: each is
   asked), `Job.lost` (what was discarded as the cost), `trample()` (excess damage), `g.moreReveals`, condition `cmp`; progress on the quest
   goes on Mines of Moria first (`addProgress()`). Tests: `moria.test.ts`.
+  The Uruk-hai: `g.pursuit` (`pursuit` step, count `pursuit` / `pursuitTens`), Captives = `Inst.captive` (zone `attached`, `ctl` null, under To Isengard!
+  or Grishnákh; text blank; `captive` step, `captives()`), `questCap` / `g.questGot` (Unseen Barrier), `engagedThreat` (Fighting Uruk-hai). “reveal it” in a
+  search (`fetchEnc.reveal`) really reveals the card; an “either … or …” with only one possible option takes it. Tests: `uruk-hai.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
