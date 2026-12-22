@@ -150,6 +150,9 @@ test('No Captive left: the players lose', () => {
 
 test('Unseen Barrier: 3 progress on the quest this round, however it comes', () => {
 	const g = start()
+	// (an active location would take progress first)
+	if (g.active != null) delete g.inst[g.active]
+	g.active = null
 	steps(g, body('Unseen Barrier'), 'Unseen Barrier')
 	steps(g, 'Place 2 progress on the current quest.', 'x')
 	steps(g, 'Place 2 progress on the current quest.', 'x')

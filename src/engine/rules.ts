@@ -76,6 +76,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.active != null && g.active !== src ? stat(g, g.active, 'threat') : 0
 		case 'activeDamage':
 			return [g.active, g.active2].reduce<number>((t, u) => t + (u != null ? g.inst[u]?.damage ?? 0 : 0), 0)
+		case 'activeProgress':
+			return [g.active, g.active2].reduce<number>((t, u) => t + (u != null ? g.inst[u]?.progress ?? 0 : 0), 0)
 		case 'res':
 			return (g.inst[on] ?? i)?.res ?? 0
 		case 'hostRes':
@@ -167,6 +169,10 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 			switch (x.c) {
 				case 'noActive':
 					return g.active == null
+				case 'idle':
+					return g.players.some((p, k) => !p.out && !Object.values(g.inst).some((i) => i.zone === 'engaged' && i.ctl === k))
+				case 'sieged':
+					return (g.lastQuest?.enemy ?? 0) > 0
 				case 'undefended':
 				case 'did':
 				case 'found':
@@ -289,7 +295,7 @@ export function abilitiesOf(g: Game, uid: number): Ability[] {
 	if (g.inst[uid].captive) return []
 	const own = printedAbilities(sideDef(g, uid))
 	let more: Ability[] | null = null
-	for (const { e } of on(g, uid, 'text')) if (e.e === 'text') more = [...(more ?? []), ...abilities(e.text).filter((a) => a.kind !== 'passive')]
+	for (const { e } of on(g, uid, 'text')) if (e.e === 'text') more = [...(more ?? []), ...abilities(e.text.replace(/~/g, sideDef(g, uid).name)).filter((a) => a.kind !== 'passive')]
 	return more ? [...own, ...more] : own
 }
 /** Is this forbidden for a card right now? */

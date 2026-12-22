@@ -230,7 +230,13 @@ export function draw(g: Game, p: number, k = 1, why = 'draws') {
 	const P = g.players[p]
 	let got = 0
 	for (let i = 0; i < k && P.deck.length; i++) {
-		P.hand.push(P.deck.shift()!)
+		const id = P.deck.shift()!
+		// Poisoned Counsels: "After you draw this card, discard all other cards in your hand."
+		if (/After you draw this card, discard all other cards in your hand/i.test(plain(card(id).text))) {
+			P.discard.push(...P.hand.splice(0))
+			log(g, `☠ ${pname(g, p)} draws ${card(id).name} and discards all other cards in hand.`)
+		}
+		P.hand.push(id)
 		got++
 	}
 	if (!got) return
@@ -929,7 +935,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'progress': {
 			const us = refs(g, s.to, job, key, 'place progress on')
 			if (!us) return 'wait'
-			for (const u of us) addProgress(g, u, s.n)
+			for (const u of us) if (s.to.r === 'quest' && !s.bypass) onQuest(g, s.n, false)
+			else addProgress(g, u, s.n)
 			return 'ok'
 		}
 		case 'unprogress': {
@@ -1156,7 +1163,21 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		}
 		case 'addNamed': {
-			const id = takeNamed(g, s.name)
+			// "Make Helm's Gate the active location": the one that was just put in the staging area
+			const here = s.to === 'active' ? staging(g).find((i) => isLocation(g, i.uid) && bareName(nameOf(g, i.uid)) === bareName(s.name)) : undefined
+			if (here) {
+				if (g.active != null) toStaging(g, g.active)
+				here.zone = 'active'
+				g.active = here.uid
+				log(g, `${nameOf(g, here.uid)} is the active location.`)
+				fire(g, { k: 'active', uid: here.uid })
+				return 'ok'
+			}
+			let id = takeNamed(g, s.name)
+			if (!id && s.vp) {
+				const k = g.victory.findIndex((x) => bareName(card(x).name) === bareName(s.name))
+				if (k >= 0) id = g.victory.splice(k, 1)[0]
+			}
 			if (!id) {
 				// (nothing to say when it's there already, or beaten)
 				if (![...Object.values(g.inst).map((i) => i.id), ...g.victory].some((x) => bareName(card(x).name) === bareName(s.name))) log(g, `(${s.name} not found.)`)
@@ -1929,10 +1950,32 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'putFromHand': {
 			const k2 = `${key}:got`
-			const can = g.players[job.player].hand.filter((id) => R.printed(card(id), s.f))
+			const mine = heroes(g, job.player).map((h) => sideDef(g, h.uid).sphere)
+			const can = g.players[job.player].hand.filter((id) => R.printed(card(id), s.f) && (!s.ownSphere || mine.includes(card(id).sphere)))
 			if (job.picks[k2] || !can.length) return 'ok'
-			g.queue.push({ kind: 'search', player: job.player, title: `${job.title}: put a card into play from your hand`, cards: can, from: 'hand', pick: 1, to: 'play', key: k2, rest: 'keep' })
+			g.queue.push({ kind: 'search', player: job.player, title: `${job.title}: put a card into play from your hand`, cards: can, from: 'hand', pick: 1, to: 'play', key: k2, rest: 'keep', ...(s.ownSphere ? { must: 'to put into play' } : {}) })
 			return 'wait'
+		}
+		case 'helm': {
+			if (s.do === 'noAttacks') {
+				g.noAttacks = g.round
+				log(g, 'Players cannot declare attacks this round.')
+				return 'ok'
+			}
+			// DragnCards lays every copy in the staging area
+			const all = staging(g).filter((i) => bareName(nameOf(g, i.uid)) === bareName(s.name))
+			for (const i of all) removeInst(g, i.uid, 'gone')
+			const each = all.slice(0, active(g).length).map((i) => i.id)
+			if (s.do === 'aside') (g.piles['Set aside'] ??= []).push(...each)
+			else if (s.do === 'intoDecks')
+				active(g).forEach((p, k) => {
+					if (!each[k]) return
+					g.players[p].deck = shuffle([...g.players[p].deck, each[k]], g.rng)
+					log(g, `${pname(g, p)} shuffles ${s.name} into the deck.`)
+				})
+			// stage 1B never happens: drop what it was about to do
+			else g.jobs = g.jobs.filter((j) => j === job || j.src == null || j.src !== g.quest)
+			return 'ok'
 		}
 		case 'shuffleSelf': {
 			if (job.src != null && g.inst[job.src]) removeInst(g, job.src, s.top ? 'encTop' : 'deckShuffle')
@@ -2878,6 +2921,33 @@ function addProgress(g: Game, uid: number, k: number, quest = false) {
 	log(g, `${k} progress on ${nameOf(g, uid)}.`)
 	fire(g, { k: 'progress', uid, quest, was: i.progress - k, now: i.progress })
 }
+/** Defense (Helm's Deep): the encounter deck quests against the players. */
+export const isDefense = (g: Game) => {
+	const q = g.current ?? g.quest
+	return q != null && !!g.inst[q] && hasKw(g, q, 'Defense')
+}
+/** Progress for the current quest: the active location comes first. Returns what reached the quest. */
+function onQuest(g: Game, k: number, questing: boolean): number {
+	let left = k
+	for (const a of actives(g).sort((x, y) => Number(lastInLine(g, x)) - Number(lastInLine(g, y)))) {
+		if (R.forbidden(g, 'progress', a)) {
+			log(g, `Progress can't be placed on ${nameOf(g, a)}.`)
+			continue
+		}
+		const put = Math.min(left, Math.max(0, (questPoints(g, a) ?? 0) - g.inst[a].progress))
+		addProgress(g, a, put, questing)
+		left -= put
+	}
+	const cur = g.current != null && g.inst[g.current] ? g.current : g.quest
+	if (left <= 0 || cur == null) return 0
+	if (questing && /any time players would place progress on this quest(?!, discard)/i.test(plain(sideDef(g, cur).text))) {
+		log(g, `${nameOf(g, cur)}: progress can't be placed this way (see the quest card).`)
+		return 0
+	}
+	const was = g.inst[cur].progress
+	addProgress(g, cur, left, questing)
+	return (g.inst[cur]?.progress ?? was) - was
+}
 /** The Uruk-hai: the pursuit value (this stage's quest points) is down to 0. */
 const caught = (g: Game, uid: number) => g.pursuit === 0 && /X is the pursuit value/i.test(plain(sideDef(g, uid).text))
 /** Quest points needed (null = can't be explored / defeated by progress). */
@@ -3006,6 +3076,7 @@ function defeatStage(g: Game) {
 	const d = sideDef(g, q.uid)
 	const t = plain(d.text)
 	log(g, `✔ Quest stage ${g.stage} (${d.name}) is defeated.`)
+	if (/If this stage is defeated, the players lose the game/i.test(t)) return endGame(g, false, `${d.name} is complete.`)
 	const after = collect(g, { k: 'stageDone', uid: q.uid })
 	if (/(?:have|has) won the game|win the game|players win/i.test(t) && !/cannot defeat this stage unless/i.test(t) && /defeat this stage|this stage is defeated/i.test(t)) return endGame(g, true, `${d.name} is complete.`)
 	if (!g.questDeck.length) return endGame(g, true, `${d.name} — the last stage — is complete.`)
@@ -3217,7 +3288,7 @@ function phaseBody(g: Game, p: Phase) {
 			return
 		}
 		case 'combat':
-			if (actives(g).some((u) => /While .+? is the active location, skip the combat phase/i.test(plain(sideDef(g, u).text)))) {
+			if (questSays(g, /Skip the (?:quest phase and )?combat phase/i) || actives(g).some((u) => /While .+? is the active location, (?:it gains: "?)?skip the combat phase/i.test(plain(sideDef(g, u).text)))) {
 				log(g, 'The combat phase is skipped.')
 				g.jobs.push(sys({ k: 'phase', to: 'refresh' }))
 				return
@@ -3272,29 +3343,21 @@ function sysJob(g: Game, k: SysJob) {
 				after.push(...collect(g, { k: result > 0 ? 'questOk' : 'questFail' }))
 				for (const i of Object.values(g.inst)) if (i.committed && isCharacter(g, i.uid)) after.push(...collect(g, { k: 'quested', uid: i.uid, ok: result > 0 }))
 			}
-			if (result > 0) {
-				let left = result
-				for (const a of actives(g).sort((x, y) => Number(lastInLine(g, x)) - Number(lastInLine(g, y)))) {
-					if (R.forbidden(g, 'progress', a)) {
-						log(g, `Progress can't be placed on ${nameOf(g, a)}.`)
-						continue
-					}
-					const qp = questPoints(g, a) ?? 0
-					const put = Math.min(left, Math.max(0, qp - g.inst[a].progress))
-					addProgress(g, a, put, true)
-					left -= put
-				}
-				const cur = g.current != null && g.inst[g.current] ? g.current : g.quest
-				if (left > 0 && cur != null) {
-					const blocked = /any time players would place progress on this quest(?!, discard)/i.test(plain(sideDef(g, cur).text))
-					if (blocked) log(g, `${nameOf(g, cur)}: progress can't be placed this way (see the quest card).`)
-					else addProgress(g, cur, left, true)
-				}
+			const defense = isDefense(g)
+			if (defense) {
+				// Defense: the encounter deck is the one that makes progress; nobody's threat goes up
+				if (result < 0) {
+					log(g, `✖ The players quest unsuccessfully: the enemy makes ${-result} progress.`)
+					g.lastQuest.enemy = onQuest(g, -result, true)
+				} else log(g, `✔ The defense holds${result ? ': the players quest successfully' : ''}. No progress is made.`)
+			} else if (result > 0) {
+				onQuest(g, result, true)
 				log(g, '✔ The players quest successfully.')
 			} else if (result < 0) {
 				log(g, '✖ The players quest unsuccessfully.')
 				for (const q of active(g)) raiseThreat(g, q, -result, 'failed quest')
 			} else log(g, 'No progress and no threat.')
+			after.push(...collect(g, { k: 'questDone' }))
 			for (const i of Object.values(g.inst)) i.committed = false
 			g.jobs.push(...after, sys({ k: 'phase', to: 'travel' }))
 			return
@@ -3330,6 +3393,8 @@ function sysJob(g: Game, k: SysJob) {
 				}
 			let arch = g.archery ?? 0
 			for (const i of [...staging(g), ...Object.values(g.inst).filter((x) => x.zone === 'engaged' && active(g).includes(x.ctl!))]) arch += kwNum(g, i.uid, 'Archery')
+			// The Hornburg
+			if (actives(g).some((u) => /While .+? is the active location, reduce the archery total by 1 for each player in the game/i.test(plain(sideDef(g, u).text)))) arch -= alive(g).length
 			if (arch > 0) {
 				log(g, `🏹 Archery ${arch}.`)
 				const opts = Object.values(g.inst)
@@ -3410,6 +3475,10 @@ function sysJob(g: Game, k: SysJob) {
 		}
 		case 'playerAttacks': {
 			if (g.players[k.player]?.out) return
+			if (g.noAttacks === g.round) {
+				log(g, `${pname(g, k.player)} cannot declare attacks this round.`)
+				return
+			}
 			g.combat = { player: k.player, enemies: [], stage: 'player' }
 			const opts = attackable(g, k.player)
 			if (opts.length && characters(g, k.player).some((c) => !c.exhausted)) g.queue.push({ kind: 'attack', player: k.player, options: opts })
@@ -4268,7 +4337,11 @@ export function questTotals(g: Game) {
 	let will = 0
 	for (const i of Object.values(g.inst)) if (i.committed && isCharacter(g, i.uid)) will += stat(g, i.uid, s)
 	let threat = (g.stagingBonus ?? 0) + (g.stagingDamage ?? 0) * actives(g).reduce((t, u) => t + g.inst[u].damage, 0)
-	for (const i of staging(g)) threat += stat(g, i.uid, 'threat')
+	for (const i of staging(g)) {
+		threat += stat(g, i.uid, 'threat')
+		// The Defense of Helm's Deep
+		if (i.res && /Add 1 to the total \[threat\] in the staging area for each resource token here/i.test(plain(sideDef(g, i.uid).text))) threat += i.res
+	}
 	if (g.engagedThreat?.round === g.round) for (const i of inZone(g, 'engaged')) if (g.engagedThreat.players.includes(i.ctl!)) threat += stat(g, i.uid, 'threat')
 	return { will, threat }
 }

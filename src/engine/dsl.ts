@@ -121,7 +121,8 @@ export type Step =
 	| { s: 'ready'; to: Ref }
 	| { s: 'exhaust'; to: Ref; alt?: number }
 	| { s: 'mod'; to: Ref; stat: Stat; n: Amt; until: 'phase' | 'round' | 'game'; alt?: Amt }
-	| { s: 'progress'; to: Ref; n: Amt }
+	/** `bypass`: straight on the quest; otherwise the active location comes first. */
+	| { s: 'progress'; to: Ref; n: Amt; bypass?: boolean }
 	| { s: 'unprogress'; to: Ref; n: Amt | 'all' }
 	| { s: 'discard'; to: Ref; gone?: boolean }
 	| { s: 'toHand'; to: Ref }
@@ -138,7 +139,7 @@ export type Step =
 	| { s: 'toStaging'; to: Ref }
 	| { s: 'engage'; to: Ref; who: Who }
 	| { s: 'attachSelf'; to: Ref; text?: string; /** "Limit 1 per hero": not onto one that has a copy already. */ limit?: boolean }
-	| { s: 'addNamed'; name: string; to: 'staging' | 'active' | 'hand' }
+	| { s: 'addNamed'; name: string; to: 'staging' | 'active' | 'hand'; /** Search the victory display too. */ vp?: boolean }
 	| { s: 'searchDeck'; top: number | null; n: number; what: string; to: 'hand' | 'play'; who: Who }
 	| { s: 'searchEnc'; what: string; to: 'staging'; who: Who; discardToo: boolean }
 	| { s: 'extraAttack'; who?: 'you' }
@@ -217,7 +218,10 @@ export type Step =
 	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
 	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean; /** "reveal it": its "When Revealed" effects happen. */ reveal?: boolean }
-	| { s: 'putFromHand'; f: Filter }
+	/** `ownSphere`: it must match the sphere of a hero you control (and you have to, if able). */
+	| { s: 'putFromHand'; f: Filter; ownSphere?: boolean }
+	/** Helm's Deep: `aside` one copy per player (the rest leaves the game), `intoDecks` one copy into each deck, `bypass` stage 1B, `noAttacks` this round. */
+	| { s: 'helm'; do: 'aside' | 'intoDecks' | 'bypass' | 'noAttacks'; name: string }
 	| { s: 'assign'; n: Amt; f: Filter }
 	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
 	| { s: 'move'; what: 'res' | 'damage' | 'progress'; from: Ref; to: Ref; n: Amt }
@@ -864,6 +868,29 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return []
 	}
 	if (/^The first player must choose to answer the riddle on this card\.?$/i.test(s)) return [{ s: 'asRiddle' }]
+	// "Place 3 progress on the current quest (bypassing any active location)."
+	if (/\(bypassing any active locations?\)/i.test(s)) {
+		const t = s.replace(/\s*\(bypassing any active locations?\)/i, '')
+		const a = special(t, out, ctx) ?? parseSentence(t, ctx) ?? parseSentence(t[0].toUpperCase() + t.slice(1), ctx)
+		if (!a) return null
+		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
+		return a
+	}
+	// Helm's Deep
+	if ((m = /^Each player sets 1 copy of (.+?) aside, out of play\.?$/i.exec(s))) return [{ s: 'helm', do: 'aside', name: m[1] }]
+	if ((m = /^Then, the players must choose: either each player shuffles 1 copy of (.+?) into his deck, or advance to stage 2A\.?$/i.exec(s.replace(/\s*\(bypassing stage 1B\)/i, ''))))
+		return [{ s: 'options', labels: [`each player shuffles 1 copy of ${m[1]} into his deck`, 'advance to stage 2A (bypassing stage 1B)'], opts: [[{ s: 'helm', do: 'intoDecks', name: m[1] }], [{ s: 'helm', do: 'bypass', name: m[1] }, { s: 'advance', n: 2 }]] }]
+	if (/^Each player chooses 1 ally in his hand that matches the sphere of a hero he controls and puts it into play under his control\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'putFromHand', f: { type: 'ally' }, ownSphere: true }] }]
+	// phaseBody() reads these two from the quest card; so does defeatStage()
+	if (/^Skip the quest phase and combat phase\.?$/i.test(s) || /^If this stage is defeated, the players lose the game\.?$/i.test(s)) return []
+	if ((m = /^Search the encounter deck, discard pile, and victory display for (.+?) and add it to the staging area\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'addNamed', name: m[1], to: 'staging', vp: true }]
+	if ((m = /^(Make .+? the active location), returning any previous active location to the staging area\.?$/i.exec(s))) return parseSentence(`${m[1]}.`, ctx)
+	if (/^until the end of the round, players cannot declare attacks\.?$/i.test(s)) return [{ s: 'helm', do: 'noAttacks', name: '' }]
+	if (/^Until the end of the round, treat each character's text box as (?:if )?it was blank(?: \(except for Traits\))?\.?$/i.test(s)) return [{ s: 'blank', to: { r: 'each', f: { type: 'character' } } }]
+	if ((m = /^If there are (\d+) resource tokens here, add (.+?) to the victory display and advance to stage (\d)A\.?$/i.exec(s))) {
+		const a = parseSentence('Add this card to the victory display.', ctx)
+		return a && [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'res' }, op: '>=', n: Number(m[1]) } }], then: [...a, { s: 'advance', n: Number(m[3]) }] }]
+	}
 	// Flight to the Ford
 	if ((m = /^(?:then,? )?reduce (.+?)(?:'s|s'?) \[willpower\], \[attack\],? and \[defense\] to 0 until the end of the round\.?$/i.exec(s))) {
 		const to = refOf(m[1], ctx)

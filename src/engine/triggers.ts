@@ -12,7 +12,8 @@ export type Ev =
 	| { k: 'time'; at: 'start' | 'end'; of: TimeOf }
 	| { k: 'commit'; uid: number }
 	| { k: 'commitDone'; player: number | null }
-	| { k: 'questOk' | 'questFail' }
+	/** 'questDone': after the quest resolves, whoever won. */
+	| { k: 'questOk' | 'questFail' | 'questDone' }
 	/** A character that was committed when the quest resolved. */
 	| { k: 'quested'; uid: number; ok: boolean }
 	| { k: 'progress'; uid: number; quest: boolean; was?: number; now?: number }
@@ -108,6 +109,7 @@ const T: [RegExp, Make][] = [
 	[/^(?:the )?(?:characters (?:are|have been) committed to (?:the )?quest|committing characters to (?:the|a) quest(?: here)?|the players (?:have )?commit(?:ted)? characters to the quest)$/, () => [{ k: 'commitDone', p: 'first' }]],
 	[/^(you|a player|the first player) commits? (?:any number of )?characters to (?:the|a) quest$/, (m) => [{ k: 'commitDone', p: playerOf(m[1]) }]],
 	[/^(?:(?:the players|you) quest|questing) (un)?successfully(?: here| at this stage| this phase)?$/, (m) => [{ k: m[1] ? 'questFail' : 'questOk' }]],
+	[/^resolving the quest$/, () => [{ k: 'questDone' }]],
 	[/^(.+?) quests (un)?successfully$/, (m) => [{ k: 'quested', who: W(m[1]), ok: !m[2] }]],
 	[/^resolving a quest to which (.+?) was committed$/, (m) => [{ k: 'quested', who: W(m[1]) }]],
 	[/^placing (?:any (?:number|amount) of |1 or more )?progress(?: tokens?)?(?: on)? (.+?)(?: (?:from|as the result of) questing successfully)?$/, (m) => [{ k: 'progress', who: W(m[1]), quest: /questing/.test(m[0]) || undefined }]],

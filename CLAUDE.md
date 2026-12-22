@@ -87,6 +87,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   The Uruk-hai: `g.pursuit` (`pursuit` step, count `pursuit` / `pursuitTens`), Captives = `Inst.captive` (zone `attached`, `ctl` null, under To Isengard!
   or Grishnákh; text blank; `captive` step, `captives()`), `questCap` / `g.questGot` (Unseen Barrier), `engagedThreat` (Fighting Uruk-hai). “reveal it” in a
   search (`fetchEnc.reveal`) really reveals the card; an “either … or …” with only one possible option takes it. Tests: `uruk-hai.test.ts`.
+  Helm's Deep: `isDefense()` (Defense keyword: the encounter deck makes the progress, no threat raised; `lastQuest.enemy`), `onQuest()` = progress for the current
+  quest, active location first (every `progress` step on `{ r: 'quest' }` too, unless `bypass`: “(bypassing any active location)”), `helm` step (one copy per
+  player of a card laid in the staging area, bypass stage 1B, `g.noAttacks`), `questDone` event, conditions `idle` / `sieged`. Tests: `helms-deep.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

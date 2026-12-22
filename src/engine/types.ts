@@ -228,7 +228,8 @@ export interface Game {
 	engageSeq: number
 	ended?: { win: boolean; reason: string; score: number }
 	/** Willpower committed / threat totals at the last quest resolution. */
-	lastQuest?: { will: number; threat: number; result: number }
+	/** `enemy`: progress the encounter deck put on the stage by questing (Defense). */
+	lastQuest?: { will: number; threat: number; result: number; enemy?: number }
 	/** "Players cannot draw cards" and other sticky notes. */
 	notes?: string[]
 	/** "Raise the total [threat] in the staging area by N" until the end of the phase. */
@@ -253,6 +254,8 @@ export interface Game {
 	freeEngage?: boolean
 	/** The round in which the travel phase is skipped. */
 	noTravel?: number
+	/** The round in which players can't declare attacks (Postern Door). */
+	noAttacks?: number
 	/** Added to the archery total until the end of the round. */
 	archery?: number
 	/** The round in which Actions and Responses can't be triggered (Discord and Distrust). */

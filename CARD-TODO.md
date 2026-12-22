@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**42 of 272 jobs done. 1584 of 5229 cards (30%) need nothing more.**
+**43 of 272 jobs done. 1598 of 5229 cards (31%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (13/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (14/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -75,17 +75,17 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-journey_in_the_dark** ~~Journey in the Dark (The Lord of the Rings Standalone)~~
 - [x] **Q-breaking_of_the_fellowship** ~~Breaking of the Fellowship (The Lord of the Rings Standalone)~~
 - [x] **Q-the_urukhai** ~~The Uruk-hai (The Lord of the Rings Standalone)~~
-- [ ] **Q-helms_deep** Helm's Deep (The Lord of the Rings Standalone) · 23
+- [x] **Q-helms_deep** ~~Helm's Deep (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 27
 - [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 35
 - [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 23
 - [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 26
 - [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
 - [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 11
-- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 37
+- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 36
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 26
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 25
-- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 42
+- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 41
 - [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 1
 
 ## 4. The decks on the start screen (0/8)
@@ -164,12 +164,12 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-into_the_pit** Into the Pit (Khazad-dûm & Dwarrowdelf) · 33
 - [ ] **Q-the_seventh_level** The Seventh Level (Khazad-dûm & Dwarrowdelf) · 23
 - [ ] **Q-flight_from_moria** Flight from Moria (Khazad-dûm & Dwarrowdelf) · 58
-- [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 31
+- [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 29
 - [ ] **Q-road_to_rivendell** Road to Rivendell (Khazad-dûm & Dwarrowdelf) · 24
 - [ ] **Q-the_watcher_in_the_water** The Watcher in the Water (Khazad-dûm & Dwarrowdelf) · 26
 - [ ] **Q-the_long_dark** The Long Dark (Khazad-dûm & Dwarrowdelf) · 36
 - [ ] **Q-foundations_of_stone** Foundations of Stone (Khazad-dûm & Dwarrowdelf) · 55
-- [ ] **Q-shadow_and_flame** Shadow and Flame (Khazad-dûm & Dwarrowdelf) · 21
+- [ ] **Q-shadow_and_flame** Shadow and Flame (Khazad-dûm & Dwarrowdelf) · 20
 - [ ] **Q-peril_in_pelargir** Peril In Pelargir (Heirs of Númenor & Against the Shadow) · 36
 - [ ] **Q-into_ithilien** Into Ithilien (Heirs of Númenor & Against the Shadow) · 27
 - [ ] **Q-the_siege_of_cair_andros** The Siege of Cair Andros (Heirs of Númenor & Against the Shadow) · 29
@@ -249,7 +249,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-attack_on_dol_guldur** Attack on Dol Guldur (Print on Demand) · 58
 - [ ] **Q-the_wizards_quest** The Wizard's Quest (Print on Demand) · 71
 - [ ] **Q-the_woodland_realm** The Woodland Realm (Print on Demand) · 58
-- [ ] **Q-the_mines_of_moria** The Mines of Moria (Print on Demand) · 63
+- [ ] **Q-the_mines_of_moria** The Mines of Moria (Print on Demand) · 62
 - [ ] **Q-escape_from_khazaddum** Escape from Khazad-dûm (Print on Demand) · 62
 - [ ] **Q-the_hunt_for_the_dreadnaught** The Hunt for the Dreadnaught (Print on Demand) · 89
 - [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36

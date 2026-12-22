@@ -79,7 +79,7 @@ const RULES: Omit<Rule, 'id'>[] = [
 const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 
 // ───────── what the engine already does ─────────
-const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|toughness (\d+|x)|regenerate \d+|guarded.*)$/i
+const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
@@ -162,6 +162,11 @@ for (const re of [
 	/^during the quest phase, reveal 1 additional encounter card for each player in the game\.?$/i,
 	/^when this stage is defeated, the players win the game\.?$/i,
 	/^while ~ is in play, the players cannot win the game\.?$/i,
+	// Helm's Deep: phaseBody('combat' / 'quest'), defeatStage(), sysJob('combat'), questTotals()
+	/^skip the quest phase and combat phase\.?$/i,
+	/^if this stage is defeated, the players lose the game\.?$/i,
+	/^while .+ is the active location, reduce the archery total by 1 for each player in the game\.?$/i,
+	/^add 1 to the total \[threat\] in the staging area for each resource token here\.?$/i,
 	// The Uruk-hai: Inst.captive (matches(), inForce(), abilitiesOf(), immuneTo(), settle()), shuns()
 	/^treat each captive's text box as blank\.?$/i,
 	/^captive heroes are in play but are not under any player's control\.?$/i,

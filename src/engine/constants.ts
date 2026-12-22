@@ -14,7 +14,7 @@ export interface Amount {
 	plus?: Amount
 }
 export type Count =
-	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' | 'pursuit' | 'pursuitTens' }
+	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'activeProgress' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' | 'pursuit' | 'pursuitTens' }
 	/** About what the effect just touched: "that enemy's [threat]", "the discarded card's cost". */
 	| { o: 'that'; stat: StatKey | 'cost'; of?: 'attacker'; printed?: boolean }
 	| { o: 'found'; stat: StatKey | 'cost' }
@@ -76,6 +76,10 @@ export type Cond =
 	| { c: 'hidFail'; who: 'you' | 'defending'; when: 'phase' | 'round' }
 	| { c: 'kw'; t: Target; kw: string }
 	| { c: 'noActive' }
+	/** A player isn't engaged with any enemy. */
+	| { c: 'idle' }
+	/** Defense: the encounter deck put progress on the stage at the last quest. */
+	| { c: 'sieged' }
 	| { c: 'free' }
 	/** Shadow effects: this attack is undefended. */
 	| { c: 'undefended' }
@@ -154,6 +158,7 @@ export function count(s0: string): Count | null {
 	if (/^(?:the )?stage number of the (?:main|current) quest$/i.test(s)) return { o: 'stage' }
 	if (/^(?:the )?\[threat\] of the active location$/i.test(s)) return { o: 'activeThreat' }
 	if (/^damage(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeDamage' }
+	if (/^progress(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeProgress' }
 	if (/^resources?(?: tokens?)? (?:on (?:~|it|him|her|this \w+)|here|in (?:his|her|its) resource pool)$/i.test(s)) return { o: 'res' }
 	if (/^resources? (?:on|in) attached hero(?:'s)?(?: resource)?(?: pool)?$/i.test(s)) return { o: 'hostRes' }
 	if (/^(?:point of )?damage(?: tokens?)? (?:on (?:~|it|him|her)|here)$/i.test(s)) return { o: 'damage' }
@@ -254,8 +259,10 @@ export function condition(s0: string): C[] | null {
 	}
 	const one1 = /^at least one (.+?) (?:is|are) in the staging area$/i.exec(s)
 	if (one1) return one1[1] === '~' ? [{ x: { c: 'zone', t: 'self', z: 'staging' } }] : condition(`there is at least one ${one1[1]} in the staging area`)
-	const sc = /^stage (\d)[AB]? is the current quest$|^the players are at stage (\d)[AB]?$/i.exec(s)
+	const sc = /^stage (\d)[AB]? is the current quest$|^(?:the players|they) are at stage (\d)[AB]?$/i.exec(s)
 	if (sc) return [{ x: { c: 'stage', n: Number(sc[1] ?? sc[2]) } }]
+	if (/^any player is not engaged with an enemy$/i.test(s)) return [{ x: { c: 'idle' } }]
+	if (/^the encounter deck did not place at least 1 progress on this stage as the result of questing$/i.test(s)) return [{ x: { c: 'sieged' }, not: true }]
 	const hf = /^(you have|the defending player|you) (?:has )?failed a Hide test (?:this|~) (phase|round)$/i.exec(s)
 	if (hf) return [{ x: { c: 'hidFail', who: /defending/i.test(hf[1]) ? 'defending' : 'you', when: hf[2].toLowerCase() as 'phase' } }]
 	if (/^the first player controls the ring-bearer$/i.test(s)) return [{ x: { c: 'count', of: { o: 'cards', f: { type: 'character', trait: 'Ring-bearer', first: true } }, op: '>=', n: 1 } }]
@@ -511,6 +518,8 @@ function read(t: string, cond: C[]): Rule[] | null {
 		const r = read(m[1], [...cond, { x: { c: 'zone', t: 'self', z: 'staging' } }])
 		if (r) return r
 	}
+	// Helm's Gate
+	if ((m = /^(if any player is not engaged with an enemy, the first player reveals an encounter card) at the end of each staging step$/i.exec(t))) return [{ cond, t: 'self', eff: [{ e: 'text', text: `Forced: At the end of the staging step, ${m[1][0].toLowerCase()}${m[1].slice(1)}.` }] }]
 	if ((m = /^(?:While|If|As long as) /i.exec(t))) {
 		// the condition ends at one of the commas
 		for (let i = t.indexOf(', '); i > 0; i = t.indexOf(', ', i + 2)) {
