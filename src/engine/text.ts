@@ -36,12 +36,16 @@ export const plain = (t?: string) =>
 		.replace(/\bBloodied Berserker\b/g, 'Blooded Berserker')
 		// (The Road to Isengard)
 		.replace(/\bbe readed by\b/g, 'be readied by')
+		// (The Passage of the Marshes)
+		.replace(/\bEvilsmelling\b/g, 'Evil-smelling')
+		.replace(/\bSpend 2 \? resources\b/g, 'Spend 2 [fellowship] resources')
+		.replace(/, when X is the Mire X value of\b/g, ', where X is the mire value of')
 		// a card name with its own exclamation mark isn't the end of a sentence
 		.replace(/To Isengard!(?= (?:to|and)\b)/g, 'To Isengard')
 		.replace(/To Isengard!/g, 'To Isengard.')
 		.trim()
 
-const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Defense|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour)\.\s*/i
+const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Defense|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour|Mire \d+)\.\s*/i
 
 /** Keywords printed in the keyword line and at the start of the text. */
 export function keywordsIn(kw?: string, text?: string): string[] {
@@ -161,7 +165,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			// always-on text after the effect: "Attached character cannot ready.", "If this Sack card is removed, …"
 			if (kind !== 'action' && kind !== 'response' && !/"/.test(body)) {
 				const all = sentences(body)
-				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While (?:[A-Z~]|at least \d)|When a player (?:makes|fails) a Hide test|The One Ring cannot ready while)/.test(s))
+				const at = all.findIndex((s, j) => j > 0 && /^(?:Attached (?:hero|character|enemy|ally|location) (?:cannot|gets|gains|does not)|If this Sack card is|Damage from undefended|All riddle effects|Progress cannot be placed|(?:If )[^,"]+ is destroyed, the players win|No more than \d+ progress|(?:The )?players cannot (?:advance|defeat|win|travel)|Any time players would place progress|While (?:[A-Z~]|at least \d)|When a player (?:makes|fails) a Hide test|The One Ring cannot ready while|[A-Z][\w' -]+ gets [+-]\d+ \[\w+\] for each mire token)/.test(s))
 				if (at > 0) {
 					const still2: string[] = []
 					for (const x of all.slice(at)) {

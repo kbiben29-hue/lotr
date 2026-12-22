@@ -43,7 +43,7 @@ function refOf(s: string): Ref | null {
 	if (/^attached (hero|character|ally)$/i.test(t)) return { r: 'attached' }
 	if (/^One Ring$/i.test(t)) return { r: 'named', name: 'The One Ring' }
 	const m = /^(an?|one|two|three|\d+) (.+)$/i.exec(t)
-	if (!m) return /^[A-Z][\w' -]+$/.test(t) ? { r: 'named', name: t } : null
+	if (!m) return /^[A-Z][\w' -]+$/.test(t) && !/ and [a-z]/.test(t) ? { r: 'named', name: t } : null
 	const f = filterOf('a ' + m[2].replace(/ with the ranged keyword$/, ' with ranged').replace(/^(\[\w+\]) /, '').replace(/ from play$/, ''), { name: '', players: 1 })
 	if (!f || f.type === 'card' || f.type === 'event') return null
 	const sp = /^\[(\w+)\] /.exec(m[2])

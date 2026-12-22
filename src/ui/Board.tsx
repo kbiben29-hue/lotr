@@ -6,6 +6,7 @@ import {
 	actives,
 	attachments,
 	attachTargetOk,
+	canPayTravel,
 	cantPlay,
 	cantUse,
 	cardAbilities,
@@ -942,6 +943,9 @@ function PromptPanel({
 				<div className="panel prompt">
 					<h3>Travel?</h3>
 					<p className="sub">There's no active location. Tap a glowing location to travel there (its Travel cost is paid first), or stay put.</p>
+					{staging(g).filter((i) => isLocation(g, i.uid) && !canPayTravel(g, i.uid)).map((i) => (
+						<p key={i.uid} className="sub">{nameOf(g, i.uid)}: its Travel cost can’t be paid now.</p>
+					))}
 					<div className="hand mini">
 						{head.options.map((u) => (
 							<HandCard key={u} id={g.inst[u].id} onClick={() => dispatch({ t: 'travel', uid: u })} />

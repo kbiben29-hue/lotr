@@ -39,6 +39,10 @@ export type Ev =
 	/** An attack by an enemy or a character: before it resolves, and after. */
 	| { k: 'attacks'; uid: number; after: boolean; player: number }
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
+	/** Attackers were declared against this enemy (once, however many). */
+	| { k: 'attacked'; uid: number; player: number }
+	/** A location sank: as many mire tokens as its Mire X. */
+	| { k: 'mired'; uid: number }
 	| { k: 'undefended'; uid: number; player: number }
 	| { k: 'shadowDealt' | 'shadowNone'; uid: number; riddle?: boolean; burgle?: boolean }
 	/** The shadow card just turned up has a Wizardry effect. */
@@ -132,6 +136,10 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) becomes (?:the|your) active location$/, (m) => [{ k: 'active', who: W(m[1]) }]],
 	[/^placing progress (?:from|as the result of) questing successfully$/, () => [{ k: 'progress', quest: true }]],
 	// quest stages and time
+	// (on an enemy: destroyed)
+	[/^~ is defeated$/, () => [{ k: 'stageDone', who: 'self' }, { k: 'destroyed', who: 'self' }]],
+	[/^(.+?) is discarded by the mire keyword$/, (m) => [{ k: 'mired', who: W(m[1]) }]],
+	[new RegExp(`^${PLAYER} declares? any number of attackers against (.+)$`), (m) => [{ k: 'attacked', p: playerOf(m[1]), who: W(m[2]) }]],
 	[/^(~|this stage|this quest|this quest card|this side quest) is (?:defeated|completed)$|^(?:the players defeat|you defeat|defeating) (this stage|this quest)$/, () => [{ k: 'stageDone', who: 'self' }]],
 	[/^(?:quest )?stage (\d+)[ab]? is revealed$|^(?:the )?players advance to (?:quest )?stage (\d+)[ab]?$/, (m) => [{ k: 'stageNew', n: Number(m[1] ?? m[2]) }]],
 	[/^(?:this stage is revealed|(~|this quest|this stage) (?:becomes|is chosen as) the current quest)$/, () => [{ k: 'stageNew', who: 'self' }]],

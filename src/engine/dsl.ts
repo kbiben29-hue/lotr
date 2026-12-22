@@ -217,7 +217,7 @@ export type Step =
 	/** The second encounter deck takes over. */
 	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
-	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean; /** "reveal it": its "When Revealed" effects happen. */ reveal?: boolean }
+	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; /** The victory display too. */ vp?: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean; /** "reveal it": its "When Revealed" effects happen. */ reveal?: boolean }
 	/** `ownSphere`: it must match the sphere of a hero you control (and you have to, if able). */
 	| { s: 'putFromHand'; f: Filter; ownSphere?: boolean }
 	/** Helm's Deep: `aside` one copy per player (the rest leaves the game), `intoDecks` one copy into each deck, `bypass` stage 1B, `noAttacks` this round. */
@@ -325,6 +325,12 @@ export type Step =
 	| { s: 'loseKw'; to: Ref }
 	/** "Attach to the Balrog (even if out of play)": waits for him if need be. */
 	| { s: 'attachFar'; name: string }
+	/** The double-sided card shows this side now: tokens gone, a new card in play. */
+	| { s: 'flip'; to: 'Gollum' | 'Smeagol'; exhaust?: boolean }
+	/** Cards in the victory display: all of them shuffled into the encounter deck / a random one back to the staging area. */
+	| { s: 'fromVictory'; f: Filter; to: 'deck' | 'staging' }
+	/** This treachery goes to that enemy as a shadow card, if it's in play. */
+	| { s: 'shadowSelf'; name: string }
 	/** Cancels the effect about to resolve. */
 	| { s: 'cancel'; what: 'wr' | 'shadow' }
 
@@ -407,7 +413,7 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		f.kw = /ranged/.test(s) ? 'Ranged' : 'Sentinel'
 		s = s.replace(/\b(ranged|sentinel) (?=character)/, '')
 	})
-	strip(/\bcurrently committed to (a|the) quest\b|\bcommitted to (a|the|that) quest\b|\bquesting\b/, () => (f.committed = true))
+	strip(/\bthat (?:is|are) committed to (a|the) quest\b|\bcurrently committed to (a|the) quest\b|\bcommitted to (a|the|that) quest\b|\bquesting\b/, () => (f.committed = true))
 	strip(/\bwith (\d+) \[(willpower|attack|defense|threat)\](?: or (less|fewer|more|greater))?/, () => {
 		const q = /\bwith (\d+) \[(willpower|attack|defense|threat)\](?: or (less|fewer|more|greater))?/.exec(s)!
 		f.statIs = { stat: STAT[q[2]] as StatKey, n: Number(q[1]), op: !q[3] ? '=' : /less|fewer/.test(q[3]) ? '<=' : '>=' }
@@ -715,6 +721,13 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 
 /** One sentence → steps (or null = not understood). */
 export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
+	// "exhaust The One Ring and reveal the top card of the encounter deck"
+	const two = /^(Exhaust [A-Z][\w' ]+?) and (reveal .+)$/.exec(t0[0]?.toUpperCase() + t0.slice(1))
+	if (two) {
+		const a = parseSentence(two[1], ctx)
+		const b = parseSentence('R' + two[2].slice(1), ctx)
+		if (a && b) return [...a, ...b]
+	}
 	let t = t0
 		.trim()
 		.replace(/\.$/, '')
@@ -885,6 +898,13 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		if (!a) return null
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
+	}
+	// The Passage of the Marshes
+	if (/^Each player searches the encounter deck for 1 location, reveals it,? and adds it to the staging area\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'fetchEnc', f: { type: 'location' }, discardToo: false, to: 'staging', reveal: true }] }]
+	if (/^he makes an immediate attack\.?$/i.test(s)) return [{ s: 'immediateAttack', to: { r: 'self' }, who: 'first' }]
+	if ((m = /^(.+?) gets \+X \[(attack|defense)\] for this attack, where X is (.+?)\.?$/i.exec(s)) && isCardName(m[1])) {
+		const a = amount(m[3])
+		if (a) return [{ s: 'mod', to: { r: 'named', name: m[1] }, stat: STAT[m[2].toLowerCase()], n: a, until: 'phase' }]
 	}
 	// Helm's Deep
 	if ((m = /^Each player sets 1 copy of (.+?) aside, out of play\.?$/i.exec(s))) return [{ s: 'helm', do: 'aside', name: m[1] }]

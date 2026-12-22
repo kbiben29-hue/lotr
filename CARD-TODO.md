@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**44 of 272 jobs done. 1620 of 5229 cards (31%) need nothing more.**
+**45 of 272 jobs done. 1652 of 5229 cards (32%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (15/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (16/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -77,14 +77,14 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-the_urukhai** ~~The Uruk-hai (The Lord of the Rings Standalone)~~
 - [x] **Q-helms_deep** ~~Helm's Deep (The Lord of the Rings Standalone)~~
 - [x] **Q-the_road_to_isengard** ~~The Road to Isengard (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 35
+- [x] **Q-the_passage_of_the_marshes** ~~The Passage of the Marshes (The Lord of the Rings Standalone)~~
 - [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 23
-- [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 26
+- [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 22
 - [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
-- [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 11
-- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 36
+- [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 10
+- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 35
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 25
-- [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 25
+- [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 24
 - [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 41
 - [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 1
 
@@ -146,17 +146,17 @@ The cards you build decks with, by sphere.
 - [ ] **P-neutral-allies-a-z** Neutral allies · 20
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 76
 - [ ] **P-neutral-events-a-z** Neutral events · 39
-- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 43
+- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 42
 
 ## 7. The other quests (0/120)
 
 In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).
 
 - [ ] **Q-passage_through_mirkwood** Passage Through Mirkwood (Core Set & Shadows of Mirkwood) · 12
-- [ ] **Q-journey_along_the_anduin** Journey Along the Anduin (Core Set & Shadows of Mirkwood) · 41
+- [ ] **Q-journey_along_the_anduin** Journey Along the Anduin (Core Set & Shadows of Mirkwood) · 40
 - [ ] **Q-escape_from_dol_guldur** Escape from Dol Guldur (Core Set & Shadows of Mirkwood) · 48
 - [ ] **Q-the_hunt_for_gollum** The Hunt for Gollum (Core Set & Shadows of Mirkwood) · 29
-- [ ] **Q-conflict_at_the_carrock** Conflict at the Carrock (Core Set & Shadows of Mirkwood) · 44
+- [ ] **Q-conflict_at_the_carrock** Conflict at the Carrock (Core Set & Shadows of Mirkwood) · 42
 - [ ] **Q-a_journey_to_rhosgobel** A Journey to Rhosgobel (Core Set & Shadows of Mirkwood) · 32
 - [ ] **Q-the_hills_of_emyn_muil** The Hills of Emyn Muil (Core Set & Shadows of Mirkwood) · 23
 - [ ] **Q-the_dead_marshes** The Dead Marshes (Core Set & Shadows of Mirkwood) · 39
@@ -230,7 +230,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-wrath_and_ruin** Wrath and Ruin (A Shadow in the East & The Vengeance of Mordor) · 22
 - [ ] **Q-the_city_of_ulfast** The City of Ulfast (A Shadow in the East & The Vengeance of Mordor) · 10
 - [ ] **Q-challenge_of_the_wainriders** Challenge of the Wainriders (A Shadow in the East & The Vengeance of Mordor) · 39
-- [ ] **Q-under_the_ash_mountains** Under the Ash Mountains (A Shadow in the East & The Vengeance of Mordor) · 21
+- [ ] **Q-under_the_ash_mountains** Under the Ash Mountains (A Shadow in the East & The Vengeance of Mordor) · 20
 - [ ] **Q-the_land_of_sorrow** The Land of Sorrow (A Shadow in the East & The Vengeance of Mordor) · 31
 - [ ] **Q-the_fortress_of_nurn** The Fortress of Nurn (A Shadow in the East & The Vengeance of Mordor) · 37
 - [ ] **Q-the_oath** The Oath (Two-Player Limited Edition Starter) · 10
@@ -246,23 +246,23 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-murder_at_the_prancing_pony** Murder at the Prancing Pony (Print on Demand) · 34
 - [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 25
 - [ ] **Q-epic_the_siege_of_annuminas** Epic The Siege of Annúminas (Print on Demand) · 23
-- [ ] **Q-attack_on_dol_guldur** Attack on Dol Guldur (Print on Demand) · 58
+- [ ] **Q-attack_on_dol_guldur** Attack on Dol Guldur (Print on Demand) · 56
 - [ ] **Q-the_wizards_quest** The Wizard's Quest (Print on Demand) · 71
 - [ ] **Q-the_woodland_realm** The Woodland Realm (Print on Demand) · 58
 - [ ] **Q-the_mines_of_moria** The Mines of Moria (Print on Demand) · 62
-- [ ] **Q-escape_from_khazaddum** Escape from Khazad-dûm (Print on Demand) · 62
+- [ ] **Q-escape_from_khazaddum** Escape from Khazad-dûm (Print on Demand) · 61
 - [ ] **Q-the_hunt_for_the_dreadnaught** The Hunt for the Dreadnaught (Print on Demand) · 89
 - [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
 - [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 28
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39
-- [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 50
+- [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 47
 - [ ] **Q-alep_fire_on_the_eastemnet** Fire on the Eastemnet (ALeP - Children of Eorl & Oaths of the Rohirrim) · 31
 - [ ] **Q-alep_the_gap_of_rohan** The Gap of Rohan (ALeP - Children of Eorl & Oaths of the Rohirrim) · 23
 - [ ] **Q-alep_the_glittering_caves** The Glittering Caves (ALeP - Children of Eorl & Oaths of the Rohirrim) · 75
-- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 37
+- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
 - [ ] **Q-alep_blood_in_the_isen** Blood in the Isen (ALeP - Children of Eorl & Oaths of the Rohirrim) · 40
 - [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 70
-- [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 132
+- [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 131
 - [ ] **Q-alep_the_siege_of_erebor** The Siege of Erebor (ALeP - Print on Demand) · 72
 - [ ] **Q-alep_the_hobbit** The Hobbit (ALeP - Print on Demand) · 112
 - [ ] **Q-alep_the_mirror_of_galadriel** The Mirror of Galadriel (ALeP - Print on Demand) · 74
@@ -310,7 +310,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 
 Cards that no quest in the game uses, by the box they came in.
 
-- [ ] **M-a_shadow_in_the_east** A Shadow in the East · 9
+- [ ] **M-a_shadow_in_the_east** A Shadow in the East · 8
 - [ ] **M-alep_backup** ALeP - Backup · 5
 - [ ] **M-alep_errata_pack** ALeP - Errata Pack · 4
 - [ ] **M-alep_escape_from_umbar_nightmare** ALeP - Escape from Umbar Nightmare · 10
@@ -326,7 +326,7 @@ Cards that no quest in the game uses, by the box they came in.
 - [ ] **M-alep_the_mirror_of_galadriel_2** ALeP - The Mirror of Galadriel 2 · 55
 - [ ] **M-alep_the_shires_reckoning** ALeP - The Shire’s Reckoning · 11
 - [ ] **M-alep_the_siege_of_gondor_nightmare** ALeP - The Siege of Gondor Nightmare · 13
-- [ ] **M-alep_the_withered_heath_nightmare** ALeP - The Withered Heath Nightmare · 38
+- [ ] **M-alep_the_withered_heath_nightmare** ALeP - The Withered Heath Nightmare · 37
 - [ ] **M-angmar_awakened_campaign_expansion** Angmar Awakened Campaign Expansion · 9
 - [ ] **M-dreamchaser_campaign_expansion** Dream-chaser Campaign Expansion · 46
 - [ ] **M-escape_from_khazaddum** Escape from Khazad-dum · 1

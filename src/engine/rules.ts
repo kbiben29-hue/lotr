@@ -1,7 +1,7 @@
 // Applies the always-on rules (constants.ts) to the table: what a card's numbers, keywords, traits and text are right
 // now, and what can't be done. engine.ts asks; nothing here changes the game.
 import { card, n, sideOf, type Side } from '../data/data'
-import { attachments, hasKw, isEnemyType, matches, sideDef, stat } from './engine'
+import { attachments, hasKw, isEnemyType, kwNum, matches, sideDef, stat } from './engine'
 import { readConstant, type Act, type Amount, type Count, type Eff, type Rule, type StatKey } from './constants'
 import type { Filter } from './dsl'
 import { abilities, plain, sentences, type Ability } from './text'
@@ -65,7 +65,7 @@ function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
 
 /** What the effect being carried out just touched (set by engine.ts while it works out a number). */
-export const about: { that: number[]; found: string[]; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[] } = { that: [], found: [] }
+export const about: { that: number[]; found: string[]; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[]; /** The card that has just left play (see `Job.gone`). */ gone?: { mire: number; over: number } } = { that: [], found: [] }
 export function countOf(g: Game, src: number, c: Count, on = src): number {
 	const i = g.inst[src]
 	const first = g.players[g.first]
@@ -82,6 +82,12 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return [g.active, g.active2].reduce<number>((t, u) => t + (u != null ? g.inst[u]?.progress ?? 0 : 0), 0)
 		case 'res':
 			return (g.inst[on] ?? i)?.res ?? 0
+		case 'activeMire':
+			return g.active != null && g.inst[g.active] ? kwNum(g, g.active, 'Mire') : 0
+		case 'goneMire':
+			return about.gone?.mire ?? 0
+		case 'excess':
+			return about.gone?.over ?? 0
 		case 'hostRes':
 			return i?.attachedTo != null ? g.inst[i.attachedTo]?.res ?? 0 : 0
 		case 'damage':

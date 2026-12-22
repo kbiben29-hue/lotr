@@ -404,7 +404,7 @@ function imperative(t0: string, ctx: Ctx, again: (t: string) => Step[] | null): 
 		const h = m[1] ? val(m[1]) : 'all'
 		return h == null ? null : one({ s: 'heal', to, n: h })
 	}
-	if ((m = new RegExp(`^(place|add|put) ${NW} (resource|damage|progress|time)(?: tokens?| counters?)?s? (?:from the token bank )?(?:on|to|here)(?: (.+))?$`, 'i').exec(t)) && (k = val(m[2])) != null) {
+	if ((m = new RegExp(`^(place|add|put) ${NW} (resource|damage|progress|time|mire)(?: tokens?| counters?)?s? (?:from the token bank )?(?:on|to|here)(?: (.+))?$`, 'i').exec(t)) && (k = val(m[2])) != null) {
 		const on = (m[4] ?? 'this').replace(/(?:'s|s') (?:resource )?pools?$/i, '').replace(/^here$/i, 'this')
 		to = R(on)
 		if (to) return one({ s: 'token', what: tokenOf(m[3]), to, n: k })
@@ -452,6 +452,19 @@ function imperative(t0: string, ctx: Ctx, again: (t: string) => Step[] | null): 
 	if (/^the second encounter deck becomes the active encounter deck$/i.test(t)) return one({ s: 'note', text: '' })
 	if ((m = /^shuffle (?:all|each) cop(?:y|ies) of (.+?) from the encounter discard pile into the encounter deck$/i.exec(t)) && (m[1] === 'this' || isCardName(m[1]))) return one({ s: 'shuffleNamed', name: m[1] === 'this' ? ctx.name : m[1] })
 	if (/^progress cannot be placed on (?:the|the current|this) quest until the end of the round$/i.test(t)) return one({ s: 'lasting', to: { r: 'quest' }, eff: [{ e: 'no', act: 'progress' }], until: 'round' })
+	// ── The Passage of the Marshes ──
+	if ((m = /^flip (?:Sm[eé]agol|Gollum|him|it|this(?: card)?) to (Sm[eé]agol|Gollum)( and exhaust Sm[eé]agol)?$/i.exec(t))) return one({ s: 'flip', to: /^g/i.test(m[1]) ? 'Gollum' : 'Smeagol', ...(m[2] ? { exhaust: true } : {}) })
+	if ((m = /^(?:shuffle all|return a random) (location|enem(?:y|ies))s? (?:in|from) the victory display (?:in)?to the (encounter deck|staging area)$/i.exec(t))) return one({ s: 'fromVictory', f: { type: /^l/i.test(m[1]) ? 'location' : 'enemy' }, to: /deck/i.test(m[2]) ? 'deck' : 'staging' })
+	if ((m = /^search the encounter deck, discard pile, and victory display for (an? .+?) and add it to the staging area$/i.exec(t))) {
+		const f = what(m[1])
+		if (f && !f.name) return one({ s: 'fetchEnc', f, discardToo: true, vp: true, to: 'staging' })
+	}
+	if ((m = /^deal (.+?) to (.+?) as a facedown shadow card$/i.exec(t)) && isCardName(m[2]) && (m[1] === 'this' || m[1] === ctx.name)) return one({ s: 'shadowSelf', name: m[2] })
+	if (ctx.shadow && (m = /^(it gets .+? \[attack\]) and (makes an additional attack.*)$/i.exec(t))) {
+		const a = again(cap(m[1]))
+		const b = again(`It ${m[2]}`)
+		return a && b && [...a, ...b]
+	}
 	// ── enemies ──
 	if ((m = /^engage (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'engage', to, who: 'you' })
 	if ((m = /^(.+?) engages? (you|the defending player|that player|the first player|the player with the highest threat|the next player)$/i.exec(t)) && !/next/i.test(m[2]) && (to = R(m[1]))) return one({ s: 'engage', to, who: /first/i.test(m[2]) ? 'first' : /highest/i.test(m[2]) ? 'highest' : /that/i.test(m[2]) ? 'that' : /def/i.test(m[2]) ? 'defending' : 'you' })

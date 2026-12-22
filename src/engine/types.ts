@@ -63,6 +63,8 @@ export interface Inst {
 	blank?: number
 	/** …blank until this phase ends, whichever round that is (Poisoned Vapour). */
 	blankTill?: Phase
+	/** It has a shadow card that an effect put there: its next attack gets one as well. */
+	held?: boolean
 	/** The Uruk-hai: a Captive, under To Isengard! or held by Grishnákh (zone 'attached'): nobody's hero, its text is blank. */
 	captive?: boolean
 }
@@ -121,6 +123,8 @@ export interface Job {
 	who?: number
 	/** What was on its card when it left play ("X is the number of damage here" on an explored location). */
 	last?: { damage: number; progress: number; res: number }
+	/** The card this is about left play: its Mire X, and the damage it had beyond its hit points. */
+	gone?: { mire: number; over: number }
 	/** Cards discarded by this effect so far ("that hero's threat cost"). */
 	lost?: string[]
 	/** Skip it when its card has left play meanwhile. */
@@ -143,6 +147,8 @@ export type SysJob =
 	| { k: 'nextAttacks' }
 	| { k: 'refresh' }
 	| { k: 'time' }
+	/** End of the refresh phase: 1 mire token on each location in the staging area. */
+	| { k: 'mire' }
 	/** Leave this phase (its "at the end of" effects first) for another. */
 	| { k: 'phase'; to: Phase; done?: boolean }
 	/** What a phase does, after its "at the beginning of" effects. */

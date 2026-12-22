@@ -96,6 +96,12 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   `Inst.blankTill`, `isBlank()` (rules.ts: a blank card has no abilities or keywords), act `readyCard` (“readied by player card effects”: the refresh phase
   still readies), `NO_RETURN` (“When X leaves play, remove it from the game”), `assign.first` (allies first). “that character's controller” / “its owner” = `Job.who`,
   from the event's `player`. An ability used while a prompt is open happens at once; the prompt comes back after it (`resume` job). Tests: `isengard.test.ts`.
+  The Passage of the Marshes (and the other Land of Shadow quests): Gollum / Smeagol is one card with two sides: `flipCard()` (`flip` step; tokens gone, Smeagol
+  exhausted when defeated, Gollum always ready), `twoFaced()`; `settle()` keeps an `engageFirst` enemy engaged with the first player. Mire X: mire tokens = `Inst.res`,
+  placed by sysJob `mire` at the end of the refresh phase, `settle()` discards the location at X and fires `mired`; counts `activeMire` / `goneMire` / `excess`
+  (`Job.gone`: what a card was like when it left). `fromVictory`, `shadowSelf` (`Inst.held`), `fetchEnc.vp`, event `attacked` (once per declared attack), `notFrom()`
+  (“Immune to non-[fellowship] player card effects”), `canPayTravel()` (a Travel cost that can't be paid: not offered). An eliminated first player's Smeagol /
+  Ring-bearer goes to the next one. Tests: `marshes.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

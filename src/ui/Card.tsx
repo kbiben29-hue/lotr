@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { BACKS, card, IMG_BASE, sideOf, type CardDef } from '../data/data'
 import type { Game, Inst } from '../engine/types'
-import { isCharacter, isEnemy, isLocation, nameOf, questPoints, sideDef, stat } from '../engine/engine'
+import { isCharacter, isEnemy, isLocation, kwNum, nameOf, questPoints, sideDef, stat } from '../engine/engine'
 
 export const imgUrl = (file: string) => (/^https?:/.test(file) ? file : IMG_BASE + file)
 export const cardImg = (id: string, side: 'A' | 'B' = 'A') => {
@@ -21,6 +21,7 @@ export function CardTile({ g, inst, onClick, selected, glow, small, big }: { g: 
 	const land = isLandscape(inst.id, inst.side)
 	const qp = isLocation(g, inst.uid) || inst.zone === 'quest' ? questPoints(g, inst.uid) : null
 	const hp = isCharacter(g, inst.uid) || isEnemy(g, inst.uid) ? stat(g, inst.uid, 'hp') : 0
+	const mire = isLocation(g, inst.uid) ? kwNum(g, inst.uid, 'Mire') : 0
 	const mods = inst.mods.length ? summarizeMods(inst) : ''
 	return (
 		<button
@@ -31,7 +32,7 @@ export function CardTile({ g, inst, onClick, selected, glow, small, big }: { g: 
 		>
 			<img src={cardImg(inst.id, inst.side)} alt={d.name} loading="lazy" draggable={false} />
 			<span className="badges">
-				{inst.res > 0 && <Token kind="resource" n={inst.res} title="Resources" />}
+				{inst.res > 0 && <Token kind="resource" n={inst.res} of={mire || undefined} title={mire ? 'Mire tokens' : 'Resources'} />}
 				{inst.damage > 0 && <Token kind="damage" n={inst.damage} of={hp || undefined} title="Damage" />}
 				{(inst.progress > 0 || (qp != null && (inst.zone !== 'staging' || d.type === 'Quest'))) && <Token kind="progress" n={inst.progress} of={qp ?? undefined} title="Progress" />}
 				{mods && <span className="badge mod">{mods}</span>}

@@ -28,6 +28,8 @@ export type Count =
 	| { o: 'poison' | 'poisonAll' }
 	/** Events discarded at random by the current effect. */
 	| { o: 'binnedEvents' }
+	/** Mire X on the active location; on the location that just left (`Job.gone`); damage beyond what killed the character. */
+	| { o: 'activeMire' | 'goneMire' | 'excess' }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
@@ -160,7 +162,10 @@ export function count(s0: string): Count | null {
 	if (/^(?:the )?\[threat\] of the active location$/i.test(s)) return { o: 'activeThreat' }
 	if (/^damage(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeDamage' }
 	if (/^progress(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeProgress' }
-	if (/^resources?(?: tokens?)? (?:on (?:~|it|him|her|this \w+)|here|in (?:his|her|its) resource pool)$/i.test(s)) return { o: 'res' }
+	if (/^the mire value of the active location$/i.test(s)) return { o: 'activeMire' }
+	if (/^that location's mire value$/i.test(s)) return { o: 'goneMire' }
+	if (/^excess points? of damage$/i.test(s)) return { o: 'excess' }
+	if (/^(?:resources?|mire)(?: tokens?)? (?:on (?:~|it|him|her|this \w+)|here|in (?:his|her|its) resource pool)$/i.test(s)) return { o: 'res' }
 	if (/^resources? (?:on|in) attached hero(?:'s)?(?: resource)?(?: pool)?$/i.test(s)) return { o: 'hostRes' }
 	if (/^(?:point of )?damage(?: tokens?)? (?:on (?:~|it|him|her)|here)$/i.test(s)) return { o: 'damage' }
 	if (/^(?:the amount of )?progress(?: tokens?)? (?:on (?:~|it|this (?:stage|quest))|here)$/i.test(s)) return { o: 'progress' }
@@ -262,6 +267,11 @@ export function condition(s0: string): C[] | null {
 	if (one1) return one1[1] === '~' ? [{ x: { c: 'zone', t: 'self', z: 'staging' } }] : condition(`there is at least one ${one1[1]} in the staging area`)
 	const sc = /^stage (\d)[AB]? is the current quest$|^(?:the players|they) are at stage (\d)[AB]?$/i.exec(s)
 	if (sc) return [{ x: { c: 'stage', n: Number(sc[1] ?? sc[2]) } }]
+	const foe = /^any player is engaged with (an? .+)$/i.exec(s)
+	if (foe) {
+		const f = filter(foe[1])
+		return f && [{ x: { c: 'count', of: { o: 'cards', f: { ...f, zone: 'engaged' } }, op: '>=', n: 1 } }]
+	}
 	if (/^any player is not engaged with an enemy$/i.test(s)) return [{ x: { c: 'idle' } }]
 	if (/^the encounter deck did not place at least 1 progress on this stage as the result of questing$/i.test(s)) return [{ x: { c: 'sieged' }, not: true }]
 	const hf = /^(you have|the defending player|you) (?:has )?failed a Hide test (?:this|~) (phase|round)$/i.exec(s)
@@ -384,7 +394,7 @@ export function effects(s0: string, verb: string): Eff[] | null {
 	while (s) {
 		const j = /^(?:,? and |, )/i.exec(s)
 		if (j) s = s.slice(j[0].length)
-		const nv = !/^(cannot|do)/.test(v) && /^(gets?|gains?|has|have|loses?|cannot|does not|do not|is|are) /i.exec(s)
+		const nv = !/^(cannot|do)/.test(v) && /^(gets?|gains?|has|have|loses?|cannot|does not|do not|is|are)(?: |(?=: ?"))/i.exec(s)
 		if (nv) {
 			v = nv[1].toLowerCase()
 			s = s.slice(nv[0].length)
@@ -424,6 +434,11 @@ export function effects(s0: string, verb: string): Eff[] | null {
 		if ((m = /^an? \[(\w+)\] (?:resource )?icon/i.exec(s))) {
 			out.push({ e: 'icon', sphere: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })
 			s = s.slice(m[0].length)
+			continue
+		}
+		if ((m = new RegExp(`^: ?"(${KWS})\\.?"$`, 'i').exec(s)) && /^gain/.test(v)) {
+			out.push({ e: 'kw', kw: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })
+			s = ''
 			continue
 		}
 		if ((m = /^:?,? ?["'](.+?)["']?$/.exec(s)) && /^gain/.test(v)) {
@@ -598,6 +613,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 	// what your opponents on the table can't do
 	if (/^(?:during the travel phase, )?the players must travel to a location, if able$/i.test(t)) return one('players', [{ e: 'mustTravel' }])
 	if (/^the first player gains control of (?:~|it|him|her)$/i.test(t)) return one('self', [{ e: 'control' }])
+	if (/^progress cannot be placed on this (?:stage|quest)$/i.test(t)) return one('self', [{ e: 'no', act: 'progress' }])
 	if (/^~ engages the first player$/i.test(t)) return one('self', [{ e: 'engageFirst' }])
 	if (/^(?:'when revealed'|shadow|encounter card) effects cannot be cancel+ed$/i.test(t)) return one('players', [{ e: 'no', act: 'cancel' }])
 	if ((m = /^(?:the )?players cannot travel (?:here|to ~)$/i.exec(t))) return one('self', [{ e: 'no', act: 'travel' }])
