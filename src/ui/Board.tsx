@@ -879,11 +879,11 @@ function PromptPanel({
 							<Icon k="attack" /> <b>{stat(g, e, 'atk')}</b> attack · {g.inst[e].shadows.length} shadow card{g.inst[e].shadows.length === 1 ? '' : 's'}
 						</span>
 					</div>
-					<p className="sub">Tap the character that defends (it exhausts; damage = attack − its defense), then confirm. Or let the attack through: all of it goes to one hero, and shadow effects get worse.</p>
+					<p className="sub">Tap the character that defends (it exhausts; damage = attack − its defense), then confirm. {hasKw(g, e, 'Phantom') ? <><b>Phantom:</b> nobody takes damage from this attack; your threat goes up by that much instead (all of it if undefended).</> : 'Or let the attack through: all of it goes to one hero, and shadow effects get worse.'}</p>
 					{row(head.options, (u) => defender === u, (u) => setDefender(defender === u ? null : u), (u) => <><Icon k="defense" /> {stat(g, u, 'def')}</>)}
 					{defender != null && (
 						<p className="total">
-							<Icon k="attack" /> {stat(g, e, 'atk')} vs <Icon k="defense" /> {stat(g, defender, 'def')} → <b>{Math.max(0, stat(g, e, 'atk') - stat(g, defender, 'def'))}</b> damage to {nameOf(g, defender)} (before shadow effects)
+							<Icon k="attack" /> {stat(g, e, 'atk')} vs <Icon k="defense" /> {stat(g, defender, 'def')} → <b>{Math.max(0, stat(g, e, 'atk') - stat(g, defender, 'def'))}</b> {hasKw(g, e, 'Phantom') ? 'threat for you' : `damage to ${nameOf(g, defender)}`} (before shadow effects)
 						</p>
 					)}
 					<div className="btns">

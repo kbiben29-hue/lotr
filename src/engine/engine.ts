@@ -262,6 +262,11 @@ export function raiseThreat(g: Game, p: number, k: number, why = '') {
 		log(g, `${pname(g, p)}'s threat can't be reduced.`)
 		return
 	}
+	// The Paths of the Dead: "Each player cannot reduce his threat below his initial threat level."
+	if (k < 0 && P.start != null && questSays(g, /cannot reduce his threat below his initial threat level/i)) {
+		k = Math.min(0, Math.max(k, P.start - P.threat))
+		if (!k) return log(g, `${pname(g, p)}'s threat can't go below its initial level (${P.start}).`)
+	}
 	P.threat = Math.max(0, P.threat + k)
 	log(g, `${pname(g, p)}'s threat ${k >= 0 ? 'rises' : 'drops'} by ${Math.abs(k)} to ${P.threat}${why ? ` (${why})` : ''}.`)
 	if (P.threat >= 50) eliminate(g, p, 'threat reached 50')
@@ -279,7 +284,7 @@ function eliminate(g: Game, p: number, why: string) {
 			for (const s of i.shadows) g.encDiscard.push(s)
 			i.shadows = []
 		} else if (alive(g).length && (R.selfEff(g, i.uid, 'control') || attachments(g, i.uid).some((a) => /The first player gains control of (?:the )?attached hero/i.test(plain(card(a.id).text))))) continue // the next first player takes over (settle)
-		else removeInst(g, i.uid, 'discard')
+		else removeInst(g, i.uid, nameOf(g, i.uid) === FEAR ? 'gone' : 'discard')
 	}
 	// his staging area goes with him
 	for (const i of Object.values(g.inst)) if (i.zone === 'away' && i.area === p) {
@@ -553,6 +558,7 @@ export function newGame(s: GameSetup): Game {
 			else (g.piles[PILE[to] ?? to] ??= []).push(id)
 		}
 	}
+	for (const P of g.players) P.start = P.threat
 	g.encounter = shuffle(g.encounter, g.rng)
 	// Nightmare: "Place 1 Southron Warrior per player facedown under The Cross-roads"
 	const more = Object.values(g.inst).map((i) => /Place 1 (.+?) per player facedown under The Cross-roads/i.exec(plain(sideDef(g, i.uid).text))?.[1]).find(Boolean)
@@ -2318,6 +2324,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					// "or exhaust The One Ring and …", "either flip Smeagol to Gollum, or Gollum makes an immediate attack"
 					if (o.some((y) => y.s === 'exhaust' && y.to.r === 'named' && !refs(g, y.to, job, '', '')?.some((u) => !g.inst[u].exhausted))) return false
 					if (x?.s === 'flip') return !!twoFaced(g, x.to === 'Gollum' ? 'Smeagol' : 'Gollum')
+					// 1 for each threat dial at most
+					if (x?.s === 'grey' && x.do === 'fear') return !fearOf(g, facingIt(g, job)) && !!g.piles['Set aside']?.some((id) => card(id).name === FEAR)
 					const deep = x?.s === 'after' ? x.then[0] : x
 					if (deep?.s === 'gate') return gateable(g, deep.to, job)
 					if (x?.s === 'under') return !!g.piles[CROSSROADS]?.length
@@ -2336,7 +2344,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					job.steps.splice(job.i + 1, 0, ...s.opts[can.indexOf(true)])
 					return 'ok'
 				}
-				if (!can.includes(true) && s.opts.every((o) => ['under', 'gate'].includes(o[0]?.s) || (o[0]?.s === 'immediateAttack') || (o.length === 1 && ['exhaust', 'discardRandom'].includes(o[0].s)))) {
+				if (!can.includes(true) && s.opts.every((o) => (o[0]?.s === 'grey' && o[0].do === 'fear') || (s.opts[0][0]?.s === 'grey' && o[0]?.s === 'discard') || ['under', 'gate'].includes(o[0]?.s) || (o[0]?.s === 'immediateAttack') || (o.length === 1 && ['exhaust', 'discardRandom'].includes(o[0].s)))) {
 					log(g, `${job.title}: neither can be done.`)
 					return 'ok'
 				}
@@ -2613,6 +2621,9 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			return 'ok'
 		}
+		case 'grey':
+			grey(g, s.do, job)
+			return 'ok'
 		case 'isengard':
 			return roadToIsengard(g, s.do, s.n, job, key)
 		case 'exhaustN': {
@@ -2828,7 +2839,7 @@ function collect(g: Game, ev: Ev): Job[] {
 	// Peril: only the player who revealed the card may respond
 	const peril = (ev.k === 'wr' || ev.k === 'revealed') && /\bPeril\b/.test(`${card(ev.id).kw ?? ''} ${card(ev.id).text ?? ''}`) ? ev.player : null
 	for (const p of active(g)) {
-		if (peril != null && p !== peril) continue
+		if ((peril != null && p !== peril) || g.players[p].noPlay === `${g.round}:${g.phase}`) continue
 		const ids = [...new Set(g.players[p].hand)].filter((id) => {
 			const c = card(id)
 			if (c.type !== 'Event') return false
@@ -3295,6 +3306,8 @@ export function stageBlocked(g: Game): string | null {
 		const m = /While there is at least 1 card stacked underneath .+?, the players cannot advance to stage (\d)/i.exec(plain(sideDef(g, i.uid).text))
 		if (m && stacked(g) && g.stage === Number(m[1]) - 1) return 'Cards are still stacked under The Lonely Mountain.'
 	}
+	const way = !g.questDeck.length && /When (.+?) leaves play as an explored location, the players win the game/i.exec(plain(sideDef(g, g.quest).text))
+	if (way) return `This stage is won by exploring ${way[1]}.`
 	const held = Object.values(g.inst).find((i) => /While .+? is in play, the players cannot win the game/i.test(plain(sideDef(g, i.uid).text)))
 	if (held && !g.questDeck.length) return `The players can't win while ${nameOf(g, held.uid)} is in play.`
 	// Saruman's Staff: "While Saruman has any hit points remaining, the players cannot win the game."
@@ -3451,6 +3464,9 @@ export function canPayTravel(g: Game, uid: number): boolean {
 	const tr = R.abilitiesOf(g, uid).find((a) => a.kind === 'travel')
 	const on = tr && /^Place \d+ resources? on (.+?) to travel here/i.exec(tr.body)
 	if (on) return Object.values(g.inst).some((i) => bareName(nameOf(g, i.uid)) === bareName(on[1]))
+	// The Stone of Erech
+	const back = tr && /^Remove (\d+) progress from stage (\d)B? to travel here/i.exec(tr.body)
+	if (back) return g.quest != null && g.stage === Number(back[2]) && g.inst[g.quest].progress >= Number(back[1])
 	// Smeagol's Secret Way
 	if (tr && /^Either exhaust Smeagol, or discard 1 random card from each player's hand/i.test(tr.body)) return characters(g, g.first).some((i) => nameOf(g, i.uid) === 'Smeagol' && !i.exhausted) || active(g).every((p) => g.players[p].hand.length)
 	// Southward Road, Shadowy Thicket; Foothills of Ephel Dúath
@@ -3746,7 +3762,14 @@ function sysJob(g: Game, k: SysJob) {
 			g.fight = { attackers: [k.enemy], defender: k.defender }
 			const base = { ...g.tally }
 			const atk = stat(g, k.enemy, 'atk')
-			if (k.defender != null && g.inst[k.defender]) {
+			// "During the 'determine combat damage' step of an attack made by an enemy with Phantom, if any damage would be dealt by the attack,
+			// it is cancelled and the defending player raises his threat by an equal amount instead."
+			if (hasKw(g, k.enemy, 'Phantom') && !e.solid && (k.defender == null || g.inst[k.defender])) {
+				const dmg = k.defender == null ? atk : R.forbidden(g, 'damage', k.defender) ? 0 : Math.max(0, atk - stat(g, k.defender, 'def') - kwNum(g, k.defender, 'Toughness'))
+				log(g, `👻 ${nameOf(g, k.enemy)} attacks ${pname(g, k.player)}${k.defender == null ? ', undefended' : `, ${nameOf(g, k.defender)} defends`}: ${dmg} damage becomes threat (Phantom).`)
+				if (dmg) raiseThreat(g, k.player, dmg, 'Phantom')
+				if (g.ended) return
+			} else if (k.defender != null && g.inst[k.defender]) {
 				const dmg = Math.max(0, atk - stat(g, k.defender, 'def'))
 				log(g, `${nameOf(g, k.enemy)} attacks ${nameOf(g, k.defender)}: ${atk} [attack] vs ${stat(g, k.defender, 'def')} [defense].`)
 				dealDamage(g, k.defender, dmg, 'attack', [k.enemy])
@@ -3767,6 +3790,7 @@ function sysJob(g: Game, k: SysJob) {
 			}
 			g.fight = undefined
 			g.toActive = undefined
+			delete e.solid
 			for (const s of e.shadows) g.encDiscard.push(s)
 			e.shadows = []
 			// (undefended damage on a location comes before what follows the attack)
@@ -4006,6 +4030,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 	if (g.phase === 'setup') return 'Finish setting up first.'
 	const c = card(id)
 	if (g.players[p].out) return `${pname(g, p)} is out of the game.`
+	if (g.players[p].noPlay === `${g.round}:${g.phase}`) return 'You can’t play cards this phase.'
 	if (c.type === 'Event' && R.barred(g, 'events', p)) return 'Events can’t be played right now.'
 	for (const s of sentences(plain(c.text))) {
 		const w = /^play only/i.test(s) ? readPlayIf(s) : null
@@ -4701,6 +4726,48 @@ export function questTotals(g: Game) {
 	return { will, threat }
 }
 export type { Game }
+
+const FEAR = 'Overcome by Fear'
+/** The copy on this player's threat dial: a card in front of him. */
+const fearOf = (g: Game, p: number) => Object.values(g.inst).find((i) => i.zone === 'play' && i.ctl === p && nameOf(g, i.uid) === FEAR)
+/** "You" in an effect: during an attack, the defending player. */
+const facingIt = (g: Game, job: Job) => (job.attack != null ? g.combat?.player ?? job.player : job.player)
+/** The Passing of the Grey Company. */
+function grey(g: Game, what: Extract<Step, { s: 'grey' }>['do'], job: Job) {
+	const p = facingIt(g, job)
+	if (what === 'setup') {
+		// DragnCards lays all 4 in the staging area; those left over leave the game
+		staging(g).filter((i) => nameOf(g, i.uid) === FEAR).forEach((i, k) => {
+			if (k >= g.players.length) delete g.inst[i.uid]
+			else Object.assign(i, { zone: 'play', ctl: k })
+		})
+		return log(g, `Each player has ${FEAR} on the threat dial.`)
+	}
+	if (what === 'fear') {
+		const aside = g.piles['Set aside'] ?? []
+		const at = aside.findIndex((id) => card(id).name === FEAR)
+		if (at < 0 || fearOf(g, p)) return
+		addInst(g, aside.splice(at, 1)[0], 'play', p, null)
+		return log(g, `${pname(g, p)} attaches ${FEAR} to the threat dial.`)
+	}
+	if (what === 'calm') {
+		const i = fearOf(g, job.player)
+		if (!i) return
+		delete g.inst[i.uid]
+		;(g.piles['Set aside'] ??= []).push(i.id)
+		return log(g, `${pname(g, job.player)} sets ${FEAR} aside.`)
+	}
+	if (what === 'hands')
+		for (const q of active(g)) {
+			const P = g.players[q]
+			log(g, `${pname(g, q)} discards ${P.hand.length} card${P.hand.length === 1 ? '' : 's'}.`)
+			P.discard.push(...P.hand.splice(0))
+		}
+	else if (what === 'noPlay') {
+		g.players[p].noPlay = `${g.round}:${g.phase}`
+		log(g, `${pname(g, p)} can't play cards this phase.`)
+	} else if (job.attack != null && g.inst[job.attack]) g.inst[job.attack].solid = true
+}
 
 /** The Ring-bearer's cards leave the table (not "leaves play": The One Ring doesn't lose the game). */
 /** The Wizardry effect printed on a card. */

@@ -109,6 +109,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   cancel damage in `dealDamage()` (stage 3), Gollum goes to the victory display (`checkDeaths()`), `fromVictory()` in rules.ts (“While X is in the victory display” on X itself: Cleft),
   `immediateAttack.at` / `enemyAttack.any` (against that player, whoever the enemy is engaged with), `stung()` (Shelob's Poison: blank text box), leftover shadow cards go in
   `nextPhase()` after combat (Nightmare: Shelob keeps hers), Travel costs and limits in `canPayTravel()`. Tests: `shelob.test.ts`.
+  The Passing of the Grey Company: `grey` step (`grey()`): Overcome by Fear on a threat dial = the objective in zone `play` with `ctl` that player (`fearOf()`), otherwise in the pile `Set aside`;
+  Phantom in `attackDamage` (damage becomes threat; `Inst.solid` = lost for this attack), `Player.start` (initial threat), `Player.noPlay`, counts `topThreat` / `highThreat`, the last stage is won
+  only by exploring the Stone (`stageBlocked()`). `untraited()` in data.ts: keywords printed in the traits line. Tests: `grey-company.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).
@@ -127,6 +130,7 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
 
 ## Hard rules
 
+- **No Mac / Windows builds for now** (Kris, Dec 2026, until he says so): a push publishes only the play site; the `desktop` job in `release.yml` runs only by hand.
 - **Engine determinism**: no `Math.random`, `Date.now` or `new Date` in `src/engine/**`; use `g.rng`.
 - **The engine is DOM-free**: no imports from `src/ui`.
 - Rules source: the LotR LCG Rules Reference. Card text overrides rules.

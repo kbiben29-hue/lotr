@@ -14,7 +14,9 @@ export interface Amount {
 	plus?: Amount
 }
 export type Count =
-	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'activeProgress' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' | 'pursuit' | 'pursuitTens' }
+	| { o: 'players' | 'stage' | 'activeThreat' | 'activeDamage' | 'activeProgress' | 'res' | 'hostRes' | 'damage' | 'x' | 'progress' | 'questProgress' | 'questRes' | 'hand' | 'firstHand' | 'vp' | 'yourTens' | 'firstTens' | 'pursuit' | 'pursuitTens' | /** The highest threat of any player. */ 'topThreat' }
+	/** Players whose threat is at least n. */
+	| { o: 'highThreat'; n: number }
 	/** About what the effect just touched: "that enemy's [threat]", "the discarded card's cost". */
 	| { o: 'that'; stat: StatKey | 'cost'; of?: 'attacker'; printed?: boolean }
 	| { o: 'found'; stat: StatKey | 'cost' }
@@ -187,6 +189,9 @@ export function count(s0: string): Count | null {
 	if (/^cards? in the first player's hand$/i.test(s)) return { o: 'firstHand' }
 	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
 	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
+	if (/^the threat of the player with the highest threat$/i.test(s)) return { o: 'topThreat' }
+	const high = /^players? with threat (\d+) or higher$/i.exec(s)
+	if (high) return { o: 'highThreat', n: Number(high[1]) }
 	if (/^the pursuit value$/i.test(s)) return { o: 'pursuit' }
 	if (/^the tens digit of the pursuit value$/i.test(s)) return { o: 'pursuitTens' }
 	if (/^the discarded card's cost$/i.test(s)) return { o: 'binnedCost' }
@@ -375,7 +380,7 @@ export function condition(s0: string): C[] | null {
 }
 
 const MINUS = '[-–−]'
-const KWS = 'ranged|sentinel|surge|doomed \\d+|archery \\d+|indestructible|battle|siege|toughness \\d+|regenerate \\d+|ambush|devoted|immune to player card effects'
+const KWS = 'ranged|sentinel|surge|doomed \\d+|archery \\d+|indestructible|battle|siege|toughness \\d+|regenerate \\d+|ambush|devoted|phantom|immune to player card effects'
 /** What follows "gets / gains / cannot": a list of effects. */
 export function effects(s0: string, verb: string): Eff[] | null {
 	let s = s0.trim()
@@ -429,7 +434,7 @@ export function effects(s0: string, verb: string): Eff[] | null {
 			s = s.slice(m[0].length)
 			continue
 		}
-		if ((m = new RegExp(`^(${KWS})(?![\\w])`, 'i').exec(s))) {
+		if ((m = new RegExp(`^(?:the )?(${KWS})(?![\\w])(?: keyword)?`, 'i').exec(s))) {
 			out.push({ e: 'kw', kw: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), ...(/^lose/.test(v) ? { lose: true } : {}) })
 			s = s.slice(m[0].length)
 			continue
@@ -678,7 +683,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 		}
 		return [{ cond: [...cond, ...c], t: tg, eff: [{ e: 'no', act: 'progress' }] }]
 	}
-	if (/^each player's threat cannot be reduced$/i.test(t)) return one('players', [{ e: 'no', act: 'lowerThreat' }])
+	if (/^(?:each player's|your) threat cannot be reduced$/i.test(t)) return one(/^your/i.test(t) ? 'you' : 'players', [{ e: 'no', act: 'lowerThreat' }])
 	if (/^no attachments can be played on ~$/i.test(t)) return one('self', [{ e: 'no', act: 'attachPlayer' }])
 	if (/^players cannot declare defenders against ~$/i.test(t)) return null
 	if ((m = /^(players|the players|each player|you|the engaged player|that player|the first player)(?:, as a group,)? cannot (.+)$/i.exec(t))) {

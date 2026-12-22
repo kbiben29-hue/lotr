@@ -79,7 +79,7 @@ const RULES: Omit<Rule, 'id'>[] = [
 const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 
 // ───────── what the engine already does ─────────
-const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+)$/i
+const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
@@ -178,6 +178,8 @@ for (const re of [
 	/^while .+ is in the staging area, archery damage must be assigned to allies, if able\.?$/i,
 	/^while .+ has any hit points remaining, the players cannot win the game\.?$/i,
 	/^if frodo's choice is not in play, any time players would place progress on this quest/i,
+	// The Passing of the Grey Company: raiseThreat()
+	/^each player cannot reduce his threat below his initial threat level\.?$/i,
 	// Shelob's Lair: allyFull(), dealDamage(), checkDeaths(), stageBlocked(), nextPhase(), canPayTravel()
 	/^each player cannot play, or put into play, more than \d+ ally each round\.?$/i,
 	/^while shelob has at least 1 resource on her, she gains: "forced: when shelob is dealt any amount of damage, cancel that damage/i,

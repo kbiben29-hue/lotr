@@ -81,6 +81,10 @@ const FIXES: Record<string, Partial<Side>> = {
 	// Smeagol's Secret Way: Victory 2 is missing (stage 1 of Shelob's Lair can't be left without it)
 	'4a2696f1-65e1-41d5-8828-38ece23167df': { vp: 2 },
 	'021affba-a51d-48f1-ac86-354f3e82d38d': { name: 'Orc of Cirith Ungol' },
+	// The Passing of the Grey Company: X quest points / [threat]; the setup line of Overcome by Fear (`grey` step) hides the rule after it
+	'820e2015-fc9c-4547-8e93-d4eb7cd79691': { B: { ...data.cards['820e2015-fc9c-4547-8e93-d4eb7cd79691']?.B, qp: 'X' } } as Partial<Side>,
+	'a25b4139-f1d0-4466-83f2-f06fa3e0c30b': { threat: 'X' },
+	'926d92fd-b7b8-4f13-8018-3f632c84a3d7': { text: 'Your threat cannot be reduced. Forced: At the end of the round, raise your threat by 1. Then you may spend 1 [fellowship] resource to detach Overcome by Fear and set it aside, out of play.' },
 	// Cut Off (Journey in the Dark, Nightmare): its shadow effect stands where the text should be
 	'7e9a0e02-59cd-46de-83a8-4b8fe49c7021': {
 		text: 'When Revealed: Either deal 1 damage to each character you control, or progress cannot be placed on the current quest until the end of the round.',
@@ -93,7 +97,18 @@ for (const c of Object.values(data.cards))
 	if (/^The Land of Shadow/.test(c.pack))
 		for (const s of [c, c.B])
 			if (s?.text) s.text = s.text.replace(/The Cross ?roads/g, 'The Cross-roads').replace(/WoodedGlade/g, 'Wooded Glade').replace(/\+1 \[attack\] and 10 engagement cost/, '+1 [attack] and -10 engagement cost')
+/** Keywords printed in the traits line ("Peril. Surge.", "Doomed 1."). */
+function untraited(s: Side) {
+	if (!s.traits || s.type === 'Rules') return
+	const parts = s.traits.replace('Soomed', 'Doomed').split(/(?<=\.)\s+/)
+	const kws = parts.filter((x) => /^(?:Surge|Peril|Doomed \d+)\.$/.test(x))
+	if (!kws.length) return
+	s.traits = parts.filter((x) => !kws.includes(x)).join(' ') || undefined
+	s.kw = [...(s.kw ? [s.kw] : []), ...kws.filter((x) => !(s.kw ?? '').includes(x))].join(' ')
+}
 for (const c of Object.values(data.cards)) {
+	untraited(c)
+	if (c.B) untraited(c.B)
 	if (c.name === 'Very Weary' && !c.shadow) c.shadow = 'Shadow: Deal 1 damage to the defending character.'
 	unmixed(c)
 	if (c.B) unmixed(c.B)

@@ -338,6 +338,8 @@ export type Step =
 	| { s: 'fromVictory'; f: Filter; to: 'deck' | 'staging' }
 	/** This treachery goes to that enemy as a shadow card, if it's in play. */
 	| { s: 'shadowSelf'; name: string }
+	/** The Passing of the Grey Company (engine.ts `grey()`): Overcome by Fear dealt out / attached to your threat dial / set aside again, every hand discarded, no cards played this phase, no Phantom for this attack. */
+	| { s: 'grey'; do: 'setup' | 'fear' | 'calm' | 'hands' | 'noPlay' | 'solid' }
 	/** Cancels the effect about to resolve. */
 	| { s: 'cancel'; what: 'wr' | 'shadow' }
 
@@ -644,7 +646,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	}],
 	[/^exhaust a character you control$/i, (_m, c) => ({ s: 'exhaust', to: { r: 'choose', f: { type: 'character', ctl: c.shadow ? 'defending' : 'you' }, n: 1, by: c.shadow ? 'defending' : 'you' } })],
 	// stat changes
-	[/^(.+?) gets? ([+-−]\w+) \[(willpower|attack|defense|threat)\](?: and ([+-−]\w+) \[(willpower|attack|defense|threat)\])?(?: until the end of the (phase|round))?(?: \(([+-−]\w+) \[(?:willpower|attack|defense|threat)\] instead if this attack is undefended\.?\))?$/i, (m, c) => {
+	[/^(.+?) gets? ([+-−]\w+) \[(willpower|attack|defense|threat)\](?: and ([+-−]\w+) \[(willpower|attack|defense|threat)\])?(?: until the end of the (phase|round))?(?: \(([+-−]\w+) \[(?:willpower|attack|defense|threat)\] instead if (?:this attack is )?undefended\.?\))?$/i, (m, c) => {
 		const to = refOf(m[1], c)
 		if (!to) return null
 		const v = (s: string) => {
@@ -858,7 +860,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 			}
 		}
 		// an "(… instead if this attack is undefended.)" right after a step
-		const inst = /^\((?:\+|-)?(\w+) (?:\[\w+\] |damage |characters? |progress tokens? |resources? )?instead if this attack is undefended\.?\)$/i.exec(s)
+		const inst = /^\((?:\+|-)?(\w+) (?:\[\w+\] |damage |characters? |progress tokens? |resources? )?instead if (?:this attack is )?undefended\.?\)$/i.exec(s)
 		if (inst && out.length) {
 			const last = out[out.length - 1] as Step & { alt?: number }
 			const v = num(inst[1])
@@ -915,6 +917,33 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
 	}
+	// The Passing of the Grey Company
+	if (/^Each player attaches a copy of Overcome by Fear to his threat dial\.?$/i.test(s)) return [{ s: 'grey', do: 'setup' }]
+	if ((m = /^(each player must choose: )?(?:you must )?either attach a set aside Overcome by Fear to your threat dial, or (.+?)\.?$/i.exec(s))) {
+		const mine = m[2].replace(/^it makes an immediate attack$/i, `${ctx.name} makes an immediate attack against you`)
+		// (the enemy may still be in the staging area: against you, whoever it is engaged with)
+		const b: Step[] = mine.toLowerCase() === `${ctx.name} makes an immediate attack against you`.toLowerCase() ? [{ s: 'immediateAttack', to: { r: 'self' }, who: 'you', at: true }] : parseEffect(mine[0].toUpperCase() + mine.slice(1), ctx)
+		if (b.some((x) => x.s === 'manual')) return null
+		const o: Step = { s: 'options', labels: ['attach a set-aside Overcome by Fear to your threat dial', mine], opts: [[{ s: 'grey', do: 'fear' }], b] }
+		return m[1] ? [{ s: 'perPlayer', who: 'each', steps: [o] }] : [o]
+	}
+	if (/^Each player may add 1 resource to the resource pool of each hero he controls\.?$/i.test(s))
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'if', cond: '__may:add 1 resource to each hero you control and raise your threat by 3', then: [{ s: 'resource', to: { r: 'each', f: { type: 'hero', ctl: 'you' } }, n: 1 }, { s: 'threat', who: 'you', n: 3 }] }] }]
+	if (/^Each player who does so must raise his threat by 3\.?$/i.test(s) && flat(out).some((x) => x.s === 'if')) return []
+	if (/^discard all cards in each player's hand and advance to stage 2A\.?$/i.test(s)) return [{ s: 'grey', do: 'hands' }, { s: 'advance', n: 2 }]
+	if (/^each player must choose: either raise your threat by 1, or you cannot play cards this phase\.?$/i.test(s))
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'options', labels: ['raise your threat by 1', 'you cannot play cards this phase'], opts: [[{ s: 'threat', who: 'you', n: 1 }], [{ s: 'grey', do: 'noPlay' }]] }] }]
+	if (/^Each player searches the encounter deck for a different location and adds it to the staging area\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'fetchEnc', f: { type: 'location' }, discardToo: false, to: 'staging', differ: true }] }]
+	if (/^Add The Stone of Erech and Army of the Dead \(enemy side faceup\) to the staging area\.?$/i.test(s)) return ['Stone of Erech', 'Army of the Dead'].map((name) => ({ s: 'addNamed', name, to: 'staging' }) as Step)
+	if (/^Each player may raise his threat by 3 to detach Overcome by Fear from his threat dial and set it aside, out of play\.?$/i.test(s))
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'cards', f: { type: 'card', name: 'Overcome by Fear', ctl: 'you' } }, op: '>=', n: 1 } }], then: [{ s: 'if', cond: '__may:raise your threat by 3 to set Overcome by Fear aside, out of play', then: [{ s: 'threat', who: 'you', n: 3 }, { s: 'grey', do: 'calm' }] }] }] }]
+	if (/^(?:Then,? )?you may spend 1 \[fellowship\] resource to detach Overcome by Fear and set it aside, out of play\.?$/i.test(s))
+		return [{ s: 'buy', cost: [{ s: 'pay', n: 1, sphere: 'Fellowship' }], text: 'spend 1 [fellowship] resource to set Overcome by Fear aside, out of play', then: [{ s: 'grey', do: 'calm' }] }]
+	if (/^Attacking enemy gets \+1 \[attack\] and loses the Phantom keyword for this attack\.?$/i.test(s)) return [{ s: 'mod', to: { r: 'attacker' }, stat: 'atk', n: 1, until: 'phase' }, { s: 'grey', do: 'solid' }]
+	if ((m = /^Each player with threat (\d+) or higher deals (\d+) damage to each exhausted character he controls\.?$/i.exec(s)))
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'when', cond: [{ x: { c: 'threat', who: 'you', op: '>=', n: Number(m[1]) } }], then: [{ s: 'damage', to: { r: 'each', f: { type: 'character', ctl: 'you', exhausted: true } }, n: Number(m[2]) }] }] }]
+	if ((m = /^Either raise your threat by (\d+), or return (?:the )?attacking enemy to the staging area after this attack\.?$/i.exec(s)))
+		return [{ s: 'options', labels: [`raise your threat by ${m[1]}`, 'return attacking enemy to the staging area after this attack'], opts: [[{ s: 'threat', who: ctx.shadow ? 'defending' : 'you', n: Number(m[1]) }], [{ s: 'after', then: [{ s: 'toStaging', to: { r: 'attacker' } }] }]] }]
 	// Shelob's Lair
 	if ((m = /^Add (.+?) to the staging area and shuffle all cards from (.+?) encounter set and the encounter discard pile into the encounter deck\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'addNamed', name: m[1], to: 'staging' }, { s: 'shuffleSet', set: m[2] }, { s: 'shuffleDiscardIn' }]
 	if ((m = /^either (place (\d+) resources? on (.+?)), or (?:she|he|it) (makes an immediate attack against (you|the first player))\.?$/i.exec(s)) && isCardName(m[3])) {

@@ -45,7 +45,7 @@ export const plain = (t?: string) =>
 		.replace(/To Isengard!/g, 'To Isengard.')
 		.trim()
 
-const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Defense|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour|Mire \d+)\.\s*/i
+const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Defense|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour|Mire \d+|Phantom)\.\s*/i
 
 /** Keywords printed in the keyword line and at the start of the text. */
 export function keywordsIn(kw?: string, text?: string): string[] {

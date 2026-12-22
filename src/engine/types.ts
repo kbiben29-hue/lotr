@@ -69,6 +69,8 @@ export interface Inst {
 	held?: boolean
 	/** The Uruk-hai: a Captive, under To Isengard! or held by Grishnákh (zone 'attached'): nobody's hero, its text is blank. */
 	captive?: boolean
+	/** "Loses the Phantom keyword for this attack" (Faithless Dead). */
+	solid?: boolean
 }
 
 export interface Player {
@@ -78,6 +80,10 @@ export interface Player {
 	hand: string[]
 	discard: string[]
 	threat: number
+	/** Threat at the start of the game ("cannot reduce his threat below his initial threat level"). */
+	start?: number
+	/** Can't play cards in this round's phase (`round:phase`). */
+	noPlay?: string
 	/** Out of the game (threat 50, or every hero destroyed). */
 	out?: string
 	/** Planning phase done / passed this phase. */

@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**47 of 272 jobs done. 1685 of 5229 cards (32%) need nothing more.**
+**48 of 272 jobs done. 1700 of 5229 cards (33%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (18/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (19/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -80,7 +80,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-the_passage_of_the_marshes** ~~The Passage of the Marshes (The Lord of the Rings Standalone)~~
 - [x] **Q-journey_to_the_crossroads** ~~Journey to the Cross-roads (The Lord of the Rings Standalone)~~
 - [x] **Q-shelobs_lair** ~~Shelob's Lair (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
+- [x] **Q-the_passing_of_the_grey_company** ~~The Passing of the Grey Company (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 10
 - [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 34
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 25
@@ -157,7 +157,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-escape_from_dol_guldur** Escape from Dol Guldur (Core Set & Shadows of Mirkwood) · 48
 - [ ] **Q-the_hunt_for_gollum** The Hunt for Gollum (Core Set & Shadows of Mirkwood) · 29
 - [ ] **Q-conflict_at_the_carrock** Conflict at the Carrock (Core Set & Shadows of Mirkwood) · 42
-- [ ] **Q-a_journey_to_rhosgobel** A Journey to Rhosgobel (Core Set & Shadows of Mirkwood) · 32
+- [ ] **Q-a_journey_to_rhosgobel** A Journey to Rhosgobel (Core Set & Shadows of Mirkwood) · 31
 - [ ] **Q-the_hills_of_emyn_muil** The Hills of Emyn Muil (Core Set & Shadows of Mirkwood) · 23
 - [ ] **Q-the_dead_marshes** The Dead Marshes (Core Set & Shadows of Mirkwood) · 39
 - [ ] **Q-return_to_mirkwood** Return to Mirkwood (Core Set & Shadows of Mirkwood) · 44
@@ -177,7 +177,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_druadan_forest** The Drúadan Forest (Heirs of Númenor & Against the Shadow) · 35
 - [ ] **Q-encounter_at_amon_din** Encounter at Amon Dîn (Heirs of Númenor & Against the Shadow) · 37
 - [ ] **Q-assault_on_osgiliath** Assault on Osgiliath (Heirs of Númenor & Against the Shadow) · 28
-- [ ] **Q-the_blood_of_gondor** The Blood of Gondor (Heirs of Númenor & Against the Shadow) · 44
+- [ ] **Q-the_blood_of_gondor** The Blood of Gondor (Heirs of Númenor & Against the Shadow) · 43
 - [ ] **Q-the_morgul_vale** The Morgul Vale (Heirs of Númenor & Against the Shadow) · 21
 - [ ] **Q-fords_of_isen** Fords of Isen (The Voice of Isengard & The Ring-maker) · 26
 - [ ] **Q-to_catch_an_orc** To Catch an Orc (The Voice of Isengard & The Ring-maker) · 23
@@ -195,7 +195,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-escape_from_mount_gram** Escape from Mount Gram (The Lost Realm & Angmar Awakened) · 47
 - [ ] **Q-across_the_ettenmoors** Across the Ettenmoors (The Lost Realm & Angmar Awakened) · 48
 - [ ] **Q-the_treachery_of_rhudaur** The Treachery of Rhudaur (The Lost Realm & Angmar Awakened) · 41
-- [ ] **Q-the_battle_of_carn_dum** The Battle of Carn Dûm (The Lost Realm & Angmar Awakened) · 40
+- [ ] **Q-the_battle_of_carn_dum** The Battle of Carn Dûm (The Lost Realm & Angmar Awakened) · 39
 - [ ] **Q-the_dread_realm** The Dread Realm (The Lost Realm & Angmar Awakened) · 39
 - [ ] **Q-voyage_across_belegaer** Voyage Across Belegaer (The Grey Havens & Dream-chaser) · 83
 - [ ] **Q-the_fate_of_numenor** The Fate of Númenor (The Grey Havens & Dream-chaser) · 78
@@ -295,7 +295,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9
 - [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 27
 - [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 18
-- [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 16
+- [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 15
 - [ ] **C-the_hobbit_on_the_doorstep** Campaign cards, boons and burdens: The Hobbit - On the Doorstep · 11
 - [ ] **C-the_hobbit_over_hill_and_under_hill** Campaign cards, boons and burdens: The Hobbit - Over Hill and Under Hill · 4
 - [ ] **C-the_hunt_for_the_dreadnaught** Campaign cards, boons and burdens: The Hunt for the Dreadnaught · 10

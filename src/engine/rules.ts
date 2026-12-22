@@ -150,6 +150,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return Math.floor((g.players[youOf(g, src)]?.threat ?? 0) / 10)
 		case 'firstTens':
 			return Math.floor((first?.threat ?? 0) / 10)
+		case 'topThreat':
+			return Math.max(0, ...g.players.filter((p) => !p.out).map((p) => p.threat))
+		case 'highThreat':
+			return g.players.filter((p) => !p.out && p.threat >= c.n).length
 		case 'pursuit':
 			return g.pursuit ?? 0
 		case 'pursuitTens':
