@@ -112,6 +112,8 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   The Passing of the Grey Company: `grey` step (`grey()`): Overcome by Fear on a threat dial = the objective in zone `play` with `ctl` that player (`fearOf()`), otherwise in the pile `Set aside`;
   Phantom in `attackDamage` (damage becomes threat; `Inst.solid` = lost for this attack), `Player.start` (initial threat), `Player.noPlay`, counts `topThreat` / `highThreat`, the last stage is won
   only by exploring the Stone (`stageBlocked()`). `untraited()` in data.ts: keywords printed in the traits line. Tests: `grey-company.test.ts`.
+  The Siege of Gondor: count `resOn` (resources on a named card: The Corsair Fleet, X of Great Corsair Ship), `healCap` / `Inst.healed` (Port of Pelargir), `endPhase` during the start of staging also drops
+  the staging `body`, `fetchEnc.must` + “One of those enemies must be X” (first player finds X, the others any), “has a <trait> attached” = condition on `attached`. Tests: `siege-of-gondor.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

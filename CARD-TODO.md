@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**48 of 272 jobs done. 1700 of 5229 cards (33%) need nothing more.**
+**49 of 272 jobs done. 1709 of 5229 cards (33%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (19/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (20/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -81,10 +81,10 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-journey_to_the_crossroads** ~~Journey to the Cross-roads (The Lord of the Rings Standalone)~~
 - [x] **Q-shelobs_lair** ~~Shelob's Lair (The Lord of the Rings Standalone)~~
 - [x] **Q-the_passing_of_the_grey_company** ~~The Passing of the Grey Company (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 10
+- [x] **Q-the_siege_of_gondor** ~~The Siege of Gondor (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 34
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 25
-- [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 24
+- [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 23
 - [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 41
 - [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 1
 
@@ -105,7 +105,7 @@ The ready-made decks, so a game out of the box works best first.
 
 Best known first.
 
-- [ ] **H-1** Aragorn, Gandalf, Legolas, Gimli, Boromir · 14
+- [ ] **H-1** Aragorn, Gandalf, Legolas, Gimli, Boromir · 13
 - [ ] **H-2** Frodo, Sam, Merry, Pippin, Bilbo · 17
 - [ ] **H-3** Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir · 10
 - [ ] **H-4** Théoden, Éowyn, Éomer, Théodred and Rohan · 7
@@ -224,7 +224,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_ghost_of_framsburg** The Ghost of Framsburg (The Wilds of Rhovanion & Ered Mithrin) · 28
 - [ ] **Q-mount_gundabad** Mount Gundabad (The Wilds of Rhovanion & Ered Mithrin) · 53
 - [ ] **Q-the_fate_of_wilderland** The Fate of Wilderland (The Wilds of Rhovanion & Ered Mithrin) · 11
-- [ ] **Q-the_river_running** The River Running (A Shadow in the East & The Vengeance of Mordor) · 18
+- [ ] **Q-the_river_running** The River Running (A Shadow in the East & The Vengeance of Mordor) · 17
 - [ ] **Q-danger_in_dorwinian** Danger in Dorwinian (A Shadow in the East & The Vengeance of Mordor) · 33
 - [ ] **Q-temple_of_doom** Temple of Doom (A Shadow in the East & The Vengeance of Mordor) · 35
 - [ ] **Q-wrath_and_ruin** Wrath and Ruin (A Shadow in the East & The Vengeance of Mordor) · 22
@@ -242,7 +242,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 36
 - [ ] **Q-the_old_forest** The Old Forest (Print on Demand) · 27
 - [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 27
-- [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 56
+- [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 54
 - [ ] **Q-murder_at_the_prancing_pony** Murder at the Prancing Pony (Print on Demand) · 34
 - [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 25
 - [ ] **Q-epic_the_siege_of_annuminas** Epic The Siege of Annúminas (Print on Demand) · 23
@@ -325,8 +325,8 @@ Cards that no quest in the game uses, by the box they came in.
 - [ ] **M-alep_the_mirror_of_galadriel** ALeP - The Mirror of Galadriel · 42
 - [ ] **M-alep_the_mirror_of_galadriel_2** ALeP - The Mirror of Galadriel 2 · 55
 - [ ] **M-alep_the_shires_reckoning** ALeP - The Shire’s Reckoning · 11
-- [ ] **M-alep_the_siege_of_gondor_nightmare** ALeP - The Siege of Gondor Nightmare · 13
-- [ ] **M-alep_the_withered_heath_nightmare** ALeP - The Withered Heath Nightmare · 37
+- [ ] **M-alep_the_siege_of_gondor_nightmare** ALeP - The Siege of Gondor Nightmare · 11
+- [ ] **M-alep_the_withered_heath_nightmare** ALeP - The Withered Heath Nightmare · 36
 - [ ] **M-angmar_awakened_campaign_expansion** Angmar Awakened Campaign Expansion · 9
 - [ ] **M-dreamchaser_campaign_expansion** Dream-chaser Campaign Expansion · 46
 - [ ] **M-escape_from_khazaddum** Escape from Khazad-dum · 1

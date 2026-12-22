@@ -103,6 +103,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return (g.piles[`Under ${c.name ?? sideDef(g, src).name}`] ?? []).length
 		case 'excess':
 			return about.gone?.over ?? 0
+		case 'resOn': {
+			const want = c.name.toLowerCase().replace(/^the /, '')
+			return Object.values(g.inst).reduce((t, x) => t + (ON.has(x.zone) && sideDef(g, x.uid).name.toLowerCase().replace(/^the /, '') === want ? x.res : 0), 0)
+		}
 		case 'hostRes':
 			return i?.attachedTo != null ? g.inst[i.attachedTo]?.res ?? 0 : 0
 		case 'damage':
@@ -295,6 +299,11 @@ export function cap(g: Game, uid: number): number | null {
 /** "Cannot take more than 3 damage each round." */
 export function hurtCap(g: Game, uid: number): number | null {
 	for (const { e } of on(g, uid, 'hurtCap', true)) if (e.e === 'hurtCap') return e.n
+	return null
+}
+/** "No more than 1 damage can be healed from each character each round." */
+export function healCap(g: Game, uid: number): number | null {
+	for (const { e } of on(g, uid, 'healCap')) if (e.e === 'healCap') return e.n
 	return null
 }
 /** "Any time players would place progress here, discard that many encounter cards instead." */

@@ -409,7 +409,15 @@ function heal(g: Game, uid: number, k: number | 'all') {
 		log(g, `${nameOf(g, uid)} can't be healed.`)
 		return
 	}
-	const h = k === 'all' ? i.damage : Math.min(k, i.damage)
+	let h = k === 'all' ? i.damage : Math.min(k, i.damage)
+	const had = i.healed?.round === g.round ? i.healed.n : 0
+	const most = R.healCap(g, uid)
+	if (most != null && h > most - had) {
+		log(g, `No more than ${most} damage can be healed from ${nameOf(g, uid)} each round.`)
+		h = Math.max(0, most - had)
+		if (!h) return
+	}
+	i.healed = { round: g.round, n: had + h }
 	i.damage -= h
 	log(g, `${nameOf(g, uid)} heals ${h} damage.`)
 	fire(g, { k: 'healed', uid, ...((i.owner ?? i.ctl) != null ? { player: (i.owner ?? i.ctl)! } : {}) })
@@ -1362,7 +1370,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'endPhase':
 			log(g, `${job.title}: the phase ends.`)
 			if (g.phase === 'staging') {
-				g.jobs = g.jobs.filter((j) => j === job || !(j.sys && (j.sys.k === 'reveal' || j.sys.k === 'questResolve')))
+				g.jobs = g.jobs.filter((j) => j === job || !(j.sys && (j.sys.k === 'reveal' || j.sys.k === 'questResolve' || (j.sys.k === 'body' && j.sys.phase === 'staging'))))
 				for (const i of Object.values(g.inst)) i.committed = false
 				g.jobs.push(sys({ k: 'phase', to: 'travel' }))
 			}
@@ -2115,7 +2123,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				comeIn(g, pool[0], s.to, job.player)
 				return 'ok'
 			}
-			g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: pool, from: 'encounter', pick: 1, to: s.to, key: k2, rest: 'shuffle', ...(s.differ ? { must: 'to add to the staging area' } : s.reveal ? { must: 'to reveal' } : {}), ...(s.reveal ? { reveal: true } : {}) })
+			g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: pool, from: 'encounter', pick: 1, to: s.to, key: k2, rest: 'shuffle', ...(s.differ || s.must ? { must: 'to add to the staging area' } : s.reveal ? { must: 'to reveal' } : {}), ...(s.reveal ? { reveal: true } : {}) })
 			return 'wait'
 		}
 		case 'putFromHand': {
@@ -2326,6 +2334,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					if (x?.s === 'flip') return !!twoFaced(g, x.to === 'Gollum' ? 'Smeagol' : 'Gollum')
 					// 1 for each threat dial at most
 					if (x?.s === 'grey' && x.do === 'fear') return !fearOf(g, facingIt(g, job)) && !!g.piles['Set aside']?.some((id) => card(id).name === FEAR)
+					if (x?.s === 'assign') return Object.keys(g.inst).some((u) => matches(g, Number(u), x.f, job.player, job))
+					if (x?.s === 'endPhase') return g.phase === 'staging'
 					const deep = x?.s === 'after' ? x.then[0] : x
 					if (deep?.s === 'gate') return gateable(g, deep.to, job)
 					if (x?.s === 'under') return !!g.piles[CROSSROADS]?.length
@@ -2336,7 +2346,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					if (h?.s === 'discardRandom' && h.who === 'each') return active(g).some((p) => g.players[p].hand.length)
 					if (h && (h.s === 'discardHand' || h.s === 'discardRandom') && (h.who === 'you' || h.who === 'defending') && typeof h.n === 'number') return g.players[h.who === 'you' ? job.player : g.combat?.player ?? job.player].hand.length >= h.n
 					const to = o.length === 1 && 'to' in o[0] ? (o[0].to as Ref | string) : null
-					if (!to || typeof to === 'string' || (to.r !== 'named' && to.r !== 'each' && !(to.r === 'choose' && (to.by ?? 'you') === 'you'))) return true
+					if (!to || typeof to === 'string' || (to.r !== 'named' && to.r !== 'each' && to.r !== 'most' && !(to.r === 'choose' && (to.by ?? 'you') === 'you'))) return true
 					return Object.keys(g.inst).map(Number).some((u) => (to.r === 'named' ? bareName(nameOf(g, u)) === bareName(to.name) : matches(g, u, to.f, job.player, job)) && !(h?.s === 'exhaust' && g.inst[u].exhausted))
 				})
 				if (can.filter(Boolean).length === 1) {

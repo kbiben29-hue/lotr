@@ -32,6 +32,8 @@ export type Count =
 	| { o: 'binnedEvents' }
 	/** Mire X on the active location; on the location that just left (`Job.gone`); damage beyond what killed the character. */
 	| { o: 'activeMire' | 'goneMire' | 'excess' }
+	/** Resources on the card with this name. */
+	| { o: 'resOn'; name: string }
 	/** Facedown cards under this card (or under the one named). */
 	| { o: 'under'; name?: string }
 	| { o: 'cards'; f: Filter }
@@ -73,6 +75,8 @@ export type Eff =
 	| { e: 'cap'; n: Amount }
 	/** Can't take more than this much damage each round. */
 	| { e: 'hurtCap'; n: number }
+	/** Can't be healed of more than this much damage each round. */
+	| { e: 'healCap'; n: number }
 	| { e: 'advance' }
 	/** An enemy that engages the first player by itself. */
 	| { e: 'engageFirst' }
@@ -179,6 +183,8 @@ export function count(s0: string): Count | null {
 	if (/^resources?(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questRes' }
 	if (/^progress(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questProgress' }
 	if (/^progress tokens? on stage 1B$/i.test(s)) return { o: 'questProgress' }
+	const resOn = /^resources?(?: tokens?)? on (.+)$/i.exec(s)
+	if (resOn && isCardName(resOn[1])) return { o: 'resOn', name: resOn[1] }
 	const below = /^facedown cards? under (?:(it|~)|(The .+))$/i.exec(s)
 	if (below && (below[1] || isCardName(below[2]))) return { o: 'under', ...(below[2] ? { name: below[2] } : {}) }
 	if (/^cards? in your hand$/i.test(s)) return { o: 'hand' }
@@ -310,6 +316,11 @@ export function condition(s0: string): C[] | null {
 	if (dh) return [{ x: { c: 'count', of: { o: 'hand' }, op: '<=', n: Number(dh[1]) } }]
 	const has = /^(.+?) has (?:the |an? )?(.+?) attached$/i.exec(s)
 	if (has && isCardName(has[2]) && target(has[1])) return [{ x: { c: 'holds', t: target(has[1])!, name: has[2] } }]
+	// "While Aragorn has an Artifact attached"
+	const host = has && isTrait(has[2]) ? target(has[1]) : null
+	if (host === 'self' || host === 'attached') return [{ x: { c: 'count', of: { o: 'attached', f: { type: 'attachment', trait: has![2] }, ...(host === 'attached' ? { host: true } : {}) }, op: '>=', n: 1 } }]
+	const tokens = /^there are (\d+) damage tokens here$/i.exec(s)
+	if (tokens) return [{ x: { c: 'count', of: { o: 'damage' }, op: '>=', n: Number(tokens[1]) } }]
 	const act = /^the active location is (?:an? )?(.+)$/i.exec(s) ?? /^there is (?:an? )(.+) active location$/i.exec(s)
 	if (act && isTrait(act[1])) return [{ x: { c: 'is', t: 'active', f: { type: 'card', trait: act[1].replace(/\b[a-z]/g, (x) => x.toUpperCase()) } } }]
 	if (act && isCardName(act[1])) return [{ x: { c: 'is', t: 'active', f: { type: 'card', name: act[1] } } }]
@@ -646,6 +657,8 @@ function read(t: string, cond: C[]): Rule[] | null {
 		]
 	// Oliphaunt
 	if ((m = /^cannot (?:(have attachments) or )?take more than (\d+) damage each round$/i.exec(t))) return one('self', [...(m[1] ? [{ e: 'no', act: 'attach' } as Eff] : []), { e: 'hurtCap', n: Number(m[2]) }])
+	// Port of Pelargir
+	if ((m = /^no more than (\d+) damage can be healed from each character (?:each|per) round$/i.exec(t))) return one({ type: 'character' }, [{ e: 'healCap', n: Number(m[1]) }])
 	// Rouse the Ents (phaseBody('staging') reveals nothing)
 	if (/^do not commit characters to the quest or reveal encounter cards during the quest phase$/i.test(t)) return one({ type: 'character' }, [{ e: 'no', act: 'commit' }])
 	if ((m = /^enters play exhausted$/i.exec(t)) || (m = /^~ enters play exhausted$/i.exec(t))) return one('self', [{ e: 'start', exhausted: true }])

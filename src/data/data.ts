@@ -85,6 +85,9 @@ const FIXES: Record<string, Partial<Side>> = {
 	'820e2015-fc9c-4547-8e93-d4eb7cd79691': { B: { ...data.cards['820e2015-fc9c-4547-8e93-d4eb7cd79691']?.B, qp: 'X' } } as Partial<Side>,
 	'a25b4139-f1d0-4466-83f2-f06fa3e0c30b': { threat: 'X' },
 	'926d92fd-b7b8-4f13-8018-3f632c84a3d7': { text: 'Your threat cannot be reduced. Forced: At the end of the round, raise your threat by 1. Then you may spend 1 [fellowship] resource to detach Overcome by Fear and set it aside, out of play.' },
+	// The Siege of Gondor: flavour text mixed in with the rules; [threat] X printed as 0, and a misspelt name
+	'0140d146-771e-4f19-9de8-d7cf0b4d8268': { text: 'Forced: At the beginning of the staging step, place 1 resource on this objective. Then, each player must choose: either reveal an encounter card, or assign X damage among characters he controls. X is the number of resources on this objective.' },
+	'83dd1a59-118c-468d-a47e-e472b066ff3e': { threat: 'X', text: data.cards['83dd1a59-118c-468d-a47e-e472b066ff3e']?.text?.replace('Corsiar', 'Corsair') },
 	// Cut Off (Journey in the Dark, Nightmare): its shadow effect stands where the text should be
 	'7e9a0e02-59cd-46de-83a8-4b8fe49c7021': {
 		text: 'When Revealed: Either deal 1 damage to each character you control, or progress cannot be placed on the current quest until the end of the round.',

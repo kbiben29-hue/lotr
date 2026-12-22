@@ -220,7 +220,7 @@ export type Step =
 	/** The second encounter deck takes over. */
 	| { s: 'swapDeck' }
 	| { s: 'asRevealed' }
-	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; /** The victory display too. */ vp?: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean; /** "reveal it": its "When Revealed" effects happen. */ reveal?: boolean }
+	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; /** One has to be picked if there is one. */ must?: boolean; /** The victory display too. */ vp?: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean; /** "reveal it": its "When Revealed" effects happen. */ reveal?: boolean }
 	/** `ownSphere`: it must match the sphere of a hero you control (and you have to, if able). */
 	| { s: 'putFromHand'; f: Filter; ownSphere?: boolean }
 	/** Helm's Deep: `aside` one copy per player (the rest leaves the game), `intoDecks` one copy into each deck, `bypass` stage 1B, `noAttacks` this round. */
@@ -917,6 +917,19 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
 	}
+	// The Siege of Gondor
+	if ((m = /^(?:Then, )?if there are (\d+) damage tokens here, discard (.+?) and assign (\d+) damage among characters in play\.?$/i.exec(s)) && m[2] === ctx.name)
+		return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'damage' }, op: '>=', n: Number(m[1]) } }], then: [{ s: 'discard', to: { r: 'self' } }, { s: 'assign', n: Number(m[3]), f: { type: 'character' } }] }]
+	if ((m = /^(Each player must choose: )?either add (\d+) to the total \[threat\] in the staging area until the end of the phase, or (discard the highest cost attachment you control)\.?$/i.exec(s))) {
+		const o: Step = { s: 'options', labels: [`add ${m[2]} to the total [threat] in the staging area`, m[3]], opts: [[{ s: 'stagingThreat', n: Number(m[2]) }], [{ s: 'discard', to: { r: 'most', f: { ctl: 'you', type: 'attachment' }, stat: 'cost' } }]] }
+		return m[1] ? [{ s: 'perPlayer', who: 'each', steps: [o] }] : [o]
+	}
+	if ((m = /^(?:Then, )?(each player must choose: )?either (reveal an encounter card|immediately end the quest phase \(without resolving the quest\)), or (assign X damage among (questing )?characters (?:you control|he controls)), where X is (.+?)\.?$/i.exec(s))) {
+		const n = amount(m[5])
+		if (!n) return null
+		const o: Step = { s: 'options', labels: [m[2], m[3].replace('he controls', 'you control').replace('X', `X (${m[5]})`)], opts: [[/^reveal/i.test(m[2]) ? { s: 'reveal', n: 1 } : { s: 'endPhase' }], [{ s: 'assign', n, f: { ctl: 'you', type: 'character', ...(m[4] ? { committed: true } : {}) } }]] }
+		return m[1] ? [{ s: 'perPlayer', who: 'each', steps: [o] }] : [o]
+	}
 	// The Passing of the Grey Company
 	if (/^Each player attaches a copy of Overcome by Fear to his threat dial\.?$/i.test(s)) return [{ s: 'grey', do: 'setup' }]
 	if ((m = /^(each player must choose: )?(?:you must )?either attach a set aside Overcome by Fear to your threat dial, or (.+?)\.?$/i.exec(s))) {
@@ -1057,6 +1070,14 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return a ? [{ s: 'revealUntil', n: a }] : null
 	}
 	if ((m = /^One of those enemies must be (.+?), if able\.?$/i.exec(s))) {
+		// "Each player searches … for a Corsair enemy": the first player finds the one named, the others any
+		const each = out[out.length - 1]
+		const f = each?.s === 'searchEnc' && each.who === 'each' ? filterOf(each.what, ctx) : null
+		if (f && each.s === 'searchEnc') {
+			const find: Step = { s: 'fetchEnc', f, discardToo: each.discardToo, to: 'staging', must: true }
+			out.splice(-1, 1, { s: 'perPlayer', who: 'first', steps: [{ ...find, prefer: m[1] }] }, { s: 'perPlayer', who: 'eachOther', steps: [find] })
+			return []
+		}
 		const a = flat(out).filter((x) => x.s === 'fetchEnc').pop()
 		if (!a || a.s !== 'fetchEnc') return null
 		a.prefer = m[1]
