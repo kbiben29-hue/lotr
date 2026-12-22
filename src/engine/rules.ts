@@ -51,7 +51,9 @@ function* inForce(g: Game): Generator<{ src: number; r: Rule; uids?: number[] }>
 /** Patch of Midnight: "treat the text box of each poisoned character as if it were blank (except for Traits)". */
 const midnight = (g: Game) => g.active != null && /treat the text box of each poisoned character as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
 /** "Treat its text box as if it were blank." */
-export const isBlank = (g: Game, i: Game['inst'][number]) => i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
+/** Wooded Glade: "treat each non-objective attachment's text box as if it were blank". */
+const inGlade = (g: Game, i: Game['inst'][number]) => i.zone === 'attached' && !i.captive && g.active != null && !/Objective/.test(sideDef(g, i.uid)?.type ?? '') && /treat each non-objective attachment's text box as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
+export const isBlank = (g: Game, i: Game['inst'][number]) => inGlade(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
 const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
 
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
@@ -86,6 +88,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.active != null && g.inst[g.active] ? kwNum(g, g.active, 'Mire') : 0
 		case 'goneMire':
 			return about.gone?.mire ?? 0
+		case 'under':
+			return (g.piles[`Under ${c.name ?? sideDef(g, src).name}`] ?? []).length
 		case 'excess':
 			return about.gone?.over ?? 0
 		case 'hostRes':
@@ -154,6 +158,7 @@ export function printed(c: Side, f: Filter): boolean {
 	if (f.name && c.name.toLowerCase().replace(/^the /, '') !== f.name.toLowerCase().replace(/^the /, '')) return false
 	if (f.trait && !f.trait.split('|').some((x) => (c.traits ?? '').split('.').some((y) => y.trim() === x))) return false
 	if (f.unique && !c.unique) return false
+	if (f.common && c.unique) return false
 	const t = c.type
 	if (f.type === 'character') return /Ally|Hero/.test(t)
 	if (f.type === 'enemy') return isEnemyType(t)
@@ -270,6 +275,11 @@ export function statBonus(g: Game, uid: number, s: StatKey): number {
 /** How much progress a card can get each round, if there's a limit. */
 export function cap(g: Game, uid: number): number | null {
 	for (const { src, e } of on(g, uid, 'cap', true)) if (e.e === 'cap') return amountOf(g, src, e.n)
+	return null
+}
+/** "Cannot take more than 3 damage each round." */
+export function hurtCap(g: Game, uid: number): number | null {
+	for (const { e } of on(g, uid, 'hurtCap', true)) if (e.e === 'hurtCap') return e.n
 	return null
 }
 /** "Any time players would place progress here, discard that many encounter cards instead." */

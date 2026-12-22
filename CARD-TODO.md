@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**45 of 272 jobs done. 1652 of 5229 cards (32%) need nothing more.**
+**46 of 272 jobs done. 1671 of 5229 cards (32%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (16/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (17/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -78,11 +78,11 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-helms_deep** ~~Helm's Deep (The Lord of the Rings Standalone)~~
 - [x] **Q-the_road_to_isengard** ~~The Road to Isengard (The Lord of the Rings Standalone)~~
 - [x] **Q-the_passage_of_the_marshes** ~~The Passage of the Marshes (The Lord of the Rings Standalone)~~
-- [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 23
+- [x] **Q-journey_to_the_crossroads** ~~Journey to the Cross-roads (The Lord of the Rings Standalone)~~
 - [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 22
 - [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
 - [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 10
-- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 35
+- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 34
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 25
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 24
 - [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 41
@@ -209,13 +209,13 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-escape_from_umbar** Escape from Umbar (The Sands of Harad & The Haradrim) · 22
 - [ ] **Q-desert_crossing** Desert Crossing (The Sands of Harad & The Haradrim) · 31
 - [ ] **Q-the_long_arm_of_mordor** The Long Arm of Mordor (The Sands of Harad & The Haradrim) · 29
-- [ ] **Q-the_mumakil** The Mûmakil (The Sands of Harad & The Haradrim) · 19
+- [ ] **Q-the_mumakil** The Mûmakil (The Sands of Harad & The Haradrim) · 18
 - [ ] **Q-race_across_harad** Race Across Harad (The Sands of Harad & The Haradrim) · 35
 - [ ] **Q-beneath_the_sands** Beneath the Sands (The Sands of Harad & The Haradrim) · 16
 - [ ] **Q-the_black_serpent** The Black Serpent (The Sands of Harad & The Haradrim) · 23
 - [ ] **Q-the_dungeons_of_cirith_gurat** The Dungeons of Cirith Gurat (The Sands of Harad & The Haradrim) · 33
 - [ ] **Q-the_crossings_of_poros** The Crossings of Poros (The Sands of Harad & The Haradrim) · 29
-- [ ] **Q-journey_up_the_anduin** Journey Up the Anduin (The Wilds of Rhovanion & Ered Mithrin) · 27
+- [ ] **Q-journey_up_the_anduin** Journey Up the Anduin (The Wilds of Rhovanion & Ered Mithrin) · 26
 - [ ] **Q-lost_in_mirkwood** Lost in Mirkwood (The Wilds of Rhovanion & Ered Mithrin) · 44
 - [ ] **Q-the_kings_quest** The King's Quest (The Wilds of Rhovanion & Ered Mithrin) · 41
 - [ ] **Q-the_withered_heath** The Withered Heath (The Wilds of Rhovanion & Ered Mithrin) · 36
@@ -252,7 +252,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_mines_of_moria** The Mines of Moria (Print on Demand) · 62
 - [ ] **Q-escape_from_khazaddum** Escape from Khazad-dûm (Print on Demand) · 61
 - [ ] **Q-the_hunt_for_the_dreadnaught** The Hunt for the Dreadnaught (Print on Demand) · 89
-- [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
+- [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 35
 - [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 28
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39
 - [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 47

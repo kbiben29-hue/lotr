@@ -85,6 +85,11 @@ const FIXES: Record<string, Partial<Side>> = {
 	},
 }
 for (const [id, fix] of Object.entries(FIXES)) if (data.cards[id]) Object.assign(data.cards[id], fix)
+// Journey to the Cross-roads: names spelled three ways, a missing minus sign
+for (const c of Object.values(data.cards))
+	if (/^The Land of Shadow/.test(c.pack))
+		for (const s of [c, c.B])
+			if (s?.text) s.text = s.text.replace(/The Cross ?roads/g, 'The Cross-roads').replace(/WoodedGlade/g, 'Wooded Glade').replace(/\+1 \[attack\] and 10 engagement cost/, '+1 [attack] and -10 engagement cost')
 for (const c of Object.values(data.cards)) {
 	if (c.name === 'Very Weary' && !c.shadow) c.shadow = 'Shadow: Deal 1 damage to the defending character.'
 	unmixed(c)

@@ -65,6 +65,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	const own = s === 'threat' && /Hero/.test(d.type) ? undefined : (d as unknown as Record<string, number | string | undefined>)[s]
 	let v = own === 'X' ? R.xOf(g, uid) : n(own)
 	for (const a of attachments(g, uid)) {
+		if (R.isBlank(g, a)) continue
 		// wordings constants.ts can't read whole: at least the numbers
 		const t = sentences(plain(card(a.id).text))
 			.filter((x) => /^attached/i.test(x) && !readConstant(x, card(a.id).name))
@@ -328,6 +329,15 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 		log(g, `${nameOf(g, uid)}: toughness ${tough}.`)
 		if (k <= 0) return
 	}
+	// Oliphaunt: "Cannot … take more than 3 damage each round."
+	const most = R.hurtCap(g, uid)
+	if (most != null) {
+		const had = i.hurt?.round === g.round ? i.hurt.n : 0
+		if (k > most - had) log(g, `${nameOf(g, uid)} can't take more than ${most} damage each round.`)
+		k = Math.min(k, most - had)
+		if (k <= 0) return
+		i.hurt = { round: g.round, n: had + k }
+	}
 	// An Evil Wound: "When attached hero would take any amount of damage, reduce the Ring-bearer's life an equal amount instead."
 	if (attachments(g, uid).some((a) => /When attached hero would take any amount of damage, reduce the Ring-bearer's life an equal amount instead/i.test(plain(card(a.id).text)))) {
 		log(g, `${nameOf(g, uid)} would take ${k} damage${why ? ` (${why})` : ''}: An Evil Wound.`)
@@ -511,6 +521,8 @@ export function newGame(s: GameSetup): Game {
 	// Flight to the Ford: "Shuffle each burden card … into a Burden deck."
 	const firstQuest = (sc?.cards ?? []).find(([id, , to]) => to === 'sharedQuestDeck' || to === 'sharedMainQuest')?.[0]
 	if (firstQuest && /into a Burden deck/i.test(plain(card(firstQuest).text))) PILE.sharedEncounterDeck2 = 'Burden deck'
+	// Journey to the Cross-roads: the Men of Harad lie facedown under it
+	if (firstQuest && /facedown under The Cross-roads/i.test(plain(card(firstQuest).text))) PILE.sharedEncounterDeck2 = CROSSROADS
 	for (const [id, k, to] of sc?.cards ?? []) {
 		for (let c = 0; c < k; c++) {
 			if (to === 'sharedQuestDeck' || to === 'sharedMainQuest') g.questDeck.push(id)
@@ -525,7 +537,13 @@ export function newGame(s: GameSetup): Game {
 		}
 	}
 	g.encounter = shuffle(g.encounter, g.rng)
-	for (const k of ['Encounter deck 2', 'Burden deck']) if (g.piles[k]) g.piles[k] = shuffle(g.piles[k], g.rng)
+	// Nightmare: "Place 1 Southron Warrior per player facedown under The Cross-roads"
+	const more = Object.values(g.inst).map((i) => /Place 1 (.+?) per player facedown under The Cross-roads/i.exec(plain(sideDef(g, i.uid).text))?.[1]).find(Boolean)
+	for (let k = more ? s.players.length : 0; k > 0; k--) {
+		const at = (g.piles['Set aside'] ?? []).findIndex((id) => card(id).name === more)
+		if (at >= 0) (g.piles[CROSSROADS] ??= []).push(...g.piles['Set aside'].splice(at, 1))
+	}
+	for (const k of ['Encounter deck 2', 'Burden deck', CROSSROADS]) if (g.piles[k]) g.piles[k] = shuffle(g.piles[k], g.rng)
 	// "Setup: The first player claims The One Ring and attaches it to the Ring-bearer."
 	const ring = Object.values(g.inst).find((i) => i.zone === 'play' && /claims The One Ring and attaches it to the Ring-bearer/i.test(plain(card(i.id).text)))
 	const bearer = ring && ringBearer(g)
@@ -534,6 +552,22 @@ export function newGame(s: GameSetup): Game {
 	return g
 }
 
+/** Journey to the Cross-roads: the facedown cards under The Cross-roads (from the top) and under The Black Gate. */
+const CROSSROADS = 'Under The Cross-roads'
+const BLACK_GATE = 'Under The Black Gate'
+/** Henneth Annûn: "ignore the Forced effects on stage 1B and The Black Gate" while it is the active location. */
+const hushed = (g: Game, uid: number) => (g.inst[uid].zone === 'quest' || nameOf(g, uid) === 'The Black Gate') && actives(g).some((u) => /ignore the Forced effects on stage 1B and The Black Gate/i.test(plain(sideDef(g, u).text)))
+/** Can this card go under The Black Gate now? (The lowest one, if several fit.) */
+function gateable(g: Game, r: Ref, job: Job): boolean {
+	const ok = (u: number | null | undefined) => u != null && !!g.inst[u] && !R.forbidden(g, 'gate', u)
+	if (r.r === 'self') return true
+	if (r.r === 'attacker') return ok(job.attack)
+	if (r.r !== 'most' && r.r !== 'each') return true
+	const us = Object.keys(g.inst).map(Number).filter((u) => matches(g, u, r.f, job.player, job))
+	if (r.r === 'each') return us.some(ok)
+	const v = (u: number) => stat(g, u, r.stat as StatKey)
+	return us.some((u) => ok(u) && us.every((x) => (r.low ? v(x) >= v(u) : v(x) <= v(u))))
+}
 /** `before`: effects of the old stage, which come first. */
 function startQuestDeck(g: Game, before: Job[] = []) {
 	const id = g.questDeck.shift()
@@ -1798,6 +1832,41 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			return 'ok'
 		}
+		case 'under': {
+			const top = g.piles[CROSSROADS]?.shift()
+			if (!top) {
+				log(g, 'No cards are left under The Cross-roads.')
+				return 'ok'
+			}
+			const p = s.who === 'first' ? g.first : job.player
+			log(g, `The top card under The Cross-roads is ${card(top).name}.`)
+			if (s.do === 'play') comeIn(g, top, 'engaged', p)
+			else {
+				g.encounter.unshift(top)
+				g.jobs.splice(1, 0, sys({ k: 'reveal', player: p, ...(s.engage ? { engage: true } : {}) }, p))
+			}
+			return 'ok'
+		}
+		case 'gate': {
+			const pile = (g.piles[BLACK_GATE] ??= [])
+			// a treachery puts itself there
+			if (s.to.r === 'self' && (job.src == null || !g.inst[job.src])) {
+				const at = job.srcId ? g.encDiscard.lastIndexOf(job.srcId) : -1
+				if (at < 0) return 'ok'
+				pile.push(...g.encDiscard.splice(at, 1))
+				log(g, `${card(job.srcId!).name} goes facedown under The Black Gate (${pile.length}).`)
+				return 'ok'
+			}
+			const us = refs(g, s.to, job, key, 'place under The Black Gate')
+			if (!us) return 'wait'
+			for (const u of us) {
+				if (!g.inst[u] || R.forbidden(g, 'gate', u)) continue
+				pile.push(g.inst[u].id)
+				log(g, `${nameOf(g, u)} goes facedown under The Black Gate (${pile.length}).`)
+				removeInst(g, u, 'gone')
+			}
+			return 'ok'
+		}
 		case 'untuck': {
 			const k = Object.keys(g.piles).find((x) => x.endsWith(`#${job.src}`))
 			if (!k) return 'ok'
@@ -2213,6 +2282,9 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					// "or exhaust The One Ring and …", "either flip Smeagol to Gollum, or Gollum makes an immediate attack"
 					if (o.some((y) => y.s === 'exhaust' && y.to.r === 'named' && !refs(g, y.to, job, '', '')?.some((u) => !g.inst[u].exhausted))) return false
 					if (x?.s === 'flip') return !!twoFaced(g, x.to === 'Gollum' ? 'Smeagol' : 'Gollum')
+					const deep = x?.s === 'after' ? x.then[0] : x
+					if (deep?.s === 'gate') return gateable(g, deep.to, job)
+					if (x?.s === 'under') return !!g.piles[CROSSROADS]?.length
 					if (x?.s === 'fromVictory') return g.victory.some((id) => R.printed(card(id), x.f))
 					if (x?.s === 'fetchEnc' && x.vp) return [...g.encounter, ...g.encDiscard, ...g.victory].some((id) => R.printed(card(id), x.f))
 					// "either discard 1 card from your hand, or …" with an empty hand
@@ -2225,6 +2297,10 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				if (can.filter(Boolean).length === 1) {
 					log(g, `${job.title}: ${s.labels[can.indexOf(true)]}.`)
 					job.steps.splice(job.i + 1, 0, ...s.opts[can.indexOf(true)])
+					return 'ok'
+				}
+				if (!can.includes(true) && s.opts.every((o) => ['under', 'gate'].includes(o[0]?.s) || (o[0]?.s === 'immediateAttack'))) {
+					log(g, `${job.title}: neither can be done.`)
 					return 'ok'
 				}
 				g.queue.push({ kind: 'ask', title: job.title, text: 'Choose one:', player: job.player, key: k2, options: s.labels })
@@ -2681,6 +2757,7 @@ function collect(g: Game, ev: Ev): Job[] {
 			const a = list[line]
 			if (a.kind !== 'forced' && a.kind !== 'response') continue
 			if (NO_RETURN.test(a.raw)) continue // removeInst()
+			if (a.kind === 'forced' && hushed(g, i.uid)) continue
 			const ts = triggersOf(a, d.name)
 			if (!ts) continue
 			const mine = i.ctl ?? i.owner ?? g.first
@@ -3108,7 +3185,9 @@ function settle(g: Game) {
 			const w = side ? null : wizardry(g, i.id, g.first)
 			if (w) g.jobs.splice(running && g.jobs[0] === running ? 1 : 0, 0, w)
 			// completed side quests go to the victory display
+			const won = questSays(g, new RegExp(`When ${nameOf(g, i.uid).replace(/[^\w\s'-]/g, '.')} is explored, the players win the game`, 'i')) ? nameOf(g, i.uid) : null
 			removeInst(g, i.uid, vp || side ? 'victory' : 'discard')
+			if (won) return endGame(g, true, `${won} is explored.`)
 		}
 	}
 	// Mire X: "When a location with the mire keyword has mire tokens equal to its mire X value, it is immediately discarded."
@@ -3137,6 +3216,9 @@ function settle(g: Game) {
 		const m = i.damage ? /If there are (\d+) damage tokens here, the players lose the game/i.exec(plain(sideDef(g, i.uid).text)) : null
 		if (m && i.damage >= Number(m[1])) return endGame(g, false, `${nameOf(g, i.uid)} has ${i.damage} damage.`)
 	}
+	// The Black Gate: "If there are at least X facedown cards under The Black Gate, the players lose the game. X is 3 more than the number of players."
+	const gone = g.piles[BLACK_GATE]?.length ?? 0
+	if (gone >= active(g).length + 3) return endGame(g, false, `${gone} cards are under The Black Gate.`)
 	// To Isengard!: "If there are no Captives in play, the players lose the game."
 	if (g.pursuit != null && g.round > 0 && !captives(g).length && isengard(g) != null) return endGame(g, false, 'No Captive is left to rescue.')
 	if (!g.jobs.length && !g.queue.length && g.round > 0) {
@@ -3315,6 +3397,9 @@ const questSays = (g: Game, re: RegExp) => g.quest != null && !!g.inst[g.quest] 
 /** "Exhaust Smeagol to travel here.": a Travel cost that can't be paid keeps the players out. */
 export function canPayTravel(g: Game, uid: number): boolean {
 	const tr = R.abilitiesOf(g, uid).find((a) => a.kind === 'travel')
+	// Southward Road, Shadowy Thicket; Foothills of Ephel Dúath
+	if (tr && /^The first player reveals the top facedown card under/i.test(tr.body)) return !!g.piles[CROSSROADS]?.length
+	if (tr && /^The first player engages an enemy in the staging area to travel here/i.test(tr.body)) return staging(g).some((i) => isEnemy(g, i.uid) && canEngage(g, i.uid))
 	if (!tr || !/^(?:Exhaust|Spend) .+ to travel here\.?$/i.test(tr.body)) return true
 	return canPay(g, effJob(g, '', tr.body.replace(/\s*to travel here\.?$/i, '.'), uid, g.first, {}).steps, uid, g.first)
 }
@@ -3418,7 +3503,7 @@ function phaseBody(g: Game, p: Phase) {
 		}
 		case 'encounter': {
 			// The Great River: "Skip the encounter phase."
-			if (questSays(g, /Skip the encounter phase/i)) {
+			if (questSays(g, /Skip the encounter phase/i) || actives(g).some((u) => /While .+? is the active location, skip both the encounter phase and combat phase/i.test(plain(sideDef(g, u).text)))) {
 				log(g, 'The encounter phase is skipped.')
 				g.jobs.push(sys({ k: 'phase', to: 'combat' }))
 				return
@@ -3428,13 +3513,15 @@ function phaseBody(g: Game, p: Phase) {
 			for (let k = 0; k < order.length; k++) {
 				const q = order[(fi + k) % order.length]
 				const en = R.barred(g, 'optEngageAny', q) ? [] : staging(g).filter((i) => isEnemyType(typeOf(g, i.uid)) && !R.forbidden(g, 'optEngage', i.uid) && canEngage(g, i.uid))
-				if (en.length) g.queue.push({ kind: 'optEngage', player: q, options: en.map((i) => i.uid) })
+				// Southward Road: "each player may optionally engage an additional enemy during the encounter phase"
+				const twice = actives(g).some((u) => /each player may optionally engage an additional enemy during the encounter phase/i.test(plain(sideDef(g, u).text)))
+				for (let t = Math.min(twice ? 2 : 1, en.length); t > 0; t--) g.queue.push({ kind: 'optEngage', player: q, options: en.map((i) => i.uid) })
 			}
 			g.jobs.push(sys({ k: 'engageChecks' }))
 			return
 		}
 		case 'combat':
-			if (questSays(g, /Skip the (?:quest phase and )?combat phase/i) || actives(g).some((u) => /While .+? is the active location, (?:it gains: "?)?skip the combat phase/i.test(plain(sideDef(g, u).text)))) {
+			if (questSays(g, /Skip the (?:quest phase and )?combat phase/i) || actives(g).some((u) => /While .+? is the active location, (?:it gains: "?)?skip (?:the|both the encounter phase and) combat phase/i.test(plain(sideDef(g, u).text)))) {
 				log(g, 'The combat phase is skipped.')
 				g.jobs.push(sys({ k: 'phase', to: 'refresh' }))
 				return
@@ -3768,7 +3855,7 @@ function afterMulligans(g: Game) {
 
 export const sphereOf = (id: string) => card(id).sphere ?? 'Neutral'
 /** Does this hero have the sphere (printed, or a gained resource icon)? */
-const hasIcon = (g: Game, uid: number, sp: string) => sphereOf(g.inst[uid].id) === sp || R.icons(g, uid).includes(sp) || attachments(g, uid).some((a) => new RegExp(`gains? an? \\[${sp}\\] resource icon`, 'i').test(plain(card(a.id).text)))
+const hasIcon = (g: Game, uid: number, sp: string) => sphereOf(g.inst[uid].id) === sp || R.icons(g, uid).includes(sp) || attachments(g, uid).some((a) => !R.isBlank(g, a) && new RegExp(`gains? an? \\[${sp}\\] resource icon`, 'i').test(plain(card(a.id).text)))
 /** Heroes that can pay for a card of this sphere. */
 export function payers(g: Game, p: number, id: string): number[] {
 	const sp = sphereOf(id)
@@ -4047,6 +4134,11 @@ function useAbility(g: Game, it: Extract<Intent, { t: 'ability' }>): string | nu
 
 export function migrate(g: Game) {
 	g.piles ??= {}
+	// games of Journey to the Cross-roads begun before the cards lay under it
+	if (g.piles['Encounter deck 2'] && Object.values(g.inst).some((i) => nameOf(g, i.uid) === 'Ambush the Men of Harad')) {
+		g.piles[CROSSROADS] = g.piles['Encounter deck 2']
+		delete g.piles['Encounter deck 2']
+	}
 	g.notes ??= []
 }
 
@@ -4227,6 +4319,8 @@ function step(g: Game, it: Intent): string | null {
 				log(g, `${pname(g, h.player)} chooses to engage.`)
 				engage(g, it.uid, h.player, true)
 			}
+			// (passed: no second one either)
+			else g.queue = g.queue.filter((q) => q.kind !== 'optEngage' || q.player !== h.player)
 			// later optional-engagement prompts: drop enemies no longer in the staging area
 			for (const q of g.queue) if (q.kind === 'optEngage') q.options = q.options.filter((u) => g.inst[u]?.zone === 'staging')
 			g.queue = g.queue.filter((q) => q.kind !== 'optEngage' || q.options.length)

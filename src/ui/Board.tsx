@@ -435,7 +435,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 						{Object.entries(g.piles)
 							.filter(([, ids]) => ids.length)
 							.map(([name, ids]) => (
-								<Pile key={name} label={name} n={ids.length} back={ENC_BACK} anchor={`pile-${name}`} onClick={() => setPileView({ title: name, ids: ids.slice(), from: name })} />
+								<Pile key={name} label={name} n={ids.length} back={ENC_BACK} anchor={`pile-${name}`} onClick={name === 'Under The Cross-roads' ? undefined : () => setPileView({ title: name, ids: ids.slice(), from: name })} />
 							))}
 					</div>
 				</section>

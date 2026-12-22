@@ -30,6 +30,8 @@ export type Count =
 	| { o: 'binnedEvents' }
 	/** Mire X on the active location; on the location that just left (`Job.gone`); damage beyond what killed the character. */
 	| { o: 'activeMire' | 'goneMire' | 'excess' }
+	/** Facedown cards under this card (or under the one named). */
+	| { o: 'under'; name?: string }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
@@ -43,6 +45,7 @@ export type Act =
 	| 'gang'
 	| 'tireQuest' | 'tireDefend' | 'tireAttack' | 'refresh' | 'check'
 	/** Players. */
+	| 'gate'
 	| 'draw' | 'lowerThreat' | 'travelAny' | 'optEngageAny' | 'events' | 'gain' | 'noTravel'
 export type Eff =
 	| { e: 'stat'; stat: StatKey; n: Amount }
@@ -66,6 +69,8 @@ export type Eff =
 	| { e: 'mill' }
 	/** No more than this much progress each round. */
 	| { e: 'cap'; n: Amount }
+	/** Can't take more than this much damage each round. */
+	| { e: 'hurtCap'; n: number }
 	| { e: 'advance' }
 	/** An enemy that engages the first player by itself. */
 	| { e: 'engageFirst' }
@@ -171,6 +176,9 @@ export function count(s0: string): Count | null {
 	if (/^(?:the amount of )?progress(?: tokens?)? (?:on (?:~|it|this (?:stage|quest))|here)$/i.test(s)) return { o: 'progress' }
 	if (/^resources?(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questRes' }
 	if (/^progress(?: tokens?)? on the (?:main|current) quest$/i.test(s)) return { o: 'questProgress' }
+	if (/^progress tokens? on stage 1B$/i.test(s)) return { o: 'questProgress' }
+	const below = /^facedown cards? under (?:(it|~)|(The .+))$/i.exec(s)
+	if (below && (below[1] || isCardName(below[2]))) return { o: 'under', ...(below[2] ? { name: below[2] } : {}) }
 	if (/^cards? in your hand$/i.test(s)) return { o: 'hand' }
 	if (/^poison(?: tokens?)? (?:it has|on (?:it|~|him|her))$/i.test(s)) return { o: 'poison' }
 	if (/^poison(?: tokens?)? in play$/i.test(s)) return { o: 'poisonAll' }
@@ -464,6 +472,7 @@ const ACTS: [RegExp, Act][] = [
 	[/^be dealt shadow cards?$/, 'shadow'],
 	[/^trigger (?:effects|abilities)$/, 'trigger'],
 	[/^be cancel+ed$/, 'cancel'],
+	[/^be placed under the black gate$/, 'gate'],
 	[/^have (?:any )?attachments$/, 'attach'],
 	[/^have restricted attachments$/, 'attachRestricted'],
 	[/^have player (?:card )?attachments$/, 'attachPlayer'],
@@ -618,6 +627,14 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if (/^(?:'when revealed'|shadow|encounter card) effects cannot be cancel+ed$/i.test(t)) return one('players', [{ e: 'no', act: 'cancel' }])
 	if ((m = /^(?:the )?players cannot travel (?:here|to ~)$/i.exec(t))) return one('self', [{ e: 'no', act: 'travel' }])
 	if ((m = /^(?:the )?players cannot travel to (.+)$/i.exec(t)) && isCardName(m[1])) return one({ type: 'card', name: m[1].replace(/^the /i, '') }, [{ e: 'no', act: 'travel' }])
+	// The Cross-roads
+	if ((m = /^the players cannot travel here unless there are no facedown cards under ~ and at least (\d+) progress tokens on stage 1B$/i.exec(t)))
+		return [
+			{ cond: [...cond, { x: { c: 'count', of: { o: 'under' }, op: '>=', n: 1 } }], t: 'self', eff: [{ e: 'no', act: 'travel' }] },
+			{ cond: [...cond, { x: { c: 'count', of: { o: 'questProgress' }, op: '<=', n: Number(m[1]) - 1 } }], t: 'self', eff: [{ e: 'no', act: 'travel' }] },
+		]
+	// Oliphaunt
+	if ((m = /^cannot (?:(have attachments) or )?take more than (\d+) damage each round$/i.exec(t))) return one('self', [...(m[1] ? [{ e: 'no', act: 'attach' } as Eff] : []), { e: 'hurtCap', n: Number(m[2]) }])
 	// Rouse the Ents (phaseBody('staging') reveals nothing)
 	if (/^do not commit characters to the quest or reveal encounter cards during the quest phase$/i.test(t)) return one({ type: 'character' }, [{ e: 'no', act: 'commit' }])
 	if ((m = /^enters play exhausted$/i.exec(t)) || (m = /^~ enters play exhausted$/i.exec(t))) return one('self', [{ e: 'start', exhausted: true }])

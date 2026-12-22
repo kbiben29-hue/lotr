@@ -4,7 +4,7 @@
 import type { Stat } from '../data/data'
 import { amount, canonTrait, isCardName, isTrait, type Amount, type C, type Eff, type StatKey } from './constants'
 import { readCost } from './costs'
-import { readGeneral } from './grammar'
+import { readGeneral, ref as anyRef } from './grammar'
 import { sentences } from './text'
 
 export type Who = 'you' | 'each' | 'first' | 'highest' | 'defending' | 'choose' | 'controller' | 'eachOther' | 'that'
@@ -281,6 +281,10 @@ export type Step =
 	| { s: 'fetchAll'; f: Filter }
 	/** Weather Hills: an enemy goes face down under this location, out of play / comes back when it leaves. */
 	| { s: 'tuck'; f: Filter }
+	/** The top facedown card under The Cross-roads: revealed (into the staging area, or `engage`), or just put into play engaged with you. */
+	| { s: 'under'; do: 'reveal' | 'play'; who: 'first' | 'you'; engage?: boolean }
+	/** Facedown under The Black Gate. */
+	| { s: 'gate'; to: Ref }
 	/** Flight to the Ford: "Set the Ring-bearer's life at 15." / "Reduce the Ring-bearer's life by 1." (`g.life`) */
 	| { s: 'life'; n: Amt; set?: boolean }
 	/** The burden deck: its top card is shuffled into / put on the encounter deck, or revealed as if from the encounter deck. */
@@ -540,7 +544,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^the players must (?:find and )?defeat .+ to win(?: this game)?$/i, (m) => ({ s: 'note', text: `Remember: ${m[0]}.` })],
 	[/^discarded objective cards are returned to the staging area$/i, () => ({ s: 'note', text: '' })],
 	[/^discard all attachments you control$/i, (_m, c) => ({ s: 'discard', to: { r: 'each', f: { type: 'attachment', ctl: c.shadow ? 'defending' : 'you' } } })],
-	[/^(?:choose and )?discard (?:an|1|a|one) (non-objective )?attachments? you control$/i, (m, c) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: c.shadow ? 'defending' : 'you', nonObjective: !!m[1] }, n: 1, by: c.shadow ? 'defending' : 'you' } })],
+	[/^(?:choose and )?discard (?:an|1|a|one) (non-?objective )?attachments? you control$/i, (m, c) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: c.shadow ? 'defending' : 'you', nonObjective: !!m[1] }, n: 1, by: c.shadow ? 'defending' : 'you' } })],
 	[/^deal (\w+) shadow cards? to (?:this attacker|the attacking enemy|attacking enemy)$/i, (m) => Array.from({ length: num(m[1]) ?? 1 }, () => ({ s: 'extraShadow', to: { r: 'attacker' } }) as Step)],
 	[/^that player draws (\w+) cards?$/i, (m) => ({ s: 'draw', who: 'that', n: num(m[1]) ?? 1 })],
 	[/^that player (?:reduces|lowers) his threat by (\w+)$/i, (m) => ({ s: 'threat', who: 'that', n: -(num(m[1]) ?? 0) })],
@@ -669,6 +673,14 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^discard this card$/i, () => ({ s: 'note', text: 'Discard this card.' })],
 	[/^(?:then, )?each player reveals (?:an|1) encounter card$/i, () => ({ s: 'reveal', n: 1, perPlayer: true })],
 	// staging / engagement
+	// Journey to the Cross-roads
+	[/^(?:the first player )?reveals? the top (?:card )?facedown card (?:from under|under|underneath) The Cross-roads and adds? it to the staging area(?: to travel here)?$/i, () => ({ s: 'under', do: 'reveal', who: 'first' })],
+	[/^reveal the top facedown card from under The Cross-roads and put it into play engaged with you$/i, () => ({ s: 'under', do: 'reveal', who: 'you', engage: true })],
+	[/^put the top card under The Cross-roads into play engaged with you$/i, () => ({ s: 'under', do: 'play', who: 'you' })],
+	[/^place (.+?) facedown under (?:The Black Gate|(?:the )?(?:this card|it|this))$/i, (m, c) => {
+		const to: Ref | null = /^this card$/i.test(m[1]) ? { r: 'self' } : /attacking enemy$/i.test(m[1]) ? { r: 'attacker' } : anyRef(m[1], c)
+		return to && { s: 'gate', to }
+	}],
 	[/^return (?:the )?attacking enemy to the staging area$/i, () => ({ s: 'toStaging', to: { r: 'attacker' } })],
 	[/^(?:add|put) (.+?) (?:in|into|to) the staging area$/i, (m, c) => {
 		if (/^(this|it|this card|this enemy|this location)$/i.test(m[1])) return { s: 'toStaging', to: { r: /^it$/i.test(m[1]) ? 'it' : 'self' } }
@@ -690,8 +702,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^attacking enemy makes an additional attack(?: against you)? after this one$/i, () => ({ s: 'extraAttack' })],
 	[/^deal (?:the )?(?:attacking enemy|it) (?:another|an additional|1 additional) shadow card$/i, () => ({ s: 'extraShadow', to: { r: 'attacker' } })],
 	[/^(?:it|this enemy) makes an immediate attack(?: against (?:you|the first player))?$/i, (m) => ({ s: 'immediateAttack', to: { r: /^it/i.test(m[0]) ? 'it' : 'self' }, who: 'first' })],
-	[/^discard (?:an|1|a) (non-objective )?attachment you control$/i, (m) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending', nonObjective: !!m[1] }, n: 1, by: 'defending' } })],
-	[/^(?:the )?defending player (?:must )?(?:choose and )?discards? (?:1|an|a|one) (non-objective )?attachments? he controls$/i, (m) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending', nonObjective: !!m[1] }, n: 1, by: 'defending' } })],
+	[/^discard (?:an|1|a) (non-?objective )?attachment you control$/i, (m) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending', nonObjective: !!m[1] }, n: 1, by: 'defending' } })],
+	[/^(?:the )?defending player (?:must )?(?:choose and )?discards? (?:1|an|a|one) (non-?objective )?attachments? he controls$/i, (m) => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending', nonObjective: !!m[1] }, n: 1, by: 'defending' } })],
 	[/^choose and discard (?:1|an|a) attachment from the defending character(?: \(.*\))?$/i, () => ({ s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'defending' }, n: 1, by: 'defending' } })],
 	[/^add (?:this card|it|this enemy|this location) to the victory display$/i, (m) => ({ s: 'victory', to: { r: /^add it/i.test(m[0]) ? 'it' : 'self' } })],
 	[/^(?:the )?(?:player with the highest threat(?: level)?|first player|defending player|each player) (?:must )?attach(?:es)? this card to (?:one of his heroes|a hero he controls)(?: \(.*)?$/i, (m) => {
@@ -776,7 +788,7 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 export function parseEffect(text: string, ctx: Ctx): Step[] {
 	let t = text
 	// "Forced: After a player …, he deals 1 damage …": that player
-	t = t.replace(/^he (?=deals|discards|raises|must|exhausts)/i, 'That player ')
+	t = t.replace(/^he (?=deals|discards|raises|must|exhausts|readies)/i, 'That player ')
 	// "X is the number of players …"
 	if (/X is the number of players/i.test(t)) t = t.replace(/,?\s*where X is the number of players(?: in the game)?/gi, '').replace(/X is the number of players(?: in the game)?\.?/gi, '').replace(/\bX\b/g, String(ctx.players))
 	// riddles: one step for the whole text
@@ -899,6 +911,10 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
 	}
+	// Journey to the Cross-roads
+	if (/^Each player, except the first player, searches the encounter deck for a different non-unique location,?(?: and)? adds it to the staging area\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'eachOther', steps: [{ s: 'fetchEnc', f: { type: 'location', common: true }, discardToo: false, to: 'staging', differ: true }] }]
+	// (settle() does this one)
+	if (/^If there are at least X facedown cards under The Black Gate, the players lose the game, where X is \d+ more than the number of players\.?$/i.test(s)) return []
 	// The Passage of the Marshes
 	if (/^Each player searches the encounter deck for 1 location, reveals it,? and adds it to the staging area\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'fetchEnc', f: { type: 'location' }, discardToo: false, to: 'staging', reveal: true }] }]
 	if (/^he makes an immediate attack\.?$/i.test(s)) return [{ s: 'immediateAttack', to: { r: 'self' }, who: 'first' }]

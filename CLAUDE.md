@@ -102,6 +102,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   (`Job.gone`: what a card was like when it left). `fromVictory`, `shadowSelf` (`Inst.held`), `fetchEnc.vp`, event `attacked` (once per declared attack), `notFrom()`
   (“Immune to non-[fellowship] player card effects”), `canPayTravel()` (a Travel cost that can't be paid: not offered). An eliminated first player's Smeagol /
   Ring-bearer goes to the next one. Tests: `marshes.test.ts`.
+  Journey to the Cross-roads: piles `Under The Cross-roads` (its order is hidden: the pile can't be opened) and `Under The Black Gate`; steps `under` (top card
+  revealed / engaged) and `gate` (`gateable()`, act `gate` = can't go there), count `under`, loss and win in `settle()`, `hushed()` (Henneth Annûn: Forced effects ignored),
+  `hurtCap` / `Inst.hurt` (Oliphaunt), `inGlade()` (Wooded Glade, part of `isBlank()`), Travel costs in `canPayTravel()`. Tests: `crossroads.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

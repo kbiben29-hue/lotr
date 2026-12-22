@@ -178,6 +178,11 @@ for (const re of [
 	/^while .+ is in the staging area, archery damage must be assigned to allies, if able\.?$/i,
 	/^while .+ has any hit points remaining, the players cannot win the game\.?$/i,
 	/^if frodo's choice is not in play, any time players would place progress on this quest/i,
+	// Journey to the Cross-roads: settle(), hushed() / phaseBody(), isBlank() in rules.ts
+	/^when .+ is explored, the players win the game\.?$/i,
+	/^while .+ is the active location, skip both the encounter phase and combat phase, and ignore the forced effects on stage 1b and the black gate\.?$/i,
+	/^while .+ is the active location, each player may optionally engage an additional enemy during the encounter phase\.?$/i,
+	/^while .+ is the active location, treat each non-objective attachment's text box as if it were blank\.?$/i,
 	// The Passage of the Marshes: stageBlocked()
 	/^the players cannot (advance|defeat this stage) unless the first player controls smeagol( and there are at least \d+ locations in the victory display)?\.?$/i,
 ]) LIVE_TEXT.push([re, () => true])

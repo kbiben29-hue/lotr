@@ -41,7 +41,7 @@ function nOf(s: string, x: Amount | null): N | null {
 }
 const NW = '(\\d+|x|an?|one|two|three|four|five|six|another|an additional)'
 
-function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
+export function ref(s0: string, ctx: Ctx, k: number | null = null): Ref | null {
 	const s = s0.trim().replace(/\.$/, '').replace(/ \(if able\)$|,? if able$/i, '')
 	if (/^(?:the )?attacking enemy$|^this attacker$/i.test(s)) return { r: 'attacker' }
 	if (/^(?:the )?defending character$/i.test(s)) return { r: 'defender' }
