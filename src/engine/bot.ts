@@ -68,10 +68,12 @@ export function botMove(g: Game): Intent | null {
 			return { t: 'attack', enemy, attackers: who.map((c) => c.uid) }
 		}
 		case 'assign': {
+			// allies first: as much as they can take
+			const must = (h.first ?? []).flatMap((u) => Array<number>(Math.max(0, stat(g, u, 'hp') - g.inst[u].damage)).fill(u)).slice(0, h.n)
 			const hs = h.options.filter((u) => isHero(g, u))
 			const tgt = (hs.length ? hs : h.options).slice().sort((a, b) => stat(g, b, 'hp') - g.inst[b].damage - (stat(g, a, 'hp') - g.inst[a].damage))
 			const out: number[] = []
-			for (let k = 0; k < h.n; k++) out.push(tgt[k % tgt.length])
+			for (let k = 0; k < h.n; k++) out.push(must[k] ?? tgt[k % tgt.length])
 			return { t: 'assign', uids: out }
 		}
 		case 'search':

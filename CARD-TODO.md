@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**43 of 272 jobs done. 1598 of 5229 cards (31%) need nothing more.**
+**44 of 272 jobs done. 1620 of 5229 cards (31%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (14/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (15/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -76,14 +76,14 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-breaking_of_the_fellowship** ~~Breaking of the Fellowship (The Lord of the Rings Standalone)~~
 - [x] **Q-the_urukhai** ~~The Uruk-hai (The Lord of the Rings Standalone)~~
 - [x] **Q-helms_deep** ~~Helm's Deep (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_road_to_isengard** The Road to Isengard (The Lord of the Rings Standalone) · 27
+- [x] **Q-the_road_to_isengard** ~~The Road to Isengard (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_passage_of_the_marshes** The Passage of the Marshes (The Lord of the Rings Standalone) · 35
 - [ ] **Q-journey_to_the_crossroads** Journey to the Cross-roads (The Lord of the Rings Standalone) · 23
 - [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 26
 - [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
 - [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 11
 - [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 36
-- [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 26
+- [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 25
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 25
 - [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 41
 - [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 1
@@ -192,7 +192,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_weather_hills** The Weather Hills (The Lost Realm & Angmar Awakened) · 24
 - [ ] **Q-deadmens_dike** Deadmen's Dike (The Lost Realm & Angmar Awakened) · 28
 - [ ] **Q-the_wastes_of_eriador** The Wastes of Eriador (The Lost Realm & Angmar Awakened) · 29
-- [ ] **Q-escape_from_mount_gram** Escape from Mount Gram (The Lost Realm & Angmar Awakened) · 48
+- [ ] **Q-escape_from_mount_gram** Escape from Mount Gram (The Lost Realm & Angmar Awakened) · 47
 - [ ] **Q-across_the_ettenmoors** Across the Ettenmoors (The Lost Realm & Angmar Awakened) · 48
 - [ ] **Q-the_treachery_of_rhudaur** The Treachery of Rhudaur (The Lost Realm & Angmar Awakened) · 41
 - [ ] **Q-the_battle_of_carn_dum** The Battle of Carn Dûm (The Lost Realm & Angmar Awakened) · 40
@@ -215,7 +215,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_black_serpent** The Black Serpent (The Sands of Harad & The Haradrim) · 23
 - [ ] **Q-the_dungeons_of_cirith_gurat** The Dungeons of Cirith Gurat (The Sands of Harad & The Haradrim) · 33
 - [ ] **Q-the_crossings_of_poros** The Crossings of Poros (The Sands of Harad & The Haradrim) · 29
-- [ ] **Q-journey_up_the_anduin** Journey Up the Anduin (The Wilds of Rhovanion & Ered Mithrin) · 28
+- [ ] **Q-journey_up_the_anduin** Journey Up the Anduin (The Wilds of Rhovanion & Ered Mithrin) · 27
 - [ ] **Q-lost_in_mirkwood** Lost in Mirkwood (The Wilds of Rhovanion & Ered Mithrin) · 44
 - [ ] **Q-the_kings_quest** The King's Quest (The Wilds of Rhovanion & Ered Mithrin) · 41
 - [ ] **Q-the_withered_heath** The Withered Heath (The Wilds of Rhovanion & Ered Mithrin) · 36
@@ -226,7 +226,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_fate_of_wilderland** The Fate of Wilderland (The Wilds of Rhovanion & Ered Mithrin) · 11
 - [ ] **Q-the_river_running** The River Running (A Shadow in the East & The Vengeance of Mordor) · 18
 - [ ] **Q-danger_in_dorwinian** Danger in Dorwinian (A Shadow in the East & The Vengeance of Mordor) · 33
-- [ ] **Q-temple_of_doom** Temple of Doom (A Shadow in the East & The Vengeance of Mordor) · 36
+- [ ] **Q-temple_of_doom** Temple of Doom (A Shadow in the East & The Vengeance of Mordor) · 35
 - [ ] **Q-wrath_and_ruin** Wrath and Ruin (A Shadow in the East & The Vengeance of Mordor) · 22
 - [ ] **Q-the_city_of_ulfast** The City of Ulfast (A Shadow in the East & The Vengeance of Mordor) · 10
 - [ ] **Q-challenge_of_the_wainriders** Challenge of the Wainriders (A Shadow in the East & The Vengeance of Mordor) · 39
@@ -241,7 +241,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_battle_of_laketown** The Battle of Lake-town (Print on Demand) · 35
 - [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 36
 - [ ] **Q-the_old_forest** The Old Forest (Print on Demand) · 27
-- [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 29
+- [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 27
 - [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 56
 - [ ] **Q-murder_at_the_prancing_pony** Murder at the Prancing Pony (Print on Demand) · 34
 - [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 25

@@ -43,13 +43,15 @@ let depth = 0
 function* inForce(g: Game): Generator<{ src: number; r: Rule; uids?: number[] }> {
 	for (const l of g.lasting ?? []) yield { src: l.src, r: l.rule, uids: l.uids }
 	for (const i of Object.values(g.inst)) {
-		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A') || i.blank === g.round || i.captive || (i.poison && midnight(g))) continue
+		if (!ON.has(i.zone) || (i.zone === 'quest' && i.side === 'A') || i.captive || isBlank(g, i)) continue
 		const rs = rulesOf(sideDef(g, i.uid))
 		for (const r of rs) if (r.eff.length) yield { src: i.uid, r }
 	}
 }
 /** Patch of Midnight: "treat the text box of each poisoned character as if it were blank (except for Traits)". */
 const midnight = (g: Game) => g.active != null && /treat the text box of each poisoned character as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
+/** "Treat its text box as if it were blank." */
+export const isBlank = (g: Game, i: Game['inst'][number]) => i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
 const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
 
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
@@ -293,7 +295,7 @@ export const icons = (g: Game, uid: number): string[] => [...on(g, uid, 'icon')]
 /** A card's abilities: printed, then gained ("While in the staging area, it gains: …"). */
 export function abilitiesOf(g: Game, uid: number): Ability[] {
 	if (g.inst[uid].captive) return []
-	const own = printedAbilities(sideDef(g, uid))
+	const own = isBlank(g, g.inst[uid]) ? [] : printedAbilities(sideDef(g, uid))
 	let more: Ability[] | null = null
 	for (const { e } of on(g, uid, 'text')) if (e.e === 'text') more = [...(more ?? []), ...abilities(e.text.replace(/~/g, sideDef(g, uid).name)).filter((a) => a.kind !== 'passive')]
 	return more ? [...own, ...more] : own

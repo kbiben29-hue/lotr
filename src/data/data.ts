@@ -76,6 +76,8 @@ function unmixed(s: Side) {
 }
 /** Cards the database has wrong, by what is printed on them (effects in our own words). */
 const FIXES: Record<string, Partial<Side>> = {
+	// Gates of Isengard: Victory 1 is missing
+	'27299002-f9b0-4f9d-a87b-012a6a6993ca': { vp: 1 },
 	// Cut Off (Journey in the Dark, Nightmare): its shadow effect stands where the text should be
 	'7e9a0e02-59cd-46de-83a8-4b8fe49c7021': {
 		text: 'When Revealed: Either deal 1 damage to each character you control, or progress cannot be placed on the current quest until the end of the round.',

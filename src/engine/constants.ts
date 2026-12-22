@@ -33,7 +33,8 @@ export type Count =
 	| { o: 'attached'; f: Filter; host?: boolean }
 export type Target = 'self' | 'attached' | 'active' | 'quest' | 'stage' | Filter
 export type Act =
-	| 'attack' | 'defend' | 'commit' | 'ready' | 'damage' | 'heal' | 'optEngage' | 'engage' | 'leaveStaging' | 'shadow' | 'progress' | 'travel' | 'trigger' | 'cancel' | 'attach' | 'attachRestricted' | 'attachPlayer' | 'attachNonObjective'
+	/** 'readyCard': only by player card effects (the refresh phase still readies it). */
+	| 'attack' | 'defend' | 'commit' | 'ready' | 'readyCard' | 'damage' | 'heal' | 'optEngage' | 'engage' | 'leaveStaging' | 'shadow' | 'progress' | 'travel' | 'trigger' | 'cancel' | 'attach' | 'attachRestricted' | 'attachPlayer' | 'attachNonObjective'
 	/** "does not exhaust to…" / "does not ready during the refresh phase". */
 	| 'beAttacked'
 	/** More than one attacker. */
@@ -282,6 +283,8 @@ export function condition(s0: string): C[] | null {
 		const n = Number(/\d+/.exec(q)?.[0] ?? 0)
 		return [{ x: /any|each/.test(who) ? { c: 'hands', who: /any/.test(who) ? 'any' : 'each', op, n } : { c: 'count', of: { o: who === 'you' ? 'hand' : 'firstHand' }, op, n } }]
 	}
+	const dh = /^the defending player has (\d+) or (?:fewer|less) cards in (?:his )?hand$/i.exec(s)
+	if (dh) return [{ x: { c: 'count', of: { o: 'hand' }, op: '<=', n: Number(dh[1]) } }]
 	const has = /^(.+?) has (?:the |an? )?(.+?) attached$/i.exec(s)
 	if (has && isCardName(has[2]) && target(has[1])) return [{ x: { c: 'holds', t: target(has[1])!, name: has[2] } }]
 	const act = /^the active location is (?:an? )?(.+)$/i.exec(s) ?? /^there is (?:an? )(.+) active location$/i.exec(s)
@@ -436,7 +439,8 @@ const ACTS: [RegExp, Act][] = [
 	[/^attack$/, 'attack'],
 	[/^defend$/, 'defend'],
 	[/^(?:commit to (?:a |the )?quests?|quest|be committed to (?:a|the) quest)$/, 'commit'],
-	[/^(?:ready|be readied)(?: (?:from|by) (?:player )?card effects)?$/, 'ready'],
+	[/^(?:ready|be readied) (?:from|by) (?:player )?card effects$/, 'readyCard'],
+	[/^(?:ready|be readied)$/, 'ready'],
 	[/^(?:take damage|be damaged|be dealt damage)$/, 'damage'],
 	[/^be healed(?: by (?:player )?card effects)?$/, 'heal'],
 	[/^be optionally engaged$/, 'optEngage'],
@@ -597,6 +601,9 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if (/^~ engages the first player$/i.test(t)) return one('self', [{ e: 'engageFirst' }])
 	if (/^(?:'when revealed'|shadow|encounter card) effects cannot be cancel+ed$/i.test(t)) return one('players', [{ e: 'no', act: 'cancel' }])
 	if ((m = /^(?:the )?players cannot travel (?:here|to ~)$/i.exec(t))) return one('self', [{ e: 'no', act: 'travel' }])
+	if ((m = /^(?:the )?players cannot travel to (.+)$/i.exec(t)) && isCardName(m[1])) return one({ type: 'card', name: m[1].replace(/^the /i, '') }, [{ e: 'no', act: 'travel' }])
+	// Rouse the Ents (phaseBody('staging') reveals nothing)
+	if (/^do not commit characters to the quest or reveal encounter cards during the quest phase$/i.test(t)) return one({ type: 'character' }, [{ e: 'no', act: 'commit' }])
 	if ((m = /^enters play exhausted$/i.exec(t)) || (m = /^~ enters play exhausted$/i.exec(t))) return one('self', [{ e: 'start', exhausted: true }])
 	if ((m = /^~ enters play with (\d+) (resource|damage)(?: tokens?)? (?:on (?:it|him|her)|in (?:his|her) resource pool)$/i.exec(t))) return one('self', [{ e: 'start', ...(m[2] === 'damage' ? { damage: Number(m[1]) } : { res: Number(m[1]) }) }])
 	if ((m = /^(?:(you|the first player|each player) )?draws? (\d+) additional cards? (?:during|in|at the beginning of) the resource phase$/i.exec(t))) return one(/first/i.test(m[1] ?? '') ? 'first' : /each/i.test(m[1] ?? '') ? 'players' : 'you', [{ e: 'extra', what: 'draw', n: Number(m[2]) }])

@@ -843,10 +843,12 @@ function PromptPanel({
 		case 'commit': {
 			const will = commitSel.reduce((s, u) => s + stat(g, u, 'will'), 0)
 			const { will: already, threat } = questTotals(g)
+			// Rouse the Ents
+			const closed = g.quest != null && /Do not commit characters to the quest/i.test(sideDef(g, g.quest).text ?? '')
 			return (
 				<div className="panel prompt">
 					<h3>{who}Commit characters to the quest</h3>
-					<p className="sub">Tap the characters you send questing (they exhaust), then confirm. The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.{isDefense(g) && <> <b>Defense:</b> if threat beats your willpower, the enemy makes that much progress (your threat doesn’t go up). Hold them off: you make no progress yourself.</>}</p>
+					{closed ? <p className="sub">Nobody can quest at this stage and no encounter cards are revealed. Tap a card with a <b>Quest Action</b> to use it (as often as you like), then confirm.</p> : <p className="sub">Tap the characters you send questing (they exhaust), then confirm. The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.{isDefense(g) && <> <b>Defense:</b> if threat beats your willpower, the enemy makes that much progress (your threat doesn’t go up). Hold them off: you make no progress yourself.</>}</p>}
 					{row(
 						characters(g, head.player).filter((c) => !c.exhausted).map((c) => c.uid),
 						(u) => commitSel.includes(u),

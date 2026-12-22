@@ -223,13 +223,17 @@ export type Step =
 	/** Helm's Deep: `aside` one copy per player (the rest leaves the game), `intoDecks` one copy into each deck, `bypass` stage 1B, `noAttacks` this round. */
 	| { s: 'helm'; do: 'aside' | 'intoDecks' | 'bypass' | 'noAttacks'; name: string }
 	| { s: 'assign'; n: Amt; f: Filter }
+	/** Trigger the Wizardry effect on the active location (surge if it has none) / of the shadow card, as if you were alone. */
+	| { s: 'wizardry'; shadow?: boolean }
+	/** The Road to Isengard (engine.ts `roadToIsengard()`): on to stage 2, Saruman's Staff, Orthanc's 3 cards, the hand limit of 6. */
+	| { s: 'isengard'; do: 'rouse' | 'staff' | 'orthanc' | 'handLimit'; n: number }
 	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
 	| { s: 'move'; what: 'res' | 'damage' | 'progress'; from: Ref; to: Ref; n: Amt }
 	| { s: 'activate'; to: Ref; /** An active location already there stays: there are now 2. */ second?: boolean }
 	/** "At the end of the quest phase, …": these steps wait for the end of that phase. */
 	| { s: 'delay'; at: string; steps: Step[] }
 	/** "Treat its printed text box as if it were blank until the end of the round." */
-	| { s: 'blank'; to: Ref }
+	| { s: 'blank'; to: Ref; till?: 'combat' }
 	/** Poison tokens on characters (negative: discard). */
 	| { s: 'poison'; to: Ref; n: Amt }
 	/** "Discard 4 poison": from characters in play, the first player choosing. */
@@ -262,7 +266,7 @@ export type Step =
 	/** "Choose a different quest to be the current quest until the end of the round, if able. If it did not change, this card gains Doomed 3." */
 	| { s: 'switchQuest'; doomed: number }
 	/** "take control of Misty Mountain Eagle" (the first player) */
-	| { s: 'takeControl'; to: Ref }
+	| { s: 'takeControl'; to: Ref; /** You, not the first player. */ you?: boolean }
 	/** "The players (as a group) exhaust X characters": the first player picks them. */
 	| { s: 'exhaustN'; n: Amt }
 	/** After the attacks of an `ire` step: "the players cannot place progress on the current quest this round". */
@@ -491,6 +495,12 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 }
 
 const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][] = [
+	// "that character's controller …" (Lieutenant of Orthanc), "its owner …" (Ring-wall): the player the event names
+	[/^(?:that (?:character|hero|ally)'s controller|its owner) (?:must )?(discards .+)$/i, (m, c) => {
+		const a = parseSentence(m[1].replace(/^discards/i, 'Discard').replace(/\bhis\b/g, 'your').replace(/\ba random card\b/i, '1 random card'), c)
+		return a && !a.some((x) => x.s === 'manual') ? { s: 'perPlayer', who: 'that', steps: a } : null
+	}],
+	[/^this makes an additional attack against you after this one$/i, () => ({ s: 'extraAttack' })],
 	// The Uruk-hai: Captives (removeInst() puts Grishnákh's back)
 	[/^each player chooses 1 non-\[fellowship\] hero he controls to be a Captive\b.*$/i, () => ({ s: 'captive', do: 'take' })],
 	[/^the first player attaches 1 of the Captives to (?:him|this)$/i, () => ({ s: 'captive', do: 'attach' })],
@@ -891,6 +901,24 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		const a = parseSentence('Add this card to the victory display.', ctx)
 		return a && [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'res' }, op: '>=', n: Number(m[1]) } }], then: [...a, { s: 'advance', n: Number(m[3]) }] }]
 	}
+	// The Road to Isengard
+	if (/^Then, the players may advance to stage 2\.?$/i.test(s)) return [{ s: 'if', cond: '__may:advance to stage 2', then: [{ s: 'isengard', do: 'rouse', n: 2 }] }]
+	if (/^(?:If the players advance, the first player shuffles the encounter discard pile|Then, remove each Ent objective in the staging area)/i.test(s) && flat(out).some((x) => x.s === 'isengard')) return []
+	if ((m = /^Then, if there are (\d+) damage tokens here, advance to stage (\d)A\.?$/i.exec(s))) return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'damage' }, op: '>=', n: Number(m[1]) } }], then: [{ s: 'advance', n: Number(m[2]) }] }]
+	if ((m = /^Each player with more than (\d+) cards in his hand discards cards from his hand until he has only \d+\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'isengard', do: 'handLimit', n: Number(m[1]) }] }]
+	// (settle() does these two)
+	if (/^cancel any progress placed on the quest this phase and return Orthanc to the staging area\.?$/i.test(s) || /^If a player has 0 cards in his hand, he is eliminated from the game\.?$/i.test(s)) return []
+	if (/^Trigger the Wizardry effect on the active location\.?$/i.test(s)) return [{ s: 'wizardry' }]
+	if (/^If no Wizardry effect is triggered this way, .+ gains surge\.?$/i.test(s) && flat(out).some((x) => x.s === 'wizardry')) return []
+	if (/^the defending player resolves (?:its|that Wizardry) effect as if he is the only player in the game\.?$/i.test(s)) return [{ s: 'wizardry', shadow: true }]
+	if (/^Saruman attacks that player\.?$/i.test(s)) return [{ s: 'isengard', do: 'staff', n: 2 }]
+	if (/^(?:Deal and resolve 2 shadow cards for this attack|Then, remove 1 damage from Saruman)\.?$/i.test(s) && flat(out).some((x) => x.s === 'isengard')) return []
+	if ((m = /^the first player looks at the top (\d+) cards of the encounter deck, reveals 1, and discards the others\.?$/i.exec(s))) return [{ s: 'isengard', do: 'orthanc', n: Number(m[1]) }]
+	if ((m = /^Then, if there are (\d+) resources here, discard them to take control of .+$/i.exec(s))) return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'res' }, op: '>=', n: Number(m[1]) } }], then: [{ s: 'token', what: 'res', to: { r: 'self' }, n: -Number(m[1]) }, { s: 'takeControl', to: { r: 'self' }, you: true }] }]
+	if ((m = /^If (.+?) is in play, (?:he|she|it) makes an immediate attack against you\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'immediateAttack', to: { r: 'named', name: m[1] }, who: 'you' }]
+	if (/^Until the end of the round, characters cannot be declared as attackers\.?$/i.test(s)) return [{ s: 'helm', do: 'noAttacks', name: '' }]
+	if (/^Until the end of the combat phase, treat each damaged character's text box as if (?:it )?was blank\.?$/i.test(s)) return [{ s: 'blank', to: { r: 'each', f: { type: 'character', damaged: true } }, till: 'combat' }]
+	if ((m = /^Discard (\d+) random cards? from your hand and assign X damage among characters you control, where X is the discarded card's printed cost\.?$/i.exec(s))) return [{ s: 'discardRandom', who: 'you', n: Number(m[1]) }, { s: 'assign', n: { base: 0, mul: 1, of: { o: 'binnedCost' } }, f: { type: 'character', ctl: 'you' } }]
 	// Flight to the Ford
 	if ((m = /^(?:then,? )?reduce (.+?)(?:'s|s'?) \[willpower\], \[attack\],? and \[defense\] to 0 until the end of the round\.?$/i.exec(s))) {
 		const to = refOf(m[1], ctx)

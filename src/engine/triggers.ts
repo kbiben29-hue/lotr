@@ -29,16 +29,20 @@ export type Ev =
 	| { k: 'enter' | 'leaves' | 'staged'; uid: number }
 	| { k: 'played'; uid?: number; id: string; player: number }
 	| { k: 'revealed'; uid?: number; id: string; player: number }
-	| { k: 'drawn'; player: number }
-	| { k: 'destroyed'; uid: number; by: number[] }
+	/** `card`: by a player card's effect. */
+	| { k: 'drawn'; player: number; card?: boolean }
+	/** `player`: whoever controlled the character. */
+	| { k: 'destroyed'; uid: number; by: number[]; player?: number }
 	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number }
-	| { k: 'healed' | 'ready' | 'exhaust'; uid: number }
+	| { k: 'healed' | 'ready' | 'exhaust'; uid: number; player?: number }
 	| { k: 'engaged'; uid: number; player: number; optional?: boolean }
 	/** An attack by an enemy or a character: before it resolves, and after. */
 	| { k: 'attacks'; uid: number; after: boolean; player: number }
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
 	| { k: 'undefended'; uid: number; player: number }
 	| { k: 'shadowDealt' | 'shadowNone'; uid: number; riddle?: boolean; burgle?: boolean }
+	/** The shadow card just turned up has a Wizardry effect. */
+	| { k: 'shadowWizard'; uid: number; id: string; player: number }
 	/** A Hide test was made. */
 	| { k: 'hide'; player: number; ok: boolean }
 	/** A [baggins] resource was spent or discarded (one event each). */
@@ -80,6 +84,8 @@ export interface Trig {
 	burgle?: boolean
 	/** "an encounter card effect is canceled": shadow effects too. */
 	anyFx?: boolean
+	/** Cards drawn by a player card's effect. */
+	card?: boolean
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -162,6 +168,9 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is dealt (?:a|any) shadow cards?( with no (?:shadow )?effect)?$/, (m) => [{ k: m[2] ? 'shadowNone' : 'shadowDealt', who: W(m[1]) }]],
 	[/^(.+?) is dealt a shadow card with a riddle$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), riddle: true }]],
 	[/^(.+?) is dealt a shadow card with a burgle effect$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), burgle: true }]],
+	[/^(.+?) is dealt a shadow card with (?:the wizardry keyword|a wizardry effect)$/, (m) => [{ k: 'shadowWizard', who: W(m[1]) }]],
+	[/^any amount of damage is healed from (.+)$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
+	[new RegExp(`^${PLAYER} draws? any number of cards from a player card effect$`), (m) => [{ k: 'drawn', p: playerOf(m[1]), card: true }]],
 	[/^each time an? \[baggins\] resource is spent or discarded$/, () => [{ k: 'baggins' }]],
 	[/^(a player|you|engaged player|the engaged player|the first player) (fails a|makes a successful|passes a) hide test$/, (m) => [{ k: 'hide', p: playerOf(m[1]), ok: !/fails/.test(m[2]) }]],
 	[/^(.+?) takes damage from an attack made by (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W(m[2]) }]],
@@ -318,6 +327,8 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return (!x.riddle || !!ev.riddle) && (!x.burgle || !!ev.burgle)
 		case 'engaged':
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
+		case 'drawn':
+			return !x.card || !!ev.card
 		case 'threatUp':
 			return !x.doomed || !!ev.doomed
 		case 'canceled':

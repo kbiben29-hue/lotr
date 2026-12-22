@@ -61,6 +61,8 @@ export interface Inst {
 	ko?: boolean
 	/** "Treat its printed text box as if it were blank": the round it is blank for. */
 	blank?: number
+	/** …blank until this phase ends, whichever round that is (Poisoned Vapour). */
+	blankTill?: Phase
 	/** The Uruk-hai: a Captive, under To Isengard! or held by Grishnákh (zone 'attached'): nobody's hero, its text is blank. */
 	captive?: boolean
 }
@@ -107,6 +109,8 @@ export interface Job {
 	undefended?: boolean
 	/** Shadow effect: the attack being resolved. */
 	attack?: number
+	/** The shadow card with a Wizardry effect that set it off (Saruman, Wolf of Isengard). */
+	wizard?: string
 	/** System job. */
 	sys?: SysJob
 	/** Part of another effect ("each player …"): goes on counting with it. */
@@ -147,6 +151,8 @@ export type SysJob =
 	| { k: 'askDefend'; enemy: number; player: number }
 	| { k: 'playerHit'; enemy: number; player: number; attackers: number[] }
 	| { k: 'stageDone' }
+	/** Prompts that waited while an ability used in the middle of them was carried out. */
+	| { k: 'resume'; queue: Prompt[] }
 
 export type Phase = 'setup' | 'resource' | 'planning' | 'quest' | 'staging' | 'travel' | 'encounter' | 'combat' | 'refresh' | 'over'
 
@@ -163,7 +169,7 @@ export type Prompt =
 	| { kind: 'defend'; player: number; enemy: number; options: number[] }
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
 	| { kind: 'attack'; player: number; options: number[] }
-	| { kind: 'assign'; player: number; n: number; title: string; options: number[] }
+	| { kind: 'assign'; player: number; n: number; title: string; options: number[]; /** These have to be assigned all they can take before the others get any (Plain of Isengard). */ first?: number[] }
 	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** What the card is for; one has to be picked. */ must?: string; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
@@ -271,6 +277,8 @@ export interface Game {
 	/** Progress placed on the current quest in this round, and the most it can get in that round (Unseen Barrier). */
 	questGot?: { round: number; n: number }
 	questCap?: { round: number; n: number }
+	/** Progress placed on the current quest in this phase (Orthanc cancels it). */
+	questPhase?: { key: string; n: number }
 	/** Players whose engaged enemies add their [threat] to the staging area in that round (Fighting Uruk-hai). */
 	engagedThreat?: { round: number; players: number[] }
 }

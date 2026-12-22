@@ -90,6 +90,12 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   Helm's Deep: `isDefense()` (Defense keyword: the encounter deck makes the progress, no threat raised; `lastQuest.enemy`), `onQuest()` = progress for the current
   quest, active location first (every `progress` step on `{ r: 'quest' }` too, unless `bypass`: “(bypassing any active location)”), `helm` step (one copy per
   player of a card laid in the staging area, bypass stage 1B, `g.noAttacks`), `questDone` event, conditions `idle` / `sieged`. Tests: `helms-deep.test.ts`.
+  The Road to Isengard: ability kind `wizardry` (“Wizardry: …”): `wizardry()` runs it when the location is explored (settle()), for Machines of Isengard
+  (`wizardry` step) and as a shadow card (`shadowWizard` event, `Job.wizard`; `solo` = as if that player were alone, for Saruman). `isengard` step
+  (`roadToIsengard()`: leaving stage 1, Saruman's Staff, Orthanc's 3 cards, hand limit), `g.questPhase` (progress this phase, cancelled by Orthanc),
+  `Inst.blankTill`, `isBlank()` (rules.ts: a blank card has no abilities or keywords), act `readyCard` (“readied by player card effects”: the refresh phase
+  still readies), `NO_RETURN` (“When X leaves play, remove it from the game”), `assign.first` (allies first). “that character's controller” / “its owner” = `Job.who`,
+  from the event's `player`. An ability used while a prompt is open happens at once; the prompt comes back after it (`resume` job). Tests: `isengard.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

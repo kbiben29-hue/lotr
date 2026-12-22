@@ -173,6 +173,10 @@ for (const re of [
 	/^if there are no captives in play, the players lose the game\.?$/i,
 	/^each captive is immune to player card effects\.?$/i,
 	/^allies cannot be declared as attackers or defenders against \w+\.?$/i,
+	// The Road to Isengard: farEngaged(), sysJob('combat') / the assign step, stageBlocked()
+	/^while orthanc is the active location, saruman is considered to be engaged with the first player\.?$/i,
+	/^while .+ is in the staging area, archery damage must be assigned to allies, if able\.?$/i,
+	/^while .+ has any hit points remaining, the players cannot win the game\.?$/i,
 	/^if frodo's choice is not in play, any time players would place progress on this quest/i,
 ]) LIVE_TEXT.push([re, () => true])
 

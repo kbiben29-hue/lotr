@@ -55,6 +55,8 @@ function refOf(s: string): Ref | null {
 function one(p: string): Step[] | null {
 	let m: RegExpExecArray | null
 	const t = p.replace(/ from play$/i, '')
+	// one of several copies the players may have (Breaking Isengard)
+	if ((m = /^exhaust (Ent of Fangorn)$/i.exec(t))) return [{ s: 'exhaust', to: { r: 'choose', f: { type: 'character', name: m[1], ctl: 'you' }, n: 1 } }]
 	if ((m = /^exhaust (.+)$/i.exec(t))) {
 		const to = refOf(m[1])
 		return to && [{ s: 'exhaust', to }]

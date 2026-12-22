@@ -1,7 +1,7 @@
 // Splits a card's text into its parts: keywords, triggered abilities (Action / Response / Forced /
 // When Revealed / Travel / Shadow / Setup), and passive text.
 
-export type AbilityKind = 'action' | 'response' | 'forced' | 'whenRevealed' | 'travel' | 'shadow' | 'setup' | 'passive'
+export type AbilityKind = 'action' | 'response' | 'forced' | 'whenRevealed' | 'travel' | 'shadow' | 'setup' | 'wizardry' | 'passive'
 export interface Ability {
 	kind: AbilityKind
 	/** "Planning Action", "Combat Action"… → the phase it's limited to. */
@@ -34,6 +34,8 @@ export const plain = (t?: string) =>
 		// (Helm's Deep)
 		.replace(/\bImmmune\b/g, 'Immune')
 		.replace(/\bBloodied Berserker\b/g, 'Blooded Berserker')
+		// (The Road to Isengard)
+		.replace(/\bbe readed by\b/g, 'be readied by')
 		// a card name with its own exclamation mark isn't the end of a sentence
 		.replace(/To Isengard!(?= (?:to|and)\b)/g, 'To Isengard')
 		.replace(/To Isengard!/g, 'To Isengard.')
@@ -69,7 +71,7 @@ export function keywordsIn(kw?: string, text?: string): string[] {
 /** Text gained by a card is in quotes, sometimes single ones: make them double. */
 const quoted = (t: string) => t.replace(/((?:gains?|text)[:,]?:?) '((?:[^']|'(?=when revealed)|(?<=when revealed)'|(?<=[a-z])'(?=[a-z]))+)'/gi, '$1 "$2"').replace(/(gains)(:?) "/g, '$1: "')
 
-const MARK = /\b((?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valour|Setup)\s+)?(Action|Response|Forced|When Revealed|When revealed|When Sacked|Last Gasp|Resolution|Travel|Shadow|Setup|Valour Action|Valour Response):\s*/g
+const MARK = /\b((?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valour|Setup)\s+)?(Action|Response|Forced|When Revealed|When revealed|When Sacked|Last Gasp|Resolution|Travel|Shadow|Setup|Wizardry|Valour Action|Valour Response):\s*/g
 
 /** "Exhaust X to ready Y": what comes before the first "to <do something>" in the first sentence is the cost. */
 const DO = '(?:add|attach|attack|cancel|change|choose|commit|count|deal|declare|discard|discover|draw|engage|exhaust|explore|flip|gain|give|have|heal|increase|look|lower|make|move|name|place|play|prevent|put|raise|ready|reduce|remove|reset|resolve|return|reveal|search|shuffle|switch|swap|take|target|travel|treat|trigger|use|immediately|allow|force|redirect|optionally|reorder|examine|set|skip|spend|pay|turn|double|apply|copy|claim|rescue|pass|lose|unattach|transfer)'
@@ -155,7 +157,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			}
 			const raw = t.slice(mk.at, i + 1 < marks.length ? marks[i + 1].at : undefined).trim()
 			const k = mk.kind.toLowerCase()
-			const kind: AbilityKind = k.includes('action') ? 'action' : k.includes('response') ? 'response' : k === 'forced' || k === 'last gasp' || k === 'resolution' ? 'forced' : k === 'when revealed' || k === 'when sacked' ? 'whenRevealed' : k === 'travel' ? 'travel' : k === 'shadow' ? 'shadow' : 'setup'
+			const kind: AbilityKind = k.includes('action') ? 'action' : k.includes('response') ? 'response' : k === 'forced' || k === 'last gasp' || k === 'resolution' ? 'forced' : k === 'when revealed' || k === 'when sacked' ? 'whenRevealed' : k === 'travel' ? 'travel' : k === 'shadow' ? 'shadow' : k === 'wizardry' ? 'wizardry' : 'setup'
 			// always-on text after the effect: "Attached character cannot ready.", "If this Sack card is removed, …"
 			if (kind !== 'action' && kind !== 'response' && !/"/.test(body)) {
 				const all = sentences(body)
