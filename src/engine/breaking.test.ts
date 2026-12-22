@@ -87,12 +87,28 @@ test('Fallen into Evil: the hero becomes an enemy', () => {
 	const g = split(['coreLeadership'])
 	const before = heroes(g, 0).length
 	const h = heroes(g, 0).find((x) => x.uid !== ringBearer(g))!
+	g.encDiscard.push(id('Fallen into Evil'))
 	effect(g, [{ s: 'breaking', do: 'fallen' }], 0, null, id('Fallen into Evil'))
 	if (g.queue[0]?.kind === 'choose') Object.assign(g, move(g, { t: 'choose', uids: [h.uid] }))
 	const fallen = Object.values(g.inst).find((i) => i.evil)!
 	assert.ok(fallen)
 	assert.equal(heroes(g, 0).length, before - 1)
 	assert.equal(stat(g, fallen.uid, 'threat'), stat(g, fallen.uid, 'will'))
+	const curse = Object.values(g.inst).find((i) => i.attachedTo === fallen.uid && card(i.id).name === 'Fallen into Evil')!
+	const free = move(g, { t: 'manual', op: { op: 'discard', uid: curse.uid } })
+	assert.equal(heroes(free, 0).length, before)
+})
+
+test('Arrows in the Night: the player picks which cards to discard', () => {
+	let g = split(['coreLeadership'])
+	g.archery = 6
+	const hand = g.players[0].hand.length
+	effect(g, [{ s: 'breaking', do: 'arrowDiscard' }])
+	g = move(g, { t: 'answer', yes: true, pick: 1 })
+	assert.equal(g.archery, 5)
+	assert.ok(g.queue.length && g.players[0].hand.length === hand, 'he is asked which card')
+	g = move(g, botMove(g)!)
+	assert.equal(g.players[0].hand.length, hand - 1)
 })
 
 test('The Great River skips the encounter phase', () => {

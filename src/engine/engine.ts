@@ -162,6 +162,9 @@ const farEngaged = (g: Game) => {
 /** A card leaves play: to its owner's discard, the encounter discard or the victory display. */
 function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | 'deckShuffle' | 'encTop' | 'gone' = 'discard') {
 	if (g.inst[uid]?.evil) delete g.inst[uid].evil
+	// Fallen into Evil is discarded: "return attached hero to its owner's control"
+	const host = g.inst[g.inst[uid]?.attachedTo ?? -1]
+	if (host?.evil && card(g.inst[uid].id).name === 'Fallen into Evil') fallenFree(g, host.uid)
 	const i = g.inst[uid]
 	if (!i) return
 	if (to !== 'gone' && i.zone !== 'quest' && !(i.ctl != null && g.players[i.ctl]?.out)) {
@@ -4402,9 +4405,11 @@ function breaking(g: Game, what: Breaking, k: number, job: Job, key: string): 'o
 					g.queue.push({ kind: 'ask', title: job.title, text: 'Discard cards (at random) to lower the archery total?', player: q, key: a, options: Array.from({ length: most + 1 }, (_, x) => `Discard ${x}`) })
 					return 'wait'
 				}
-				for (let x = Number(job.asked[a] ?? 0); x > 0 && hand.length; x--) {
-					g.players[q].discard.push(...hand.splice(pick(hand.length, g.rng), 1))
-					g.archery = Math.max(0, (g.archery ?? 0) - 1)
+				// he picks which cards
+				const x = Number(job.asked[a] ?? 0)
+				if (x) {
+					g.archery = Math.max(0, (g.archery ?? 0) - x)
+					g.jobs.splice(1, 0, { title: job.title, steps: parseEffect(`Discard ${x} card${x === 1 ? '' : 's'} from your hand.`, { name: job.title, players: 1 }), i: 0, src: null, player: q, that: [], picks: {} })
 				}
 				job.asked[a] = 0
 			}
