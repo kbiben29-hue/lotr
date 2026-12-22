@@ -15,7 +15,10 @@ export function rulesOf(s: Side): Rule[] {
 	const hit = memo.get(s)
 	if (hit) return hit
 	const out: Rule[] = []
-	const add = (text: string, cond: Rule['cond'], t?: Rule['t']) => {
+	const add = (text0: string, cond: Rule['cond'], t?: Rule['t']) => {
+		// 'Shelob … gains: "Shelob engages the first player."': her own name in the text she gets
+		const nm = typeof t === 'object' ? t.name : undefined
+		const text = nm ? text0.replace(new RegExp(nm.replace(/[^\w\s]/g, '.'), 'gi'), '~') : text0
 		for (const a of abilities(text))
 			if (a.kind === 'passive')
 				for (const x of sentences(a.body))
@@ -47,13 +50,21 @@ function* inForce(g: Game): Generator<{ src: number; r: Rule; uids?: number[] }>
 		const rs = rulesOf(sideDef(g, i.uid))
 		for (const r of rs) if (r.eff.length) yield { src: i.uid, r }
 	}
+	yield* fromVictory(g)
+}
+/** "While X is in the victory display, …" on X itself: these go on when the card is there (Cleft of Cirith Ungol). */
+function* fromVictory(g: Game): Generator<{ src: number; r: Rule }> {
+	const here = (c: Rule['cond'][number]) => c.x.c === 'zone' && c.x.z === 'victory' && c.x.t === 'self' && !c.not
+	for (const id of g.victory) for (const r of rulesOf(sideOf(id))) if (r.eff.length && r.cond.some(here)) yield { src: -1, r: { ...r, cond: r.cond.filter((c) => !here(c)) } }
 }
 /** Patch of Midnight: "treat the text box of each poisoned character as if it were blank (except for Traits)". */
 const midnight = (g: Game) => g.active != null && /treat the text box of each poisoned character as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
 /** "Treat its text box as if it were blank." */
 /** Wooded Glade: "treat each non-objective attachment's text box as if it were blank". */
 const inGlade = (g: Game, i: Game['inst'][number]) => i.zone === 'attached' && !i.captive && g.active != null && !/Objective/.test(sideDef(g, i.uid)?.type ?? '') && /treat each non-objective attachment's text box as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
-export const isBlank = (g: Game, i: Game['inst'][number]) => inGlade(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
+/** Shelob's Poison: "Treat attached hero's text box as blank, except for Traits." */
+const stung = (g: Game, i: Game['inst'][number]) => i.zone === 'play' && Object.values(g.inst).some((a) => a.attachedTo === i.uid && a.zone === 'attached' && /Treat attached hero's text box as blank/i.test(plain(card(a.id).text)))
+export const isBlank = (g: Game, i: Game['inst'][number]) => inGlade(g, i) || stung(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
 const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
 
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
@@ -346,6 +357,7 @@ export function commitMax(g: Game): number | null {
 export const mustTravel = (g: Game) => [...inForce(g)].some(({ src, r }) => r.eff.some((e) => e.e === 'mustTravel') && holds(g, src, r))
 export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 'start'): Eff | null => {
 	for (const r of rulesOf(sideDef(g, uid))) if (r.t === 'self' && holds(g, uid, r)) for (const e of r.eff) if (e.e === want) return e
+	if (want === 'engageFirst') for (const { src, r } of fromVictory(g)) for (const e of r.eff) if (e.e === want && targetUid(g, src, r.t, uid) && holds(g, src, r)) return e
 	return null
 }
 /** Runs a check as if a card that isn't on the table (a treachery, an event) lay in front of a player. */

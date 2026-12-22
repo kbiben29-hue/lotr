@@ -623,6 +623,12 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if (/^(?:during the travel phase, )?the players must travel to a location, if able$/i.test(t)) return one('players', [{ e: 'mustTravel' }])
 	if (/^the first player gains control of (?:~|it|him|her)$/i.test(t)) return one('self', [{ e: 'control' }])
 	if (/^progress cannot be placed on this (?:stage|quest)$/i.test(t)) return one('self', [{ e: 'no', act: 'progress' }])
+	// "Shelob cannot leave the staging area and Smeagol cannot attack or defend"
+	if ((m = /^(.+? cannot .+?) and ([A-Z]\S+ cannot .+)$/.exec(t))) {
+		const a = read(m[1], cond)
+		const b = a && read(m[2], cond)
+		if (a && b) return [...a, ...b]
+	}
 	if (/^~ engages the first player$/i.test(t)) return one('self', [{ e: 'engageFirst' }])
 	if (/^(?:'when revealed'|shadow|encounter card) effects cannot be cancel+ed$/i.test(t)) return one('players', [{ e: 'no', act: 'cancel' }])
 	if ((m = /^(?:the )?players cannot travel (?:here|to ~)$/i.exec(t))) return one('self', [{ e: 'no', act: 'travel' }])

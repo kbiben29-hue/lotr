@@ -105,6 +105,10 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   Journey to the Cross-roads: piles `Under The Cross-roads` (its order is hidden: the pile can't be opened) and `Under The Black Gate`; steps `under` (top card
   revealed / engaged) and `gate` (`gateable()`, act `gate` = can't go there), count `under`, loss and win in `settle()`, `hushed()` (Henneth Annûn: Forced effects ignored),
   `hurtCap` / `Inst.hurt` (Oliphaunt), `inGlade()` (Wooded Glade, part of `isBlank()`), Travel costs in `canPayTravel()`. Tests: `crossroads.test.ts`.
+  Shelob's Lair: setup turns DragnCards' Gollum to Smeagol; the pile `The Great Spider` (`shuffleSet` step), `allyFull()` (1 ally a round, `Player.allies`), Shelob's resources
+  cancel damage in `dealDamage()` (stage 3), Gollum goes to the victory display (`checkDeaths()`), `fromVictory()` in rules.ts (“While X is in the victory display” on X itself: Cleft),
+  `immediateAttack.at` / `enemyAttack.any` (against that player, whoever the enemy is engaged with), `stung()` (Shelob's Poison: blank text box), leftover shadow cards go in
+  `nextPhase()` after combat (Nightmare: Shelob keeps hers), Travel costs and limits in `canPayTravel()`. Tests: `shelob.test.ts`.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

@@ -57,6 +57,9 @@ function one(p: string): Step[] | null {
 	const t = p.replace(/ from play$/i, '')
 	// one of several copies the players may have (Breaking Isengard)
 	if ((m = /^exhaust (Ent of Fangorn)$/i.exec(t))) return [{ s: 'exhaust', to: { r: 'choose', f: { type: 'character', name: m[1], ctl: 'you' }, n: 1 } }]
+	// Blocked Tunnel
+	if ((m = /^exhaust an? character with an? (\w+) attachment$/i.exec(t))) return [{ s: 'exhaust', to: { r: 'choose', f: { type: 'character', ctl: 'you', with: { trait: m[1] } }, n: 1 } }]
+	if ((m = /^discard (\d+) random cards? from each player's hand$/i.exec(t))) return [{ s: 'discardRandom', who: 'each', n: Number(m[1]) }]
 	if ((m = /^exhaust (.+)$/i.exec(t))) {
 		const to = refOf(m[1])
 		return to && [{ s: 'exhaust', to }]

@@ -84,6 +84,8 @@ export interface Player {
 	passed?: boolean
 	/** Took a mulligan already (or kept). */
 	kept?: boolean
+	/** Allies played or put into play in this round (The Spider's Pass: 1 at most). */
+	allies?: { round: number; n: number }
 	/** Cards played this round (ids). */
 	played?: string[]
 	/** Failed a Hide test: round and phase. */
@@ -142,7 +144,7 @@ export type SysJob =
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
 	| { k: 'combat' }
-	| { k: 'enemyAttack'; enemy: number; player: number; noShadow?: boolean }
+	| { k: 'enemyAttack'; enemy: number; player: number; noShadow?: boolean; /** Even if it's engaged with someone else. */ any?: boolean }
 	| { k: 'afterAttack'; enemy: number; base: Partial<Record<Tally, number>> }
 	| { k: 'attackDamage'; enemy: number; player: number; defender: number | null }
 	| { k: 'playerAttacks'; player: number }

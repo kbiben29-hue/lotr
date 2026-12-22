@@ -1,11 +1,11 @@
 // Reads one effect ("Deal 2 damage to each exhausted character.") into steps the engine can run.
 // Anything it doesn't understand becomes a `manual` step: the game shows the sentence and asks the
 // players to do it by hand with the card tools.
-import type { Stat } from '../data/data'
+import { CARDS, type Stat } from '../data/data'
 import { amount, canonTrait, isCardName, isTrait, type Amount, type C, type Eff, type StatKey } from './constants'
 import { readCost } from './costs'
 import { readGeneral, ref as anyRef } from './grammar'
-import { sentences } from './text'
+import { abilities, sentences } from './text'
 
 export type Who = 'you' | 'each' | 'first' | 'highest' | 'defending' | 'choose' | 'controller' | 'eachOther' | 'that'
 export interface Filter {
@@ -143,7 +143,10 @@ export type Step =
 	| { s: 'searchDeck'; top: number | null; n: number; what: string; to: 'hand' | 'play'; who: Who }
 	| { s: 'searchEnc'; what: string; to: 'staging'; who: Who; discardToo: boolean }
 	| { s: 'extraAttack'; who?: 'you' }
-	| { s: 'immediateAttack'; noShadow?: boolean; to: Ref; who: Who }
+	/** `at`: against that very player, whoever it is engaged with. */
+	| { s: 'immediateAttack'; noShadow?: boolean; to: Ref; who: Who; at?: boolean }
+	/** Every out of play card of this encounter set goes into the encounter deck. */
+	| { s: 'shuffleSet'; set: string }
 	| { s: 'extraShadow'; to: Ref; n?: Amt }
 	| { s: 'victory'; to: Ref }
 	| { s: 'removeFromQuest'; to: Ref }
@@ -589,6 +592,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^each player discards all event cards in his hand$/i, () => ({ s: 'discardEvents', who: 'each' })],
 	[/^discard (\w+) random cards? from your hand$/i, (m, c) => ({ s: 'discardRandom', who: c.shadow ? 'defending' : 'you', n: num(m[1]) ?? 1 })],
 	[/^the first player (?:must )?discards? (\w+) cards? from his hand at random$/i, (m) => ({ s: 'discardRandom', who: 'first', n: num(m[1]) ?? 1 })],
+	[/^discard (\w+) random cards? from each player's hand$/i, (m) => ({ s: 'discardRandom', who: 'each', n: num(m[1]) ?? 1 })],
 	[/^each player discards (\w+) (?:random )?cards? (?:at random )?from his hand(?: at random)?$/i, (m) => ({ s: 'discardRandom', who: 'each', n: num(m[1]) ?? 1 })],
 	// resources
 	[/^add (\w+) resources? to (.+?)(?:'s|') resource pool$/i, (m, c) => {
@@ -911,6 +915,38 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
 	}
+	// Shelob's Lair
+	if ((m = /^Add (.+?) to the staging area and shuffle all cards from (.+?) encounter set and the encounter discard pile into the encounter deck\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'addNamed', name: m[1], to: 'staging' }, { s: 'shuffleSet', set: m[2] }, { s: 'shuffleDiscardIn' }]
+	if ((m = /^either (place (\d+) resources? on (.+?)), or (?:she|he|it) (makes an immediate attack against (you|the first player))\.?$/i.exec(s)) && isCardName(m[3])) {
+		const to: Ref = { r: 'named', name: m[3] }
+		return [{ s: 'options', labels: [m[1], `${m[3]} ${m[4]}`], opts: [[{ s: 'token', what: 'res', to, n: Number(m[2]) }], [{ s: 'immediateAttack', to, who: /^you$/i.test(m[5]) ? 'you' : 'first', at: true }]] }]
+	}
+	if (/^Then, (?:she|he|it) makes an immediate attack against each player, in player order\.?$/i.test(s)) {
+		const a = flat(out).filter((x) => 'to' in x && typeof x.to === 'object' && x.to.r === 'named').pop() as { to: Ref } | undefined
+		return a ? [{ s: 'immediateAttack', to: a.to, who: 'each', at: true }] : null
+	}
+	if (/^Then, (?:she|he|it) gets \+1 \[attack\] for each resource on (?:her|him|it)\.?$/i.test(s)) {
+		const w = out[out.length - 1]
+		if (w?.s !== 'when' || w.cond[0]?.x.c !== 'fighter' || w.cond[0].x.who !== 'attacker') return null
+		w.then.push({ s: 'lasting', to: { r: 'attacker' }, eff: [{ e: 'stat', stat: 'atk', n: { base: 0, mul: 1, of: { o: 'res' } } }], until: 'phase' })
+		return []
+	}
+	if ((m = /^If (?:the )?attacking enemy is (.+?), (?:she|he|it) makes an additional attack against you after this one\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'when', cond: [{ x: { c: 'fighter', who: 'attacker', f: { type: 'card', name: m[1] } } }], then: [{ s: 'extraAttack' }] }]
+	if ((m = /^If (?:the )?attacking enemy is (.+?), resolve the 'When Revealed' effect on (.+?)\.?$/i.exec(s)) && isCardName(m[1])) {
+		const c = Object.values(CARDS).find((x) => x.name === m![2])
+		const wr = c && abilities(c.text).find((a) => a.kind === 'whenRevealed')
+		return wr ? [{ s: 'when', cond: [{ x: { c: 'fighter', who: 'attacker', f: { type: 'card', name: m[1] } } }], then: parseEffect(wr.body, { ...ctx, name: c.name, shadow: false }) }] : null
+	}
+	if ((m = /^If the attacking enemy is (.+?) and this attack destroys a character, place (\d+) resources? on (.+?)\.?$/i.exec(s)) && isCardName(m[1]) && isCardName(m[3]))
+		return [{ s: 'when', cond: [{ x: { c: 'fighter', who: 'attacker', f: { type: 'card', name: m[1] } } }], then: [{ s: 'after', kill: 'character', then: [{ s: 'token', what: 'res', to: { r: 'named', name: m[3] }, n: Number(m[2]) }] }] }]
+	if ((m = /^Attacking enemy gets \+X \[attack\], where X is (.+?)\.?$/i.exec(s))) {
+		const a = /^the active location's \[threat\]$/i.test(m[1]) ? ({ base: 0, mul: 1, of: { o: 'activeThreat' } } as Amount) : amount(m[1])
+		if (a) return [{ s: 'mod', to: { r: 'attacker' }, stat: 'atk', n: a, until: 'phase' }]
+	}
+	if ((m = /^Each player discards (\d+) random cards? from his hand and 1 non-objective attachment he controls\.?$/i.exec(s)))
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'discardRandom', who: 'you', n: Number(m[1]) }, { s: 'discard', to: { r: 'choose', f: { type: 'attachment', ctl: 'you', nonObjective: true }, n: 1, by: 'you' } }] }]
+	if ((m = /^each player either exhausts a character he controls, or discards (\d+) random cards? from his hand\.?$/i.exec(s)))
+		return [{ s: 'perPlayer', who: 'each', steps: parseEffect(`Either exhaust a character you control, or discard ${m[1]} random card from your hand.`, { ...ctx, shadow: false }) }]
 	// Journey to the Cross-roads
 	if (/^Each player, except the first player, searches the encounter deck for a different non-unique location,?(?: and)? adds it to the staging area\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'eachOther', steps: [{ s: 'fetchEnc', f: { type: 'location', common: true }, discardToo: false, to: 'staging', differ: true }] }]
 	// (settle() does this one)
@@ -930,7 +966,7 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	// phaseBody() reads these two from the quest card; so does defeatStage()
 	if (/^Skip the quest phase and combat phase\.?$/i.test(s) || /^If this stage is defeated, the players lose the game\.?$/i.test(s)) return []
 	if ((m = /^Search the encounter deck, discard pile, and victory display for (.+?) and add it to the staging area\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'addNamed', name: m[1], to: 'staging', vp: true }]
-	if ((m = /^(Make .+? the active location), returning any previous active location to the staging area\.?$/i.exec(s))) return parseSentence(`${m[1]}.`, ctx)
+	if ((m = /^(Make .+? the active location), returning any (?:previous|other) active location to the staging area\.?$/i.exec(s))) return parseSentence(`${m[1]}.`, ctx)
 	if (/^until the end of the round, players cannot declare attacks\.?$/i.test(s)) return [{ s: 'helm', do: 'noAttacks', name: '' }]
 	if (/^Until the end of the round, treat each character's text box as (?:if )?it was blank(?: \(except for Traits\))?\.?$/i.test(s)) return [{ s: 'blank', to: { r: 'each', f: { type: 'character' } } }]
 	if ((m = /^If there are (\d+) resource tokens here, add (.+?) to the victory display and advance to stage (\d)A\.?$/i.exec(s))) {
@@ -1015,7 +1051,7 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return st && !st.some((x) => x.s === 'manual') ? [{ s: 'after', kill: m[1].toLowerCase() as 'character', then: st, mine: true }] : null
 	}
 	if ((m = /^If (.+?) is not attached to the active location, it gains surge\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'when', cond: [{ x: { c: 'did', what: 'attach' }, not: true }], then: [{ s: 'surge' }] }]
-	if (/^\(Counts as an? [\w ]+ attachment with the text,? "Limit 1 per (?:location|hero|character|enemy)\./i.test(s)) {
+	if (/^\(Counts as an? [\w ]+ attachment with the text[,:]? "Limit 1 per (?:location|hero|character|enemy)\./i.test(s)) {
 		const at = flat(out).filter((x) => x.s === 'attachSelf').pop() as { limit?: boolean } | undefined
 		if (at) {
 			at.limit = true

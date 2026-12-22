@@ -178,6 +178,12 @@ for (const re of [
 	/^while .+ is in the staging area, archery damage must be assigned to allies, if able\.?$/i,
 	/^while .+ has any hit points remaining, the players cannot win the game\.?$/i,
 	/^if frodo's choice is not in play, any time players would place progress on this quest/i,
+	// Shelob's Lair: allyFull(), dealDamage(), checkDeaths(), stageBlocked(), nextPhase(), canPayTravel()
+	/^each player cannot play, or put into play, more than \d+ ally each round\.?$/i,
+	/^while shelob has at least 1 resource on her, she gains: "forced: when shelob is dealt any amount of damage, cancel that damage/i,
+	/^the players cannot defeat this stage unless .+ and .+ are in the victory? display\.?$/i,
+	/^do not discard unresolved shadow cards from .+ at the end of the combat phase\.?$/i,
+	/^while .+ is in the staging area, players cannot travel to locations not named .+$/i,
 	// Journey to the Cross-roads: settle(), hushed() / phaseBody(), isBlank() in rules.ts
 	/^when .+ is explored, the players win the game\.?$/i,
 	/^while .+ is the active location, skip both the encounter phase and combat phase, and ignore the forced effects on stage 1b and the black gate\.?$/i,

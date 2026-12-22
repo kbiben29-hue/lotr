@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**46 of 272 jobs done. 1671 of 5229 cards (32%) need nothing more.**
+**47 of 272 jobs done. 1685 of 5229 cards (32%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (17/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (18/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -79,7 +79,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-the_road_to_isengard** ~~The Road to Isengard (The Lord of the Rings Standalone)~~
 - [x] **Q-the_passage_of_the_marshes** ~~The Passage of the Marshes (The Lord of the Rings Standalone)~~
 - [x] **Q-journey_to_the_crossroads** ~~Journey to the Cross-roads (The Lord of the Rings Standalone)~~
-- [ ] **Q-shelobs_lair** Shelob's Lair (The Lord of the Rings Standalone) · 22
+- [x] **Q-shelobs_lair** ~~Shelob's Lair (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_passing_of_the_grey_company** The Passing of the Grey Company (The Lord of the Rings Standalone) · 22
 - [ ] **Q-the_siege_of_gondor** The Siege of Gondor (The Lord of the Rings Standalone) · 10
 - [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 34
@@ -173,7 +173,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-peril_in_pelargir** Peril In Pelargir (Heirs of Númenor & Against the Shadow) · 36
 - [ ] **Q-into_ithilien** Into Ithilien (Heirs of Númenor & Against the Shadow) · 27
 - [ ] **Q-the_siege_of_cair_andros** The Siege of Cair Andros (Heirs of Númenor & Against the Shadow) · 29
-- [ ] **Q-the_stewards_fear** The Steward's Fear (Heirs of Númenor & Against the Shadow) · 39
+- [ ] **Q-the_stewards_fear** The Steward's Fear (Heirs of Númenor & Against the Shadow) · 38
 - [ ] **Q-the_druadan_forest** The Drúadan Forest (Heirs of Númenor & Against the Shadow) · 35
 - [ ] **Q-encounter_at_amon_din** Encounter at Amon Dîn (Heirs of Númenor & Against the Shadow) · 37
 - [ ] **Q-assault_on_osgiliath** Assault on Osgiliath (Heirs of Númenor & Against the Shadow) · 28

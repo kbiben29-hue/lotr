@@ -143,8 +143,14 @@ function addInst(g: Game, id: string, zone: Zone, ctl: number | null, owner: num
 	const uid = g.next++
 	const enc = card(id).back !== 'player'
 	g.inst[uid] = { uid, id, side, zone, ctl, owner, exhausted: false, damage: 0, progress: 0, res: 0, attachedTo: null, shadows: [], mods: [], enc }
+	if (zone === 'play' && ctl != null && g.round > 0 && card(id).type === 'Ally') {
+		const P = g.players[ctl]
+		P.allies = { round: g.round, n: (P.allies?.round === g.round ? P.allies.n : 0) + 1 }
+	}
 	return uid
 }
+/** The Spider's Pass: "Each player cannot play, or put into play, more than 1 ally each round." */
+const allyFull = (g: Game, p: number) => g.players[p].allies?.round === g.round && g.players[p].allies!.n >= Number(g.quest != null && g.inst[g.quest] ? /Each player cannot play, or put into play, more than (\d+) ally each round/i.exec(plain(sideDef(g, g.quest).text))?.[1] ?? Infinity : Infinity)
 export const inZone = (g: Game, zone: Zone, ctl: number | null = null) => Object.values(g.inst).filter((i) => i.zone === zone && (ctl == null || i.ctl === ctl))
 export const characters = (g: Game, p: number) => Object.values(g.inst).filter((i) => i.zone === 'play' && i.ctl === p && isCharacterType(typeOf(g, i.uid)))
 export const heroes = (g: Game, p: number) => characters(g, p).filter((i) => isHero(g, i.uid))
@@ -329,6 +335,13 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 		log(g, `${nameOf(g, uid)}: toughness ${tough}.`)
 		if (k <= 0) return
 	}
+	// Gollum's Betrayal: "When Shelob is dealt any amount of damage, cancel that damage and discard 1 resource from Shelob instead."
+	const spared = g.quest != null && i.res > 0 ? /While (.+?) has at least 1 resource on \w+, \w+ gains: "Forced: When .+? is dealt any amount of damage, cancel that damage and discard 1 resource/i.exec(plain(sideDef(g, g.quest).text)) : null
+	if (spared && g.inst[g.quest!].side === 'B' && bareName(spared[1]) === bareName(nameOf(g, uid))) {
+		i.res--
+		log(g, `${nameOf(g, uid)}: ${k} damage cancelled, 1 resource discarded instead (${i.res} left).`)
+		return
+	}
 	// Oliphaunt: "Cannot … take more than 3 damage each round."
 	const most = R.hurtCap(g, uid)
 	if (most != null) {
@@ -423,11 +436,13 @@ function checkDeaths(g: Game, by: number[] = []) {
 			const back = /would be destroyed, shuffle it (?:back )?into the encounter deck instead/i.test(plain(sideDef(g, src).text))
 			if (!back) fire(g, { k: 'destroyed', uid: src, by })
 			// "When Gollum is defeated, flip him to Smeagol and exhaust Smeagol."
-			if (/is defeated, flip him to Smeagol and exhaust Smeagol/i.test(plain(sideDef(g, src).text))) {
+			// (Gollum's Betrayal: "If Gollum is defeated, add him to the victory display. (Do not flip him over.)")
+			const kept = nm === 'Gollum' && questSays(g, /If Gollum is defeated, add him to the victory display/i)
+			if (!kept && /is defeated, flip him to Smeagol and exhaust Smeagol/i.test(plain(sideDef(g, src).text))) {
 				flipCard(g, src, true)
 				continue
 			}
-			removeInst(g, src, back ? 'deckShuffle' : vp ? 'victory' : 'discard')
+			removeInst(g, src, back ? 'deckShuffle' : vp || kept ? 'victory' : 'discard')
 			// "The players must find and defeat X to win this game."
 			const q = g.quest != null ? plain(sideDef(g, g.quest).text) : ''
 			const m = /must (?:find and )?defeat (.+?) to win/i.exec(q)
@@ -523,6 +538,8 @@ export function newGame(s: GameSetup): Game {
 	if (firstQuest && /into a Burden deck/i.test(plain(card(firstQuest).text))) PILE.sharedEncounterDeck2 = 'Burden deck'
 	// Journey to the Cross-roads: the Men of Harad lie facedown under it
 	if (firstQuest && /facedown under The Cross-roads/i.test(plain(card(firstQuest).text))) PILE.sharedEncounterDeck2 = CROSSROADS
+	// Shelob's Lair: "Set … The Great Spider encounter set aside"
+	if (firstQuest && /The Great Spider encounter set aside/i.test(plain(card(firstQuest).text))) PILE.sharedEncounterDeck2 = 'The Great Spider'
 	for (const [id, k, to] of sc?.cards ?? []) {
 		for (let c = 0; c < k; c++) {
 			if (to === 'sharedQuestDeck' || to === 'sharedMainQuest') g.questDeck.push(id)
@@ -583,6 +600,9 @@ function startQuestDeck(g: Game, before: Job[] = []) {
 		const left = setupLeft(setup)
 		log(g, `Setup: ${setup}`)
 		if (left) next.push(effJob(g, `Setup: ${card(id).name}`, left, null, g.first, { srcId: id }))
+		// Gollum lies in the staging area in DragnCards' lists: "Put Smeagol into play under the first player's control."
+		const his = /Put Smeagol into play under the first player's control/i.test(setup) ? twoFaced(g, 'Gollum') : null
+		if (his) Object.assign(his, { side: 'B', zone: 'play', ctl: g.first })
 		// "Set Redhorn Pass … aside, out of play.": DragnCards has some of them on the table already
 		for (const m of setup.matchAll(/\bSet (.+?) aside, out of play/g)) {
 			const others = setup.replace(m[0], '')
@@ -1268,7 +1288,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				const P = g.players[p]
 				const pool = s.top ? P.deck.slice(0, s.top) : P.deck.slice()
 				const want = s.what?.replace(/\b(cards?|an?|1)\b/gi, ' ').replace(/\s+/g, ' ').trim()
-				const fit = want ? pool.filter((id) => handFits(id, want)) : pool
+				const fit = (want ? pool.filter((id) => handFits(id, want)) : pool).filter((id) => !(s.to === 'play' && card(id).type === 'Ally' && allyFull(g, p)))
+				if (s.to === 'play' && allyFull(g, p) && !fit.length) {
+					log(g, `${pname(g, p)} can't put another ally into play this round.`)
+					continue
+				}
 				g.queue.push({ kind: 'search', player: p, title: want ? `${job.title}: find ${s.what}` : job.title, cards: fit.length ? fit : pool, from: 'deck', pick: s.n, to: s.to, key: k2, rest: s.top ? 'shuffle' : 'shuffle' })
 				return 'wait'
 			}
@@ -1299,6 +1323,10 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (!us) return 'wait'
 			const ps = whoList(g, s.who, job)
 			if (!ps) return 'wait'
+			if (s.at) {
+				g.jobs.splice(1, 0, ...turnOrder(g).filter((p) => ps.includes(p)).flatMap((p) => us.map((u) => sys({ k: 'enemyAttack', enemy: u, player: p, any: true }, p))))
+				return 'ok'
+			}
 			for (const u of us) g.jobs.splice(1, 0, sys({ k: 'enemyAttack', enemy: u, player: g.inst[u].ctl ?? ps[0], ...(s.noShadow ? { noShadow: true } : {}) }, ps[0]))
 			return 'ok'
 		}
@@ -1374,6 +1402,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			if (job.asked?.[key]) {
 				log(g, `${job.title} is cancelled.`)
+				if (job.fx === 'wr' && job.srcId) fire(g, { k: 'canceled', id: job.srcId })
 				g.jobs.splice(1, 0, { ...job, steps: structuredClone(s.cost), i: 0, picks: {}, asked: {}, player: p, sub: true, alive: false })
 			} else job.steps.splice(job.i + 1, 0, ...structuredClone(s.then))
 			return 'ok'
@@ -1809,6 +1838,13 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			log(g, `(No out of play ${s.name} is left.)`)
 			return 'ok'
 		}
+		case 'shuffleSet': {
+			for (const pile of Object.values(g.piles)) for (let k = pile.length - 1; k >= 0; k--) if (bareName(card(pile[k]).set ?? '') === bareName(s.set)) g.encounter.push(...pile.splice(k, 1))
+			for (const [k, pile] of Object.entries(g.piles)) if (!pile.length) delete g.piles[k]
+			g.encounter = shuffle(g.encounter, g.rng)
+			log(g, `${s.set} is shuffled into the encounter deck.`)
+			return 'ok'
+		}
 		case 'fetchAll': {
 			const ids = [...g.encounter, ...g.encDiscard].filter((id) => R.printed(card(id), s.f))
 			for (const id of ids) {
@@ -2079,7 +2115,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'putFromHand': {
 			const k2 = `${key}:got`
 			const mine = heroes(g, job.player).map((h) => sideDef(g, h.uid).sphere)
-			const can = g.players[job.player].hand.filter((id) => R.printed(card(id), s.f) && (!s.ownSphere || mine.includes(card(id).sphere)))
+			const can = g.players[job.player].hand.filter((id) => R.printed(card(id), s.f) && !(card(id).type === 'Ally' && allyFull(g, job.player)) && (!s.ownSphere || mine.includes(card(id).sphere)))
 			if (job.picks[k2] || !can.length) return 'ok'
 			g.queue.push({ kind: 'search', player: job.player, title: `${job.title}: put a card into play from your hand`, cards: can, from: 'hand', pick: 1, to: 'play', key: k2, rest: 'keep', ...(s.ownSphere ? { must: 'to put into play' } : {}) })
 			return 'wait'
@@ -2289,17 +2325,18 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					if (x?.s === 'fetchEnc' && x.vp) return [...g.encounter, ...g.encDiscard, ...g.victory].some((id) => R.printed(card(id), x.f))
 					// "either discard 1 card from your hand, or …" with an empty hand
 					const h = o.length === 1 ? o[0] : null
+					if (h?.s === 'discardRandom' && h.who === 'each') return active(g).some((p) => g.players[p].hand.length)
 					if (h && (h.s === 'discardHand' || h.s === 'discardRandom') && (h.who === 'you' || h.who === 'defending') && typeof h.n === 'number') return g.players[h.who === 'you' ? job.player : g.combat?.player ?? job.player].hand.length >= h.n
 					const to = o.length === 1 && 'to' in o[0] ? (o[0].to as Ref | string) : null
 					if (!to || typeof to === 'string' || (to.r !== 'named' && to.r !== 'each' && !(to.r === 'choose' && (to.by ?? 'you') === 'you'))) return true
-					return Object.keys(g.inst).map(Number).some((u) => (to.r === 'named' ? bareName(nameOf(g, u)) === bareName(to.name) : matches(g, u, to.f, job.player, job)))
+					return Object.keys(g.inst).map(Number).some((u) => (to.r === 'named' ? bareName(nameOf(g, u)) === bareName(to.name) : matches(g, u, to.f, job.player, job)) && !(h?.s === 'exhaust' && g.inst[u].exhausted))
 				})
 				if (can.filter(Boolean).length === 1) {
 					log(g, `${job.title}: ${s.labels[can.indexOf(true)]}.`)
 					job.steps.splice(job.i + 1, 0, ...s.opts[can.indexOf(true)])
 					return 'ok'
 				}
-				if (!can.includes(true) && s.opts.every((o) => ['under', 'gate'].includes(o[0]?.s) || (o[0]?.s === 'immediateAttack'))) {
+				if (!can.includes(true) && s.opts.every((o) => ['under', 'gate'].includes(o[0]?.s) || (o[0]?.s === 'immediateAttack') || (o.length === 1 && ['exhaust', 'discardRandom'].includes(o[0].s)))) {
 					log(g, `${job.title}: neither can be done.`)
 					return 'ok'
 				}
@@ -2717,7 +2754,7 @@ function canPay(g: Game, steps: Step[], uid: number | null, p: number): boolean 
 			case 'discardHand':
 				return g.players[p].hand.filter((id) => handFits(id, s.what)).length >= s.n
 			case 'discardRandom':
-				return g.players[p].hand.length >= s.n
+				return (s.who === 'each' ? active(g) : [p]).every((q) => g.players[q].hand.length >= s.n)
 			case 'discardTop':
 				return g.players[p].deck.length >= s.n
 			case 'discard':
@@ -3064,6 +3101,13 @@ function addProgress(g: Game, uid: number, k: number, quest = false) {
 		log(g, `${k} card${k === 1 ? '' : 's'} discarded from the encounter deck instead of placing progress.`)
 		return
 	}
+	// Deep Dark Passage: "When any amount of progress would be placed on a location in the staging area, reduce that amount by 1."
+	if (i.zone === 'staging' && isLocation(g, uid)) {
+		const less = staging(g).filter((x) => !R.isBlank(g, x) && /When any amount of progress would be placed on a location in the staging area, reduce that amount by 1/i.test(plain(sideDef(g, x.uid).text))).length
+		if (less) log(g, `Deep Dark Passage: ${Math.min(k, less)} progress less.`)
+		k -= less
+		if (k <= 0) return
+	}
 	const cap = R.cap(g, uid)
 	if (cap != null) {
 		const now = i.got?.round === g.round ? i.got.n : 0
@@ -3273,6 +3317,9 @@ export function stageBlocked(g: Game): string | null {
 		const x = R.xOf(g, g.quest)
 		if (g.inst[g.quest].res < x) return `This stage needs ${x} resource tokens (it has ${g.inst[g.quest].res}).`
 	}
+	// Gollum's Betrayal: "The players cannot defeat this stage unless Shelob and Gollum are in the victor display."
+	const beaten = /cannot defeat this stage unless (.+?) and (.+?) are in the victory? display/i.exec(t)
+	for (const nm of beaten ? beaten.slice(1) : []) if (!g.victory.some((id) => bareName(card(id).name) === bareName(nm))) return `${nm} has to be in the victory display.`
 	const m = /cannot (?:defeat|advance past) this stage (?:while|if) (.+?) (?:is|are) in play/i.exec(t)
 	if (m) {
 		const want = bareName(m[1])
@@ -3396,7 +3443,16 @@ function nextArea(g: Game): boolean {
 const questSays = (g: Game, re: RegExp) => g.quest != null && !!g.inst[g.quest] && re.test(plain(sideDef(g, g.quest).text))
 /** "Exhaust Smeagol to travel here.": a Travel cost that can't be paid keeps the players out. */
 export function canPayTravel(g: Game, uid: number): boolean {
+	// Shelob's Lair, Nightmare: "While X is in the staging area, players cannot travel to locations not named X."
+	for (const i of Object.values(g.inst)) {
+		const only = /While (.+?) is in the staging area, players cannot travel to locations not named (.+?)\.(?:$| )/i.exec(plain(sideDef(g, i.uid).text))
+		if (only && bareName(nameOf(g, uid)) !== bareName(only[2]) && staging(g).some((x) => bareName(nameOf(g, x.uid)) === bareName(only[1]))) return false
+	}
 	const tr = R.abilitiesOf(g, uid).find((a) => a.kind === 'travel')
+	const on = tr && /^Place \d+ resources? on (.+?) to travel here/i.exec(tr.body)
+	if (on) return Object.values(g.inst).some((i) => bareName(nameOf(g, i.uid)) === bareName(on[1]))
+	// Smeagol's Secret Way
+	if (tr && /^Either exhaust Smeagol, or discard 1 random card from each player's hand/i.test(tr.body)) return characters(g, g.first).some((i) => nameOf(g, i.uid) === 'Smeagol' && !i.exhausted) || active(g).every((p) => g.players[p].hand.length)
 	// Southward Road, Shadowy Thicket; Foothills of Ephel Dúath
 	if (tr && /^The first player reveals the top facedown card under/i.test(tr.body)) return !!g.piles[CROSSROADS]?.length
 	if (tr && /^The first player engages an enemy in the staging area to travel here/i.test(tr.body)) return staging(g).some((i) => isEnemy(g, i.uid) && canEngage(g, i.uid))
@@ -3412,6 +3468,17 @@ function nextPhase(g: Game, to: Phase) {
 	const evs: Ev[] = []
 	const now = g.phase
 	for (const i of Object.values(g.inst)) if (i.blankTill === now) delete i.blankTill
+	// shadow cards that were never resolved go at the end of the combat phase (Nightmare: Shelob keeps hers)
+	if (now === 'combat')
+		for (const i of Object.values(g.inst)) {
+			if (!i.shadows.length || i.zone === 'away') continue
+			if (Object.values(g.inst).some((x) => bareName(/Do not discard unresolved shadow cards from (.+?) at the end of the combat phase/i.exec(plain(sideDef(g, x.uid).text))?.[1] ?? '') === bareName(nameOf(g, i.uid)))) i.held = true
+			else {
+				g.encDiscard.push(...i.shadows)
+				i.shadows = []
+				delete i.held
+			}
+		}
 	if (now === 'staging') evs.push({ k: 'time', at: 'end', of: 'quest' })
 	else if (TIMED.has(now) && now !== 'quest') evs.push({ k: 'time', at: 'end', of: now as TimeOf })
 	if (now === 'refresh') evs.push({ k: 'time', at: 'end', of: 'round' })
@@ -3655,7 +3722,7 @@ function sysJob(g: Game, k: SysJob) {
 				log(g, `${nameOf(g, k.enemy)} can't attack.`)
 				return
 			}
-			if (e.ctl != null && e.ctl !== k.player && e.zone === 'engaged') return
+			if (e.ctl != null && e.ctl !== k.player && e.zone === 'engaged' && !k.any) return
 			g.combat = { player: k.player, enemies: [], stage: 'enemy' }
 			tally(g, 'attack')
 			// (a card an effect has put there doesn't count: Gollum's Rage)
@@ -3957,6 +4024,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (lim && Object.values(g.inst).filter((i) => card(i.id).name === c.name && (!/per player/i.test(s) || i.ctl === p)).length >= Number(lim[1])) return s
 	}
 	if (c.unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === c.name && card(i.id).unique)) return `${c.name} is unique and already in play.`
+	if (c.type === 'Ally' && allyFull(g, p)) return 'Only 1 ally each round at this stage.'
 	if (c.type === 'Ally' || c.type === 'Attachment') {
 		if (g.phase !== 'planning' && !/^action:|play only during|can be played during/i.test(plain(c.text))) return 'Allies and attachments are played in the planning phase.'
 	} else if (c.type === 'Event') {
