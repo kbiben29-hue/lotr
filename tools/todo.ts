@@ -26,6 +26,7 @@ const HANDLED: Record<string, string> = {
 	'7dbe33ca-5c8f-411a-ae21-d4b8ceb46f00': 'The Seat of Amon Hen: splitUp() / takeFirst() / reveal() in engine.ts',
 	'8f133b99-75d7-43b8-acec-3e298724134a': 'Orc Hunting: splitUp() / takeFirst() / reveal() in engine.ts',
 	'c10ac747-573f-46c7-a228-8b6d1cd8875a': 'The Ring-bearer Sets Out: splitUp() / takeFirst() / reveal() in engine.ts',
+	'bf56e98f-1aa5-4e79-a116-d99bf2408e07': 'Fire-filled Trench: the cancel step in engine.ts',
 	'8948aa81-f7fb-4979-9add-555598df529a': 'Seat of Seeing: no burden cards outside campaign mode',
 }
 
@@ -79,7 +80,7 @@ const RULES: Omit<Rule, 'id'>[] = [
 const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 
 // ───────── what the engine already does ─────────
-const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom)$/i
+const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
@@ -180,6 +181,13 @@ for (const re of [
 	/^if frodo's choice is not in play, any time players would place progress on this quest/i,
 	// The Passing of the Grey Company: raiseThreat()
 	/^each player cannot reduce his threat below his initial threat level\.?$/i,
+	// The Battle of the Pelennor Fields: stray() / isBlank() in rules.ts, onQuest(), stageBlocked(), dealDamage(), sysJob('attackDamage'), attackable(), the cancel step
+	/^allies in the staging area are treated as if their text box is blank, are immune to player card effects, and are under no player's control\.?$/i,
+	/^progress that would be placed on this stage by questing successfully is instead assigned as damage among enemies in play\.?$/i,
+	/^the players cannot defeat this stage unless .+ is in play and .+ is in the victory display\.?$/i,
+	/^while ~ is the active location, damage that would be placed on minas tirith must be placed here first\.?$/i,
+	/^while minas tirith is in play, undefended damage dealt by ~ must be assigned to minas tirith\.?$/i,
+	/^only the engaged player can declare attackers against ~\.?$/i,
 	// Shelob's Lair: allyFull(), dealDamage(), checkDeaths(), stageBlocked(), nextPhase(), canPayTravel()
 	/^each player cannot play, or put into play, more than \d+ ally each round\.?$/i,
 	/^while shelob has at least 1 resource on her, she gains: "forced: when shelob is dealt any amount of damage, cancel that damage/i,
@@ -206,6 +214,7 @@ function canHappen(t: Trig, c: CardDef, s: Side): boolean {
 	if (self && /^(commit|quested|defender)$/.test(t.k)) return ch
 	if (self && /^(explored|active|travel)$/.test(t.k)) return s.type === 'Location'
 	if (self && /^(stageDone|stageNew)$/.test(t.k)) return /^(Side )?Quest$/.test(s.type)
+	if (self && t.full) return s.type === 'Location'
 	if (self && /^(destroyed|damaged|attacks)$/.test(t.k)) return ch || en
 	if (self && t.k === 'engaged') return en
 	if (self && t.k === 'played') return c.back === 'player' && s.type !== 'Event'

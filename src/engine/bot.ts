@@ -65,6 +65,8 @@ export function botMove(g: Game): Intent | null {
 			const enemy = mine[0] ?? h.options[0]
 			const who = (mine.length ? ready : ready.filter((c) => hasKw(g, c.uid, 'Ranged'))).filter((c) => !shuns(g, enemy, c.uid))
 			if (!who.length || enemy == null) return { t: 'attack', enemy: null, attackers: [] }
+			// The Black Serpent: one character at a time
+			if (forbidden(g, 'gang', enemy)) who.sort((a, b) => stat(g, b.uid, 'atk') - stat(g, a.uid, 'atk')).splice(1)
 			return { t: 'attack', enemy, attackers: who.map((c) => c.uid) }
 		}
 		case 'assign': {

@@ -20,7 +20,7 @@ export function CardTile({ g, inst, onClick, selected, glow, small, big }: { g: 
 	const d = sideDef(g, inst.uid)
 	const land = isLandscape(inst.id, inst.side)
 	const qp = isLocation(g, inst.uid) || inst.zone === 'quest' ? questPoints(g, inst.uid) : null
-	const hp = isCharacter(g, inst.uid) || isEnemy(g, inst.uid) ? stat(g, inst.uid, 'hp') : 0
+	const hp = stat(g, inst.uid, 'hp') // (Minas Tirith, allies in the staging area too)
 	const mire = isLocation(g, inst.uid) ? kwNum(g, inst.uid, 'Mire') : 0
 	const mods = inst.mods.length ? summarizeMods(inst) : ''
 	return (

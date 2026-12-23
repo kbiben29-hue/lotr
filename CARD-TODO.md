@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**49 of 272 jobs done. 1709 of 5229 cards (33%) need nothing more.**
+**51 of 272 jobs done. 1729 of 5229 cards (33%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (20/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (22/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -82,11 +82,11 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-shelobs_lair** ~~Shelob's Lair (The Lord of the Rings Standalone)~~
 - [x] **Q-the_passing_of_the_grey_company** ~~The Passing of the Grey Company (The Lord of the Rings Standalone)~~
 - [x] **Q-the_siege_of_gondor** ~~The Siege of Gondor (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_battle_of_the_pelennor_fields** The Battle of the Pelennor Fields (The Lord of the Rings Standalone) · 34
+- [x] **Q-the_battle_of_the_pelennor_fields** ~~The Battle of the Pelennor Fields (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 25
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 23
 - [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 41
-- [ ] **Q-the_battle_of_the_pelennor_fields_2** The Battle of the Pelennor Fields (The Lord of the Rings Campaign) · 1
+- [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
 ## 4. The decks on the start screen (0/8)
 
@@ -129,7 +129,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 24
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 43
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 23
-- [ ] **P-tactics-events-a-k** Tactics events A-K · 30
+- [ ] **P-tactics-events-a-k** Tactics events A-K · 31
 - [ ] **P-tactics-events-l-z** Tactics events L-Z · 33
 - [ ] **P-spirit-allies-a-k** Spirit allies A-K · 44
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 32
@@ -162,11 +162,11 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_dead_marshes** The Dead Marshes (Core Set & Shadows of Mirkwood) · 39
 - [ ] **Q-return_to_mirkwood** Return to Mirkwood (Core Set & Shadows of Mirkwood) · 44
 - [ ] **Q-into_the_pit** Into the Pit (Khazad-dûm & Dwarrowdelf) · 33
-- [ ] **Q-the_seventh_level** The Seventh Level (Khazad-dûm & Dwarrowdelf) · 23
+- [ ] **Q-the_seventh_level** The Seventh Level (Khazad-dûm & Dwarrowdelf) · 24
 - [ ] **Q-flight_from_moria** Flight from Moria (Khazad-dûm & Dwarrowdelf) · 58
 - [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 29
 - [ ] **Q-road_to_rivendell** Road to Rivendell (Khazad-dûm & Dwarrowdelf) · 24
-- [ ] **Q-the_watcher_in_the_water** The Watcher in the Water (Khazad-dûm & Dwarrowdelf) · 26
+- [ ] **Q-the_watcher_in_the_water** The Watcher in the Water (Khazad-dûm & Dwarrowdelf) · 25
 - [ ] **Q-the_long_dark** The Long Dark (Khazad-dûm & Dwarrowdelf) · 36
 - [ ] **Q-foundations_of_stone** Foundations of Stone (Khazad-dûm & Dwarrowdelf) · 55
 - [ ] **Q-shadow_and_flame** Shadow and Flame (Khazad-dûm & Dwarrowdelf) · 20
@@ -242,7 +242,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_stone_of_erech** The Stone of Erech (Print on Demand) · 36
 - [ ] **Q-the_old_forest** The Old Forest (Print on Demand) · 27
 - [ ] **Q-fog_on_the_barrowdowns** Fog on the Barrow-downs (Print on Demand) · 27
-- [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 54
+- [ ] **Q-the_ruins_of_belegost** The Ruins of Belegost (Print on Demand) · 53
 - [ ] **Q-murder_at_the_prancing_pony** Murder at the Prancing Pony (Print on Demand) · 34
 - [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 25
 - [ ] **Q-epic_the_siege_of_annuminas** Epic The Siege of Annúminas (Print on Demand) · 23
@@ -252,7 +252,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_mines_of_moria** The Mines of Moria (Print on Demand) · 62
 - [ ] **Q-escape_from_khazaddum** Escape from Khazad-dûm (Print on Demand) · 61
 - [ ] **Q-the_hunt_for_the_dreadnaught** The Hunt for the Dreadnaught (Print on Demand) · 89
-- [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 35
+- [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
 - [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 28
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39
 - [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 47
@@ -290,12 +290,12 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-angmar_awakened_campaign_expansion** Campaign cards, boons and burdens: Angmar Awakened Campaign Expansion · 52
 - [ ] **C-attack_on_dol_guldur** Campaign cards, boons and burdens: Attack on Dol Guldur · 6
 - [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 31
-- [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 247
+- [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 248
 - [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 115
 - [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9
 - [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 27
 - [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 18
-- [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 15
+- [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 13
 - [ ] **C-the_hobbit_on_the_doorstep** Campaign cards, boons and burdens: The Hobbit - On the Doorstep · 11
 - [ ] **C-the_hobbit_over_hill_and_under_hill** Campaign cards, boons and burdens: The Hobbit - Over Hill and Under Hill · 4
 - [ ] **C-the_hunt_for_the_dreadnaught** Campaign cards, boons and burdens: The Hunt for the Dreadnaught · 10

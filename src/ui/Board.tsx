@@ -22,6 +22,7 @@ import {
 	nameOf,
 	phaseName,
 	questTotals,
+	isAssault,
 	isDefense,
 	score,
 	sideDef,
@@ -698,7 +699,7 @@ function promptBanner(g: Game, h: Prompt): string {
 		case 'choose':
 			return `${who}choose`
 		case 'assign':
-			return 'Assign archery damage'
+			return /^Archery/.test(h.title) ? 'Assign archery damage' : 'Assign damage'
 		case 'manual':
 			return 'Do this by hand'
 		case 'peek':
@@ -720,6 +721,8 @@ function StatLine({ g, uid }: { g: Game; uid: number }) {
 	const hpLeft = () => `${stat(g, uid, 'hp') - g.inst[uid].damage}/${stat(g, uid, 'hp')}`
 	if (isCharacter(g, uid)) parts.push(['willpower', stat(g, uid, 'will')], ['attack', stat(g, uid, 'atk')], ['defense', stat(g, uid, 'def')], ['hp', hpLeft()])
 	else if (isEnemy(g, uid)) parts.push(['engage', typeof sideDef(g, uid).eng === 'number' ? stat(g, uid, 'eng') : sideDef(g, uid).eng ?? '–'], ['threat', stat(g, uid, 'threat')], ['attack', stat(g, uid, 'atk')], ['defense', stat(g, uid, 'def')], ['hp', hpLeft()])
+	// Minas Tirith, allies in the staging area
+	else if (stat(g, uid, 'hp')) parts.push(['hp', hpLeft()])
 	else if (isLocation(g, uid)) parts.push(['threat', stat(g, uid, 'threat')], ['', `quest points ${sideDef(g, uid).qp ?? '–'}`])
 	const kw = keywords(g, uid)
 	if (!parts.length && !kw.length) return <small className="sub">{t}</small>
@@ -849,7 +852,7 @@ function PromptPanel({
 			return (
 				<div className="panel prompt">
 					<h3>{who}Commit characters to the quest</h3>
-					{closed ? <p className="sub">Nobody can quest at this stage and no encounter cards are revealed. Tap a card with a <b>Quest Action</b> to use it (as often as you like), then confirm.</p> : <p className="sub">Tap the characters you send questing (they exhaust), then confirm. The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.{isDefense(g) && <> <b>Defense:</b> if threat beats your willpower, the enemy makes that much progress (your threat doesn’t go up). Hold them off: you make no progress yourself.</>}</p>}
+					{closed ? <p className="sub">Nobody can quest at this stage and no encounter cards are revealed. Tap a card with a <b>Quest Action</b> to use it (as often as you like), then confirm.</p> : <p className="sub">Tap the characters you send questing (they exhaust), then confirm. The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.{isAssault(g) && <> <b>Assault:</b> progress only goes on the active location, and if threat beats your willpower the difference is damage to Minas Tirith (your threat doesn't rise).</>}{isDefense(g) && <> <b>Defense:</b> if threat beats your willpower, the enemy makes that much progress (your threat doesn’t go up). Hold them off: you make no progress yourself.</>}</p>}
 					{row(
 						characters(g, head.player).filter((c) => !c.exhausted).map((c) => c.uid),
 						(u) => commitSel.includes(u),
@@ -1087,7 +1090,7 @@ function PromptPanel({
 			return (
 				<div className="panel prompt">
 					<h3>{head.title}</h3>
-					<p className="sub">Tap glowing characters to give them 1 damage each ({assignSel.length} of {head.n}).</p>
+					<p className="sub">Tap the glowing cards to give them 1 damage each ({assignSel.length} of {head.n}).</p>
 					<div className="btns">
 						<button className="primary" disabled={assignSel.length !== head.n} onClick={() => dispatch({ t: 'assign', uids: assignSel })}>
 							Deal the damage

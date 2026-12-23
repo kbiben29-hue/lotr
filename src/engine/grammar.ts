@@ -469,6 +469,7 @@ function imperative(t0: string, ctx: Ctx, again: (t: string) => Step[] | null): 
 	if ((m = /^engage (.+)$/i.exec(t)) && (to = R(m[1]))) return one({ s: 'engage', to, who: 'you' })
 	if ((m = /^(.+?) engages? (you|the defending player|that player|the first player|the player with the highest threat|the next player)$/i.exec(t)) && !/next/i.test(m[2]) && (to = R(m[1]))) return one({ s: 'engage', to, who: /first/i.test(m[2]) ? 'first' : /highest/i.test(m[2]) ? 'highest' : /that/i.test(m[2]) ? 'that' : /def/i.test(m[2]) ? 'defending' : 'you' })
 	if (ctx.shadow && /^(?:it|(?:the )?attacking enemy|this enemy) (?:immediately )?makes an? (?:immediate |additional )+attack(?: against you)?(?: immediately)?(?: after (?:this one|this attack))?$/i.test(t)) return one({ s: 'extraAttack' })
+	if ((m = /^(.+?) makes an additional attack after this one$/i.exec(t)) && (to = R(m[1])) && (to.r === 'it' || to.r === 'self')) return one({ s: 'extraAttack' })
 	if ((m = /^(.+?) makes? an? (?:immediate|additional) attack(?: against (you|the engaged player|the first player|the defending player|that player|its controller|the player engaged with it))?(?: after this one)?(?: \(deal and resolve a shadow card.*\))?$/i.exec(t)) && (to = R(m[1]))) return ctx.shadow && to.r === 'attacker' ? one({ s: 'extraAttack' }) : one({ s: 'immediateAttack', to, who: /first/i.test(m[2] ?? '') ? 'first' : /that/i.test(m[2] ?? '') ? 'that' : 'you' })
 	if ((m = new RegExp(`^deal ${NW} (?:additional |facedown )?shadow cards? to (.+)$`, 'i').exec(t)) && (to = R(m[2]))) {
 		k = nOf(m[1], X)

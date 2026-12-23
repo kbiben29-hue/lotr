@@ -39,6 +39,14 @@ export type Count =
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
 	| { o: 'attached'; f: Filter; host?: boolean }
+	/** Printed cost of the allies in the staging area (Retreat from Osgiliath). */
+	| { o: 'strayCost' }
+	| { o: 'discardAllies' }
+	/** Hit points it has left. */
+	| { o: 'hpLeft' }
+	/** The [threat] an enemy had when it left play. */
+	| { o: 'goneThreat' }
+	| { o: 'attacking'; trait: string }
 export type Target = 'self' | 'attached' | 'active' | 'quest' | 'stage' | Filter
 export type Act =
 	/** 'readyCard': only by player card effects (the refresh phase still readies it). */
@@ -174,6 +182,8 @@ export function count(s0: string): Count | null {
 	if (/^damage(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeDamage' }
 	if (/^progress(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeProgress' }
 	if (/^the mire value of the active location$/i.test(s)) return { o: 'activeMire' }
+	if (/^the total cost of each ally in the staging area$/i.test(s)) return { o: 'strayCost' }
+	if (/^all(?:y|ies) in your discard pile$/i.test(s)) return { o: 'discardAllies' }
 	if (/^that location's mire value$/i.test(s)) return { o: 'goneMire' }
 	if (/^excess points? of damage$/i.test(s)) return { o: 'excess' }
 	if (/^(?:resources?|mire)(?: tokens?)? (?:on (?:~|it|him|her|this \w+)|here|in (?:his|her|its) resource pool)$/i.test(s)) return { o: 'res' }
@@ -329,6 +339,7 @@ export function condition(s0: string): C[] | null {
 	if (/^(?:another|a) location is (?:currently )?active$|^there is an(?:other)? active location$/i.test(s)) return [{ x: { c: 'noActive' }, not: true }]
 	if (/^there are \d+ or more (?:total )?victory points (?:on locations )?in the victory display$/i.test(s) && !/location/.test(s)) return [{ x: { c: 'count', of: { o: 'vp' }, op: '>=', n: Number(/\d+/.exec(s)![0]) } }]
 	let m: RegExpExecArray | null
+	if ((m = /^at least (\d+) (enemy|enemies|locations?) (?:is|are) in the staging area$/i.exec(s0.trim()))) return [{ x: { c: 'count', of: { o: 'cards', f: { type: /^enem/i.test(m[2]) ? 'enemy' : 'location', zone: 'staging' } }, op: '>=', n: Number(m[1]) } }]
 	if (/^(?:(?:~|he|it|she) is )?free of encounters$/i.test(s)) return [{ x: { c: 'free' } }]
 	if ((m = /^there is no active location$/i.exec(s))) return [{ x: { c: 'noActive' } }]
 	if ((m = /^your threat is (?:less than (\d+)|(\d+) or (less|lower|higher|greater|more))$/i.exec(s))) return [{ x: { c: 'threat', who: 'you', op: m[1] || /less|lower/.test(m[3]) ? '<=' : '>=', n: m[1] ? Number(m[1]) - 1 : Number(m[2]) } }]
@@ -656,6 +667,18 @@ function read(t: string, cond: C[]): Rule[] | null {
 			{ cond: [...cond, { x: { c: 'count', of: { o: 'questProgress' }, op: '<=', n: Number(m[1]) - 1 } }], t: 'self', eff: [{ e: 'no', act: 'travel' }] },
 		]
 	// Oliphaunt
+	// The Battle of the Pelennor Fields
+	if ((m = /^~ has (\d+) hit points plus (\d+) for each player$/i.exec(t))) return one('self', [{ e: 'stat', stat: 'hp', n: { base: Number(m[1]), per: Number(m[2]) } }])
+	if (/^cannot have attachments or be attacked by more than 1 character at a time$/i.test(t)) return one('self', [{ e: 'no', act: 'attach' }, { e: 'no', act: 'gang' }])
+	if ((m = /^the players cannot travel to ([A-Z]\w+) locations$/i.exec(t)) && isTrait(m[1])) return one({ type: 'location', trait: canonTrait(m[1]) ?? m[1] }, [{ e: 'no', act: 'travel' }])
+	if (/^progress cannot be placed on locations in the staging area$/i.test(t)) return one({ type: 'location', zone: 'staging' }, [{ e: 'no', act: 'progress' }])
+	if ((m = /^(?:the )?(.+?) and encounter cards dealt to (?:the )?\1 are immune to player card effects$/i.exec(t)) && isCardName(m[1])) return one({ type: 'card', name: m[1] }, [{ e: 'kw', kw: 'Immune to player card effects' }])
+	if ((m = /^attached hero gets \+1 \[(attack|willpower)\] while (attacking|committed to the quest) with another (\w+) character$/i.exec(t)) && isTrait(m[3])) {
+		// (he has the trait himself)
+		const fights = /^att/i.test(m[2])
+		const of: Count = fights ? { o: 'attacking', trait: m[3] } : { o: 'cards', f: { type: 'character', trait: m[3], committed: true } }
+		return [{ cond: [...cond, { x: { c: 'state', t: 'attached', s: fights ? 'attacking' : 'questing' } }, { x: { c: 'count', of, op: '>=', n: 2 } }], t: 'attached', eff: [{ e: 'stat', stat: fights ? 'atk' : 'will', n: { base: 1 } }] }]
+	}
 	if ((m = /^cannot (?:(have attachments) or )?take more than (\d+) damage each round$/i.exec(t))) return one('self', [...(m[1] ? [{ e: 'no', act: 'attach' } as Eff] : []), { e: 'hurtCap', n: Number(m[2]) }])
 	// Port of Pelargir
 	if ((m = /^no more than (\d+) damage can be healed from each character (?:each|per) round$/i.exec(t))) return one({ type: 'character' }, [{ e: 'healCap', n: Number(m[1]) }])

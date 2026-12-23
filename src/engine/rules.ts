@@ -64,7 +64,9 @@ const midnight = (g: Game) => g.active != null && /treat the text box of each po
 const inGlade = (g: Game, i: Game['inst'][number]) => i.zone === 'attached' && !i.captive && g.active != null && !/Objective/.test(sideDef(g, i.uid)?.type ?? '') && /treat each non-objective attachment's text box as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
 /** Shelob's Poison: "Treat attached hero's text box as blank, except for Traits." */
 const stung = (g: Game, i: Game['inst'][number]) => i.zone === 'play' && Object.values(g.inst).some((a) => a.attachedTo === i.uid && a.zone === 'attached' && /Treat attached hero's text box as blank/i.test(plain(card(a.id).text)))
-export const isBlank = (g: Game, i: Game['inst'][number]) => inGlade(g, i) || stung(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
+/** Retreat from Osgiliath: a player's ally in the staging area: nobody controls it, its text is blank, it is immune to player card effects. */
+export const stray = (g: Game, i: Game['inst'][number]) => i.zone === 'staging' && !i.enc && sideDef(g, i.uid).type === 'Ally'
+export const isBlank = (g: Game, i: Game['inst'][number]) => stray(g, i) || inGlade(g, i) || stung(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
 const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
 
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
@@ -78,7 +80,7 @@ function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
 
 /** What the effect being carried out just touched (set by engine.ts while it works out a number). */
-export const about: { that: number[]; found: string[]; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[]; /** The card that has just left play (see `Job.gone`). */ gone?: { mire: number; over: number } } = { that: [], found: [] }
+export const about: { that: number[]; found: string[]; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[]; /** The card that has just left play (see `Job.gone`). */ gone?: { mire: number; over: number; threat?: number } } = { that: [], found: [] }
 export function countOf(g: Game, src: number, c: Count, on = src): number {
 	const i = g.inst[src]
 	const first = g.players[g.first]
@@ -99,6 +101,16 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.active != null && g.inst[g.active] ? kwNum(g, g.active, 'Mire') : 0
 		case 'goneMire':
 			return about.gone?.mire ?? 0
+		case 'strayCost':
+			return Object.values(g.inst).reduce((t, x) => t + (stray(g, x) ? n(sideDef(g, x.uid).cost) : 0), 0)
+		case 'discardAllies':
+			return (g.players[youOf(g, src)]?.discard ?? []).filter((id) => sideOf(id).type === 'Ally').length
+		case 'hpLeft':
+			return i ? stat(g, src, 'hp') - i.damage : 0
+		case 'goneThreat':
+			return about.gone?.threat ?? 0
+		case 'attacking':
+			return (g.fight?.attackers ?? []).filter((u) => matches(g, u, { type: 'character', trait: c.trait }, youOf(g, src))).length
 		case 'under':
 			return (g.piles[`Under ${c.name ?? sideDef(g, src).name}`] ?? []).length
 		case 'excess':

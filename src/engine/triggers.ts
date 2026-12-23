@@ -33,7 +33,7 @@ export type Ev =
 	| { k: 'drawn'; player: number; card?: boolean }
 	/** `player`: whoever controlled the character. */
 	| { k: 'destroyed'; uid: number; by: number[]; player?: number }
-	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number }
+	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number; /** A location with as much damage as its quest points (City Wall). */ full?: boolean }
 	| { k: 'healed' | 'ready' | 'exhaust'; uid: number; player?: number }
 	| { k: 'engaged'; uid: number; player: number; optional?: boolean }
 	/** An attack by an enemy or a character: before it resolves, and after. */
@@ -78,6 +78,8 @@ export interface Trig {
 	undefended?: boolean
 	n?: number
 	quest?: boolean
+	/** Damage equal to its quest points. */
+	full?: boolean
 	doomed?: boolean
 	/** Only during this phase. */
 	phase?: string
@@ -129,6 +131,7 @@ const T: [RegExp, Make][] = [
 	[/^the first player answers a riddle and fails to find at least 1 match$/, () => [{ k: 'riddleFail' }]],
 	[/^(?:the first player makes an unsuccessful burgle attempt|a player fails a burgle attempt)$/, () => [{ k: 'burgleFail' }]],
 	// locations
+	[/^~ has damage equal to its quest points$/, () => [{ k: 'damaged', who: 'self', full: true }]],
 	[/^(?:the players explore |exploring )(.+?)( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
 	[/^(.+?) (?:is|are) explored( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
 	[/^(.+?) leaves play as an explored location$/, (m) => [{ k: 'explored', who: W(m[1]) }]],
@@ -328,7 +331,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'timeTick':
 			return !x.quest || ev.uid === L.quest()
 		case 'damaged':
-			return (!x.undefended || !!ev.undefended) && (x.n === undefined || ((ev.was ?? 0) < x.n && (ev.now ?? 0) >= x.n))
+			return (!x.undefended || !!ev.undefended) && (!x.full || !!ev.full) && (x.n === undefined || ((ev.was ?? 0) < x.n && (ev.now ?? 0) >= x.n))
 		case 'hide':
 			return x.ok === undefined || x.ok === ev.ok
 		case 'shadowDealt':

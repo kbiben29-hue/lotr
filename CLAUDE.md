@@ -114,6 +114,11 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   only by exploring the Stone (`stageBlocked()`). `untraited()` in data.ts: keywords printed in the traits line. Tests: `grey-company.test.ts`.
   The Siege of Gondor: count `resOn` (resources on a named card: The Corsair Fleet, X of Great Corsair Ship), `healCap` / `Inst.healed` (Port of Pelargir), `endPhase` during the start of staging also drops
   the staging `body`, `fetchEnc.must` + “One of those enemies must be X” (first player finds X, the others any), “has a <trait> attached” = condition on `attached`. Tests: `siege-of-gondor.test.ts`.
+  The Battle of the Pelennor Fields: `pelennor` step (`pelennor()`); `stray()` in rules.ts = a player's ally in the staging area (`ctl` null, `owner` kept, blank, immune; filter `ally` + zone `staging`),
+  `emptied()` (stage 2 with X = 0 is over), `isAssault()` / `besieged()` (Assault: no progress by questing or player cards, a lost quest damages Minas Tirith), City Wall in `dealDamage()`, `progress.first`
+  (any active location, then here), `goneThreat` (`Job.gone.threat`), `g.struck` (characters this enemy attack damaged: `attachSelf.struck`), damage on enemies from questing (stage 4) in `onQuest()`,
+  `onlyEngaged()`, Fire-filled Trench in the `cancel` step, `token.max`. Tests: `pelennor.test.ts`.
+  Known misreading: in the older sentence tables of dsl.ts an X nobody defined is read as 1 (`num(…) ?? 1`: “Place X progress”, “Reveal X cards”, “remove X progress”); fixed for “deal X damage”. The checker doesn't see it.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.
 - `src/engine/bot.ts` — answers every prompt (tests play whole games with it).

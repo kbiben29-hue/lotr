@@ -136,7 +136,7 @@ export interface Job {
 	/** What was on its card when it left play ("X is the number of damage here" on an explored location). */
 	last?: { damage: number; progress: number; res: number }
 	/** The card this is about left play: its Mire X, and the damage it had beyond its hit points. */
-	gone?: { mire: number; over: number }
+	gone?: { mire: number; over: number; threat?: number }
 	/** Cards discarded by this effect so far ("that hero's threat cost"). */
 	lost?: string[]
 	/** Skip it when its card has left play meanwhile. */
@@ -297,6 +297,8 @@ export interface Game {
 	questCap?: { round: number; n: number }
 	/** Progress placed on the current quest in this phase (Orthanc cancels it). */
 	questPhase?: { key: string; n: number }
+	/** Characters damaged by the enemy attack being resolved (Black Dart: “attach to that hero”). */
+	struck?: number[]
 	/** Players whose engaged enemies add their [threat] to the staging area in that round (Fighting Uruk-hai). */
 	engagedThreat?: { round: number; players: number[] }
 }

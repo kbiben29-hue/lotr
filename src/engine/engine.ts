@@ -286,6 +286,8 @@ function eliminate(g: Game, p: number, why: string) {
 		} else if (alive(g).length && (R.selfEff(g, i.uid, 'control') || attachments(g, i.uid).some((a) => /The first player gains control of (?:the )?attached hero/i.test(plain(card(a.id).text))))) continue // the next first player takes over (settle)
 		else removeInst(g, i.uid, nameOf(g, i.uid) === FEAR ? 'gone' : 'discard')
 	}
+	// his allies in the staging area too (Retreat from Osgiliath)
+	for (const i of Object.values(g.inst)) if (i.owner === p && R.stray(g, i)) removeInst(g, i.uid, 'discard')
 	// his staging area goes with him
 	for (const i of Object.values(g.inst)) if (i.zone === 'away' && i.area === p) {
 		if (i.enc) g.encDiscard.push(i.id)
@@ -334,6 +336,15 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 		log(g, `${nameOf(g, uid)} can't take damage.`)
 		return
 	}
+	// City Wall: "While City Wall is the active location, damage that would be placed on Minas Tirith must be placed here first."
+	for (const w of actives(g)) {
+		const m = /While .+? is the active location, damage that would be placed on (.+?) must be placed here first/i.exec(plain(sideDef(g, w).text))
+		if (!m || w === uid || bareName(m[1]) !== bareName(nameOf(g, uid))) continue
+		const put = Math.min(k, Math.max(0, (questPoints(g, w) ?? 0) - g.inst[w].damage))
+		dealDamage(g, w, put, why)
+		k -= put
+		if (k <= 0) return
+	}
 	const tough = kwNum(g, uid, 'Toughness')
 	if (tough) {
 		k -= tough
@@ -365,7 +376,8 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 	i.damage += k
 	tally(g, 'damage', k)
 	log(g, `${nameOf(g, uid)} takes ${k} damage${why ? ` (${why})` : ''}.`)
-	fire(g, { k: 'damaged', uid, by, undefended, was: i.damage - k, now: i.damage })
+	if (by.length && isCharacter(g, uid)) g.struck?.push(uid)
+	fire(g, { k: 'damaged', uid, by, undefended, was: i.damage - k, now: i.damage, ...(isLocation(g, uid) && i.damage >= (questPoints(g, uid) ?? Infinity) ? { full: true } : {}) })
 }
 /** Great Cave-troll: "For each point of excess combat damage dealt by … remove 1 progress from the current quest." */
 function trample(g: Game, enemy: number, uid: number) {
@@ -432,6 +444,9 @@ function checkDeaths(g: Game, by: number[] = []) {
 			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
 			tally(g, 'kill')
 			tally(g, 'killHero')
+			removeInst(g, i.uid, 'discard')
+		} else if (R.stray(g, i)) {
+			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
 			removeInst(g, i.uid, 'discard')
 		} else if (isCharacter(g, i.uid)) {
 			const p = i.ctl!
@@ -714,6 +729,7 @@ const immuneTo = (g: Game, uid: number, job: Job) => {
 	const id = job.srcId ?? (job.src != null ? g.inst[job.src]?.id : undefined)
 	// Nightmare: "Each captive is immune to player card effects."
 	if (id && card(id).back === 'player' && g.inst[uid].captive) return Object.values(g.inst).some((i) => typeOf(g, i.uid) === 'Nightmare' && /Each captive is immune to player card effects/i.test(plain(sideDef(g, i.uid).text)))
+	if (id && card(id).back === 'player' && R.stray(g, g.inst[uid])) return true
 	const but = notFrom(g, uid)
 	if (id && but && card(id).back === 'player') return (card(id).sphere ?? '').toLowerCase() !== but
 	return !!id && card(id).back === 'player' && g.inst[uid].enc && hasKw(g, uid, 'Immune to player card effects')
@@ -732,7 +748,7 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 			if ((!isCharacter(g, uid) && !held) || !/Hero/.test(t)) return false
 			break
 		case 'ally':
-			if (!isCharacter(g, uid) || !/Ally/.test(t)) return false
+			if (!(isCharacter(g, uid) || (f.zone === 'staging' && R.stray(g, i))) || !/Ally/.test(t)) return false
 			break
 		case 'enemy':
 			if (!isEnemy(g, uid)) return false
@@ -1035,8 +1051,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'progress': {
 			const us = refs(g, s.to, job, key, 'place progress on')
 			if (!us) return 'wait'
-			for (const u of us) if (s.to.r === 'quest' && !s.bypass) onQuest(g, s.n, false)
-			else addProgress(g, u, s.n)
+			const mine = !!job.srcId && card(job.srcId).back === 'player'
+			for (const u of us)
+				if ((s.to.r === 'quest' && !s.bypass) || s.first) onQuest(g, s.n, false, mine, s.first ? u : undefined)
+				else if (mine && besieged(g, u)) log(g, `Assault: player card effects can't place progress on ${nameOf(g, u)}.`)
+				else addProgress(g, u, s.n)
 			return 'ok'
 		}
 		case 'unprogress': {
@@ -1185,7 +1204,9 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		}
 		case 'attachSelf': {
-			const us = refs(g, s.to, job, key, `attach ${job.title.replace(/^When Revealed: /, '')} to`)
+			// ("Limit 1 per enemy": one that has a copy already can't be chosen)
+			const free = s.limit && s.to.r === 'choose' && job.srcId ? { ...s.to, f: { ...s.to.f, without: { name: card(job.srcId).name } } } : s.to
+			const us = s.struck ? (g.struck ?? []).filter((u) => g.inst[u] && isHero(g, u)).slice(0, 1) : refs(g, free, job, key, `attach ${job.title.replace(/^When Revealed: /, '')} to`)
 			if (!us) return 'wait'
 			if (!us.length || !job.srcId) return 'ok'
 			// "Limit 1 per hero."
@@ -1283,7 +1304,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				if (![...Object.values(g.inst).map((i) => i.id), ...g.victory].some((x) => bareName(card(x).name) === bareName(s.name))) log(g, `(${s.name} not found.)`)
 				return 'ok'
 			}
-			const uid = addInst(g, id, s.to === 'active' ? 'active' : 'staging', null, null)
+			const uid = addInst(g, id, s.to === 'active' ? 'active' : 'staging', null, null, s.side ?? 'A')
 			if (s.to === 'active') {
 				if (g.active != null) toStaging(g, g.active)
 				g.active = uid
@@ -1302,6 +1323,16 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				const P = g.players[p]
 				const pool = s.top ? P.deck.slice(0, s.top) : P.deck.slice()
 				const want = s.what?.replace(/\b(cards?|an?|1)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+				// "an ally that matches the sphere of a hero he controls" (Rohan has Come!)
+				if (/^ally that matches the sphere of (?:a )?hero/i.test(want ?? '')) {
+					const own = pool.filter((id) => card(id).type === 'Ally' && purse(g, p, sphereOf(id)).length > 0 && !allyFull(g, p))
+					if (!own.length) {
+						log(g, `${pname(g, p)} finds no ally of a matching sphere.`)
+						continue
+					}
+					g.queue.push({ kind: 'search', player: p, title: `${job.title}: put an ally into play`, cards: own, from: 'deck', pick: s.n, to: s.to, key: k2, rest: 'shuffle' })
+					return 'wait'
+				}
 				const fit = (want ? pool.filter((id) => handFits(id, want)) : pool).filter((id) => !(s.to === 'play' && card(id).type === 'Ally' && allyFull(g, p)))
 				if (s.to === 'play' && allyFull(g, p) && !fit.length) {
 					log(g, `${pname(g, p)} can't put another ally into play this round.`)
@@ -2175,7 +2206,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const opts = Object.keys(g.inst).map(Number).filter((u) => matches(g, u, s.f, job.player, job))
 			if (!opts.length || s.n <= 0 || job.picks[key]) return 'ok'
 			job.picks[key] = [1]
-			g.queue.push({ kind: 'assign', player: job.player, n: s.n, title: `${job.title}: assign ${s.n} damage`, options: opts })
+			const all = Math.min(s.n, roomFor(g, opts) || s.n)
+			g.queue.push({ kind: 'assign', player: job.player, n: all, title: `${job.title}: assign ${all} damage`, options: opts })
 			return 'wait'
 		}
 		case 'token': {
@@ -2185,7 +2217,10 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				const i = g.inst[u]
 				if (s.what === 'damage' && s.n > 0) dealDamage(g, u, s.n, job.title)
 				else if (s.what === 'damage') heal(g, u, -s.n)
-				else if (s.what === 'progress' && s.n > 0) addProgress(g, u, s.n)
+				else if (s.what === 'progress' && s.n > 0) {
+					if (job.srcId && card(job.srcId).back === 'player' && besieged(g, u)) log(g, `Assault: player card effects can't place progress on ${nameOf(g, u)}.`)
+					else addProgress(g, u, s.n)
+				}
 				else if (s.what === 'progress' && s.n < 0 && /Quest/.test(typeOf(g, u)) && nightmareTaker(g)) {
 					const nm = nightmareTaker(g)!
 					nm.progress += 1
@@ -2193,7 +2228,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				}
 				else {
 					const was = i[s.what]
-					i[s.what] = Math.max(0, was + s.n)
+					i[s.what] = Math.max(0, s.max != null && s.n > 0 ? Math.max(was, Math.min(s.max, was + s.n)) : was + s.n)
 					if (s.what === 'res' && i.res < was && sideDef(g, u).sphere === 'Baggins') bagginsGone(g, was - i.res)
 					if (i[s.what] !== was) log(g, `${nameOf(g, u)}: ${i[s.what] > was ? '+' : ''}${i[s.what] - was} ${s.what === 'res' ? 'resource' : 'progress'}.`)
 					if (s.what === 'res' && was && !i.res && hasKw(g, u, 'Time')) fire(g, { k: 'timeUp', uid: u })
@@ -2291,6 +2326,15 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				return 'ok'
 			}
 			const had = g.jobs.some((j) => j.fx === s.what)
+			// Fire-filled Trench: an event that would cancel a treachery's effects is cancelled itself
+			const top = s.what === 'wr' ? g.jobs.find((j) => j.fx === 'wr') : undefined
+			const trench = top?.srcId && card(top.srcId).type === 'Treachery' && job.srcId && card(job.srcId).type === 'Event' ? Object.values(g.inst).find((i) => isLocation(g, i.uid) && /When a player plays an event that would cancel the effects of a treachery card just revealed from the encounter deck, cancel the effects of that event/i.test(plain(sideDef(g, i.uid).text))) : undefined
+			if (trench) {
+				log(g, `🔥 ${nameOf(g, trench.uid)} cancels ${card(job.srcId!).name}.`)
+				job.steps = job.steps.slice(0, job.i + 1)
+				removeInst(g, trench.uid, 'discard')
+				return 'ok'
+			}
 			if (s.what === 'wr') {
 				const hit = g.jobs.find((j) => j.fx === 'wr')
 				g.jobs = g.jobs.filter((j) => j.fx !== 'wr')
@@ -2300,7 +2344,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				// "The Balrog and shadow cards dealt to The Balrog are immune to player card effects."
 				const dark = k >= 0 ? g.jobs[k].srcId : undefined
 				const foe = k >= 0 ? g.jobs[k].attack : undefined
-				if (foe != null && g.inst[foe] && !g.inst[foe].noKw && job.srcId && card(job.srcId).back === 'player' && /shadow cards dealt to .+? are immune to player card effects/i.test(plain(sideDef(g, foe).text))) {
+				if (foe != null && g.inst[foe] && !g.inst[foe].noKw && job.srcId && card(job.srcId).back === 'player' && (/shadow cards dealt to .+? are immune to player card effects/i.test(plain(sideDef(g, foe).text)) || (questSays(g, /encounter cards dealt to .+? are immune to player card effects/i) && hasKw(g, foe, 'Immune to player card effects')))) {
 					log(g, 'Its shadow cards are immune to player card effects.')
 					return 'ok'
 				}
@@ -2631,6 +2675,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			return 'ok'
 		}
+		case 'pelennor':
+			return pelennor(g, s.do, job, key)
 		case 'grey':
 			grey(g, s.do, job)
 			return 'ok'
@@ -2834,9 +2880,9 @@ function collect(g: Game, ev: Ev): Job[] {
 				const job: Job = { title: `${a.kind === 'forced' ? 'Forced' : 'Response'}: ${d.name}`, steps, i: 0, src: i.uid, srcId: i.id, player: you, that, picks: {} }
 				if ('player' in ev && ev.player != null) job.who = ev.player
 				if ('foe' in ev) job.attack = ev.foe
-				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')) }
+				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')), threat: isEnemy(g, uid) ? stat(g, uid, 'threat') : 0 }
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
-				if (ev.k === 'attacks') job.attack = ev.uid
+				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
 				if (!(GOING.has(ev.k) && i.uid === uid)) job.alive = true
 				else job.last = { damage: i.damage, progress: i.progress, res: i.res }
 				if (a.kind === 'response') {
@@ -3158,8 +3204,19 @@ export const isDefense = (g: Game) => {
 	const q = g.current ?? g.quest
 	return q != null && !!g.inst[q] && hasKw(g, q, 'Defense')
 }
+/** Assault (The White City Besieged): neither questing nor player card effects put progress on the stage; an unsuccessful quest damages Minas Tirith. */
+export const isAssault = (g: Game) => {
+	const q = g.current ?? g.quest
+	return q != null && !!g.inst[q] && hasKw(g, q, 'Assault')
+}
+const besieged = (g: Game, uid: number) => /Quest/.test(typeOf(g, uid)) && hasKw(g, uid, 'Assault')
+const minasTirith = (g: Game) => Object.values(g.inst).find((i) => nameOf(g, i.uid) === 'Minas Tirith' && typeOf(g, i.uid) === 'Objective')
+/** Retreat from Osgiliath: X (the allies in the staging area) is 0 once its "When Revealed" effect is done: nobody is left to save. */
+const emptied = (g: Game, uid: number) => /X is the total cost of each ally in the staging area/i.test(plain(sideDef(g, uid).text)) && !g.jobs.some((j) => j.title === `When Revealed: ${nameOf(g, uid)}`)
+/** Hit points these cards have left together: no point in assigning more damage than that. */
+const roomFor = (g: Game, us: number[]) => us.reduce((t, u) => t + Math.max(0, stat(g, u, 'hp') - g.inst[u].damage), 0)
 /** Progress for the current quest: the active location comes first. Returns what reached the quest. */
-function onQuest(g: Game, k: number, questing: boolean): number {
+function onQuest(g: Game, k: number, questing: boolean, mine = false, to?: number): number {
 	let left = k
 	for (const a of actives(g).sort((x, y) => Number(lastInLine(g, x)) - Number(lastInLine(g, y)))) {
 		if (R.forbidden(g, 'progress', a)) {
@@ -3170,8 +3227,20 @@ function onQuest(g: Game, k: number, questing: boolean): number {
 		addProgress(g, a, put, questing)
 		left -= put
 	}
-	const cur = g.current != null && g.inst[g.current] ? g.current : g.quest
+	const cur = to ?? (g.current != null && g.inst[g.current] ? g.current : g.quest)
 	if (left <= 0 || cur == null) return 0
+	if ((questing || mine) && besieged(g, cur)) {
+		log(g, `Assault: no progress can be placed on ${nameOf(g, cur)} this way.`)
+		return 0
+	}
+	// Rohan has Come!: "Progress that would be placed on this stage by questing successfully is instead assigned as damage among enemies in play."
+	if (questing && /Progress that would be placed on this stage by questing successfully is instead assigned as damage among enemies in play/i.test(plain(sideDef(g, cur).text))) {
+		const foes = Object.values(g.inst).filter((i) => isEnemy(g, i.uid) && !R.forbidden(g, 'damage', i.uid)).map((i) => i.uid)
+		const k = Math.min(left, roomFor(g, foes))
+		if (k > 0) g.queue.push({ kind: 'assign', player: g.first, n: k, title: `${nameOf(g, cur)}: assign ${k} damage among enemies`, options: foes })
+		else log(g, 'There is no enemy to assign the damage to.')
+		return 0
+	}
 	if (questing && /any time players would place progress on this quest(?!, discard)/i.test(plain(sideDef(g, cur).text))) {
 		log(g, `${nameOf(g, cur)}: progress can't be placed this way (see the quest card).`)
 		return 0
@@ -3185,7 +3254,7 @@ const caught = (g: Game, uid: number) => g.pursuit === 0 && /X is the pursuit va
 /** Quest points needed (null = can't be explored / defeated by progress). */
 export function questPoints(g: Game, uid: number): number | null {
 	const v = sideDef(g, uid).qp
-	const k = v === 'X' ? R.xOf(g, uid) || (caught(g, uid) ? 0 : null) : typeof v === 'number' ? v : null
+	const k = v === 'X' ? R.xOf(g, uid) || (caught(g, uid) || emptied(g, uid) ? 0 : null) : typeof v === 'number' ? v : null
 	return k == null ? null : Math.max(0, k + R.statBonus(g, uid, 'qp'))
 }
 /** Explored locations leave play; a completed quest stage moves on. */
@@ -3302,7 +3371,7 @@ function settle(g: Game) {
 		}
 		const qp = questPoints(g, q.uid)
 		const wait = /do not advance to stage \d+ until the end of the quest phase/i.test(plain(sideDef(g, q.uid).text)) && (g.phase === 'quest' || g.phase === 'staging')
-		if (qp != null && q.progress >= qp && (qp > 0 || q.progress > 0 || caught(g, q.uid)) && !stageBlocked(g) && !wait) defeatStage(g)
+		if (qp != null && q.progress >= qp && (qp > 0 || q.progress > 0 || caught(g, q.uid) || emptied(g, q.uid)) && !stageBlocked(g) && !wait) defeatStage(g)
 	}
 }
 /** "Players cannot defeat this stage while X is in play / unless they have N victory points." */
@@ -3343,6 +3412,12 @@ export function stageBlocked(g: Game): string | null {
 	// Gollum's Betrayal: "The players cannot defeat this stage unless Shelob and Gollum are in the victor display."
 	const beaten = /cannot defeat this stage unless (.+?) and (.+?) are in the victory? display/i.exec(t)
 	for (const nm of beaten ? beaten.slice(1) : []) if (!g.victory.some((id) => bareName(card(id).name) === bareName(nm))) return `${nm} has to be in the victory display.`
+	// Fighting in the Fields: "The players cannot defeat this stage unless Aragorn is in play and The Witch-king is in the victory display."
+	const both = /cannot defeat this stage unless (.+?) is in play and (.+?) is in the victory display/i.exec(t)
+	if (both) {
+		if (!Object.values(g.inst).some((i) => isCharacter(g, i.uid) && bareName(nameOf(g, i.uid)) === bareName(both[1]))) return `${both[1]} has to be in play.`
+		if (!g.victory.some((id) => bareName(card(id).name) === bareName(both[2]))) return `${both[2]} has to be in the victory display.`
+	}
 	const m = /cannot (?:defeat|advance past) this stage (?:while|if) (.+?) (?:is|are) in play/i.exec(t)
 	if (m) {
 		const want = bareName(m[1])
@@ -3482,6 +3557,9 @@ export function canPayTravel(g: Game, uid: number): boolean {
 	// Southward Road, Shadowy Thicket; Foothills of Ephel Dúath
 	if (tr && /^The first player reveals the top facedown card under/i.test(tr.body)) return !!g.piles[CROSSROADS]?.length
 	if (tr && /^The first player engages an enemy in the staging area to travel here/i.test(tr.body)) return staging(g).some((i) => isEnemy(g, i.uid) && canEngage(g, i.uid))
+	// Grond
+	const foe = tr && /^(.+?) makes an immediate attack against each player, in turn order/i.exec(tr.body)
+	if (foe) return Object.values(g.inst).some((i) => isEnemy(g, i.uid) && bareName(nameOf(g, i.uid)) === bareName(foe[1]))
 	if (!tr || !/^(?:Exhaust|Spend) .+ to travel here\.?$/i.test(tr.body)) return true
 	return canPay(g, effJob(g, '', tr.body.replace(/\s*to travel here\.?$/i, '.'), uid, g.first, {}).steps, uid, g.first)
 }
@@ -3684,7 +3762,9 @@ function sysJob(g: Game, k: SysJob) {
 				log(g, '✔ The players quest successfully.')
 			} else if (result < 0) {
 				log(g, '✖ The players quest unsuccessfully.')
-				for (const q of active(g)) raiseThreat(g, q, -result, 'failed quest')
+				const city = isAssault(g) ? minasTirith(g) : undefined
+				if (city) dealDamage(g, city.uid, -result, 'Assault')
+				else if (!isAssault(g)) for (const q of active(g)) raiseThreat(g, q, -result, 'failed quest')
 			} else log(g, 'No progress and no threat.')
 			after.push(...collect(g, { k: 'questDone' }))
 			for (const i of Object.values(g.inst)) i.committed = false
@@ -3771,6 +3851,7 @@ function sysJob(g: Game, k: SysJob) {
 			if (!e) return
 			g.fight = { attackers: [k.enemy], defender: k.defender }
 			const base = { ...g.tally }
+			g.struck = []
 			const atk = stat(g, k.enemy, 'atk')
 			// "During the 'determine combat damage' step of an attack made by an enemy with Phantom, if any damage would be dealt by the attack,
 			// it is cancelled and the defending player raises his threat by an equal amount instead."
@@ -3795,7 +3876,10 @@ function sysJob(g: Game, k: SysJob) {
 					if (to.length) hs = to
 				}
 				// Regiments of Crows: "Undefended damage from this attack must be assigned to the active location."
-				if (g.toActive === k.enemy && g.active != null) g.jobs.unshift({ title: 'Undefended attack', steps: [{ s: 'damage', to: { r: 'active' }, n: atk }], i: 0, src: k.enemy, player: k.player, that: [], picks: {} })
+				// Mordor Orc: "While Minas Tirith is in play, undefended damage dealt by Mordor Orc must be assigned to Minas Tirith."
+				const city = /undefended damage dealt by .+? must be assigned to Minas Tirith/i.test(plain(sideDef(g, k.enemy).text)) ? minasTirith(g) : undefined
+				if (city) dealDamage(g, city.uid, atk, `undefended attack by ${nameOf(g, k.enemy)}`, [k.enemy], true)
+				else if (g.toActive === k.enemy && g.active != null) g.jobs.unshift({ title: 'Undefended attack', steps: [{ s: 'damage', to: { r: 'active' }, n: atk }], i: 0, src: k.enemy, player: k.player, that: [], picks: {} })
 				else if (hs.length) g.queue.push({ kind: 'undefended', player: k.player, enemy: k.enemy, dmg: atk, options: hs })
 			}
 			g.fight = undefined
@@ -3937,11 +4021,14 @@ export function shuns(g: Game, enemy: number, uid: number): boolean {
 export const facing = (g: Game, enemy: number, p: number) => engaged(g, p).some((i) => i.uid === enemy)
 /** One attack per player against an enemy each phase; against one engaged with every player, each gets his own. */
 const hitKey = (g: Game, enemy: number, p: number) => (engagesAll(g, enemy) ? `attackedBy${p}:phase` : 'attackedBy:phase')
+/** The Witch-king (Sorcerer): "Only the engaged player can declare attackers against The Witch-king." */
+const onlyEngaged = (g: Game, uid: number) => /Only the engaged player can declare attackers against/i.test(plain(sideDef(g, uid).text))
 /** Enemies a player can attack: engaged with them, or with anyone (needs a Ranged character). */
 export function attackable(g: Game, p: number): number[] {
 	return (Object.values(g.inst)
 		.filter((i) => ((i.zone === 'engaged' && active(g).includes(i.ctl!)) || farEngaged(g).includes(i)) && isEnemy(g, i.uid) && !i.used?.[hitKey(g, i.uid, p)])
 		.filter((i) => p === g.first || !/only the first player can declare attackers against/i.test(plain(sideDef(g, i.uid).text)))
+		.filter((i) => facing(g, i.uid, p) || !onlyEngaged(g, i.uid))
 		.filter((i) => facing(g, i.uid, p) || characters(g, p).some((c) => !c.exhausted && hasKw(g, c.uid, 'Ranged')))
 		.map((i) => i.uid)).filter((u) => !R.forbidden(g, 'beAttacked', u))
 }
@@ -4481,6 +4568,7 @@ function step(g: Game, it: Intent): string | null {
 				if (!i || !isCharacter(g, u) || i.exhausted) return `${i ? nameOf(g, u) : 'That card'} can’t attack.`
 				if (R.forbidden(g, 'attack', u)) return `${nameOf(g, u)} can't attack.`
 				if (it.enemy != null && shuns(g, it.enemy, u)) return `${nameOf(g, u)} can't attack ${nameOf(g, it.enemy)}.`
+				if (i.ctl !== p && onlyEngaged(g, it.enemy)) return `Only ${pname(g, p)}'s characters can attack ${nameOf(g, it.enemy)}.`
 				if (i.ctl !== p && !hasKw(g, u, 'Ranged')) return `${nameOf(g, u)} isn't yours.`
 				if (!facing(g, it.enemy, p) && !hasKw(g, u, 'Ranged')) return `Only Ranged characters can attack enemies engaged with another player.`
 			}
@@ -4508,7 +4596,8 @@ function step(g: Game, it: Intent): string | null {
 				if (room != null) return `Archery damage goes to allies first: ${nameOf(g, room)} can take more.`
 			}
 			g.queue.shift()
-			for (const [u, k] of per) dealDamage(g, u, k, 'archery')
+			for (const [u, k] of per) dealDamage(g, u, k, /^Archery/.test(h.title) ? 'archery' : h.title.split(': ').slice(0, -1).join(': '))
+			checkDeaths(g)
 			return null
 		}
 		case 'search': {
@@ -4736,6 +4825,83 @@ export function questTotals(g: Game) {
 	return { will, threat }
 }
 export type { Game }
+
+/** The Battle of the Pelennor Fields. */
+function pelennor(g: Game, what: Extract<Step, { s: 'pelennor' }>['do'], job: Job, key: string): 'ok' | 'wait' {
+	switch (what) {
+		case 'esquires': {
+			// "The players may attach Esquire of Rohan and Esquire of Gondor to different heroes."
+			const got: [string, number][] = []
+			for (const name of ['Esquire of Rohan', 'Esquire of Gondor']) {
+				if (!g.piles['Set aside']?.some((id) => card(id).name === name)) continue
+				const opts = Object.values(g.inst).filter((i) => isCharacter(g, i.uid) && isHero(g, i.uid) && !got.some(([, u]) => u === i.uid)).map((i) => i.uid)
+				const us = chooseCards(g, job, `${key}:${name}`, opts, 1, g.first, `Choose a hero for ${name}, or none.`, true)
+				if (!us) return 'wait'
+				if (us.length) got.push([name, us[0]])
+			}
+			for (const [name, to] of got) {
+				const id = takeNamed(g, name)!
+				const p = g.inst[to].ctl
+				g.inst[addInst(g, id, 'attached', p, p)].attachedTo = to
+				log(g, `${name} is attached to ${nameOf(g, to)}.`)
+			}
+			return 'ok'
+		}
+		case 'retreat':
+			for (const p of turnOrder(g)) {
+				const P = g.players[p]
+				let k = 0
+				for (; P.deck.length; ) {
+					const id = P.deck.shift()!
+					P.discard.push(id)
+					k++
+					if (card(id).type !== 'Ally' || (isUnique(id) && Object.values(g.inst).some((i) => nameOf(g, i.uid) === card(id).name))) continue
+					P.discard.pop()
+					addInst(g, id, 'staging', null, p)
+					log(g, `${pname(g, p)} discards ${k} card${k === 1 ? '' : 's'}: ${card(id).name} is in the staging area.`)
+					k = -1
+					break
+				}
+				if (k >= 0) log(g, `${pname(g, p)} has no ally left in the deck.`)
+			}
+			return 'ok'
+		case 'home':
+			for (const i of Object.values(g.inst)) {
+				if (!R.stray(g, i) || i.owner == null || g.players[i.owner].out) continue
+				Object.assign(i, { zone: 'play', ctl: i.owner, exhausted: true })
+				log(g, `${pname(g, i.owner)} takes control of ${nameOf(g, i.uid)}, exhausted.`)
+			}
+			return 'ok'
+		case 'orc': {
+			// Mordor Orc, dealt as a shadow card, joins the fight: it gets a shadow card and attacks after the others
+			const foe = job.attack != null ? g.inst[job.attack] : undefined
+			const at = foe?.shadows.indexOf(job.srcId ?? '') ?? -1
+			if (at < 0) return 'ok'
+			foe!.shadows.splice(at, 1)
+			const p = g.combat?.player ?? job.player
+			const uid = g.next
+			comeIn(g, job.srcId!, 'engaged', p)
+			if (g.inst[uid]?.zone !== 'engaged') return 'ok'
+			dealShadow(g, uid)
+			if (g.phase !== 'combat') return 'ok'
+			const last = g.jobs.reduce((t, j, k) => ((j.sys?.k === 'attackDamage' || j.sys?.k === 'enemyAttack') && j.sys.player === p ? k : t), 0)
+			g.jobs.splice(last + 1, 0, sys({ k: 'enemyAttack', enemy: uid, player: p }, p))
+			return 'ok'
+		}
+		case 'fleet': {
+			// campaign: Aragorn comes with the ships
+			for (const pile of Object.values(g.piles)) {
+				const k = pile.findIndex((id) => card(id).name === 'Aragorn' && card(id).type === 'Hero')
+				if (k < 0) continue
+				addInst(g, pile.splice(k, 1)[0], 'play', g.first, g.first)
+				log(g, `${pname(g, g.first)} takes control of Aragorn.`)
+				break
+			}
+			if (job.src != null) removeInst(g, job.src, 'victory')
+			return 'ok'
+		}
+	}
+}
 
 const FEAR = 'Overcome by Fear'
 /** The copy on this player's threat dial: a card in front of him. */

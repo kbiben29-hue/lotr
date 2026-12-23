@@ -122,7 +122,7 @@ export type Step =
 	| { s: 'exhaust'; to: Ref; alt?: number }
 	| { s: 'mod'; to: Ref; stat: Stat; n: Amt; until: 'phase' | 'round' | 'game'; alt?: Amt }
 	/** `bypass`: straight on the quest; otherwise the active location comes first. */
-	| { s: 'progress'; to: Ref; n: Amt; bypass?: boolean }
+	| { s: 'progress'; to: Ref; n: Amt; bypass?: boolean; /** On any active location first, then here. */ first?: boolean }
 	| { s: 'unprogress'; to: Ref; n: Amt | 'all' }
 	| { s: 'discard'; to: Ref; gone?: boolean }
 	| { s: 'toHand'; to: Ref }
@@ -138,8 +138,8 @@ export type Step =
 	| { s: 'shuffleDiscardIn' }
 	| { s: 'toStaging'; to: Ref }
 	| { s: 'engage'; to: Ref; who: Who }
-	| { s: 'attachSelf'; to: Ref; text?: string; /** "Limit 1 per hero": not onto one that has a copy already. */ limit?: boolean }
-	| { s: 'addNamed'; name: string; to: 'staging' | 'active' | 'hand'; /** Search the victory display too. */ vp?: boolean }
+	| { s: 'attachSelf'; to: Ref; text?: string; /** "Limit 1 per hero": not onto one that has a copy already. */ limit?: boolean; /** To the hero this attack has damaged. */ struck?: boolean }
+	| { s: 'addNamed'; name: string; to: 'staging' | 'active' | 'hand'; /** This side faceup. */ side?: 'B'; /** Search the victory display too. */ vp?: boolean }
 	| { s: 'searchDeck'; top: number | null; n: number; what: string; to: 'hand' | 'play'; who: Who }
 	| { s: 'searchEnc'; what: string; to: 'staging'; who: Who; discardToo: boolean }
 	| { s: 'extraAttack'; who?: 'you' }
@@ -160,7 +160,7 @@ export type Step =
 	| { s: 'pickPlayer'; who: Who }
 	| { s: 'threatPer'; who: Who; n: number; per: 'uncommitted' | 'engaged' | 'enemiesEngaged' }
 	| { s: 'noDefense'; to: Ref }
-	| { s: 'stagingThreat'; n: number; /** For each damage on each active location. */ perDamage?: boolean }
+	| { s: 'stagingThreat'; n: Amt; /** For each damage on each active location. */ perDamage?: boolean }
 	| { s: 'discardTop'; who: Who; n: Amt }
 	| { s: 'shuffleDeck'; who: Who }
 	| { s: 'peekEnc'; n: number; mayBottom: boolean }
@@ -230,7 +230,7 @@ export type Step =
 	| { s: 'wizardry'; shadow?: boolean }
 	/** The Road to Isengard (engine.ts `roadToIsengard()`): on to stage 2, Saruman's Staff, Orthanc's 3 cards, the hand limit of 6. */
 	| { s: 'isengard'; do: 'rouse' | 'staff' | 'orthanc' | 'handLimit'; n: number }
-	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt }
+	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt; /** No more than this many there. */ max?: number }
 	| { s: 'move'; what: 'res' | 'damage' | 'progress'; from: Ref; to: Ref; n: Amt }
 	| { s: 'activate'; to: Ref; /** An active location already there stays: there are now 2. */ second?: boolean }
 	/** "At the end of the quest phase, …": these steps wait for the end of that phase. */
@@ -342,6 +342,8 @@ export type Step =
 	| { s: 'grey'; do: 'setup' | 'fear' | 'calm' | 'hands' | 'noPlay' | 'solid' }
 	/** Cancels the effect about to resolve. */
 	| { s: 'cancel'; what: 'wr' | 'shadow' }
+	/** The Battle of the Pelennor Fields: `pelennor()` in engine.ts. */
+	| { s: 'pelennor'; do: 'esquires' | 'retreat' | 'home' | 'orc' | 'fleet' }
 
 export interface Ctx {
 	/** The card's name (its own references become "this"). */
@@ -605,7 +607,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	// damage
 	[/^deal (\w+) damage to (.+?)(?: \((\w+) damage instead if this attack is undefended\.?\))?$/i, (m, c) => {
 		const to = refOf(m[2], c)
-		return to ? { s: 'damage', to, n: num(m[1]) ?? 1, alt: m[3] ? num(m[3]) ?? undefined : undefined } : null
+		// ("deal X damage": grammar.ts reads the X)
+		return to && !/^X$/i.test(m[1]) ? { s: 'damage', to, n: num(m[1]) ?? 1, alt: m[3] ? num(m[3]) ?? undefined : undefined } : null
 	}],
 	[/^(?:the first player chooses|each player (?:must )?chooses?) (1|one|a) (.+?)\. deal (\w+) damage to (?:that|the chosen) (?:character|hero|ally)$/i, (m, c) => {
 		const f = filterOf(m[2], c)
@@ -917,6 +920,36 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
 	}
+	// The Battle of the Pelennor Fields
+	if (/^The players may attach Esquire of Rohan and Esquire of Gondor to different heroes\.?$/i.test(s)) return [{ s: 'pelennor', do: 'esquires' }]
+	if ((m = /^Each player adds 1 set aside (.+?) to the staging area and reveals an encounter card\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'addNamed', name: m[1], to: 'staging' }, { s: 'reveal', n: 1 }] }]
+	if (/^Starting with the first player, each player discards cards from the top of his deck until he discards an ally that is not in play\.?$/i.test(s)) return [{ s: 'pelennor', do: 'retreat' }]
+	if (/^Put the discarded ally into play in the staging area and treat its text box as if it were blank until the end of the phase\.?$/i.test(s) && out.some((x) => x.s === 'pelennor')) return []
+	if (/^Each player takes control of each ally he owns in the staging area and exhausts it\.?$/i.test(s)) return [{ s: 'pelennor', do: 'home' }]
+	if ((m = /^The first player adds (.+?) \((?:Captain|(Sorcerer)) side faceup\) to the staging area\.?$/i.exec(s)) || (m = /^The first player adds (.+?) to the staging area \((?:Captain|(Sorcerer)) side faceup\)\.?$/i.exec(s))) {
+		const names = m[1].split(/, and |, | and /)
+		const side = m[2] ? { side: 'B' as const } : {}
+		if (names.every(isCardName)) return names.map((name) => ({ s: 'addNamed', name, to: 'staging', ...(name === names[names.length - 1] ? side : {}) }))
+	}
+	if ((m = /^Then, he searches the encounter deck and discard pile for an? (.+?) and attaches it to (.+?), if able\.?$/i.exec(s)) && isCardName(m[1]) && isCardName(m[2])) return [{ s: 'attachNamed', name: m[1], to: { r: 'named', name: m[2] } }, { s: 'shuffleEnc' }]
+	if (/^Each other player searches the encounter deck and discard pile for a different enemy and adds it to the staging area\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'eachOther', steps: [{ s: 'fetchEnc', f: { type: 'enemy' }, discardToo: true, to: 'staging', differ: true }] }]
+	if (/^place progress on this stage equal to its total \[threat\] \(progress must be placed on any active location first\.?\)\.?$/i.test(s)) return [{ s: 'progress', to: { r: 'self' }, n: { base: 0, mul: 1, of: { o: 'goneThreat' } }, first: true }]
+	if (/^(?:Then, )?if .+ has no hit points remaining, the players lose the game\.?$/i.test(s)) return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'hpLeft' }, op: '<=', n: 0 } }], then: [{ s: 'end', win: false }] }]
+	if ((m = /^Remove a hero you control from the quest and attach (.+?) to that hero\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'removeFromQuest', to: { r: 'choose', f: { type: 'hero', ctl: 'you', without: { name: ctx.name } }, n: 1 } }, { s: 'attachSelf', to: { r: 'that' }, limit: true }]
+	if (/^Limit 1 per (?:hero|character|enemy|location)\.?$/i.test(s)) {
+		const at = flat(out).filter((x) => x.s === 'attachSelf').pop() as { limit?: boolean } | undefined
+		if (at) {
+			at.limit = true
+			return []
+		}
+	}
+	if ((m = /^If this attack damages a hero, attach (.+?) to that hero\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'after', kill: 'damage', then: [{ s: 'attachSelf', to: { r: 'that' }, limit: true, struck: true }] }]
+	if (/^Until the end of the phase, add 1 to the total \[threat\] in the staging area for each ally in your discard pile\.?$/i.test(s)) return [{ s: 'stagingThreat', n: { base: 0, mul: 1, of: { o: 'discardAllies' } } }]
+	if (/^Until the end of the round, treat the printed text box of each damaged character as if it were blank,? except for Traits\.?$/i.test(s)) return [{ s: 'blank', to: { r: 'each', f: { type: 'character', damaged: true } } }]
+	if ((m = /^If (.+?) is in play, engage (.+?) and deal it a shadow card\.?$/i.exec(s)) && ctx.shadow && isCardName(m[1]) && m[2] === ctx.name) return [{ s: 'when', cond: [{ x: { c: 'zone', t: { type: 'card', name: m[1] }, z: 'play' } }], then: [{ s: 'pelennor', do: 'orc' }] }]
+	if ((m = /^(.+?) makes an immediate attack against each player, in turn order(?: to travel here)?\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'immediateAttack', to: { r: 'named', name: m[1] }, who: 'each', at: true }]
+	if ((m = /^place (\d+) resources? on (.+?) \(Limit (\d+) resources\.?\)\.?$/i.exec(s)) && m[2] === ctx.name) return [{ s: 'token', what: 'res', to: { r: 'self' }, n: Number(m[1]), max: Number(m[3]) }]
+	if (/^Then, if there are no resources here, the first player takes control of Aragorn and adds The Corsair Fleet to the victory display\.?$/i.test(s)) return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'res' }, op: '<=', n: 0 } }], then: [{ s: 'pelennor', do: 'fleet' }] }]
 	// The Siege of Gondor
 	if ((m = /^(?:Then, )?if there are (\d+) damage tokens here, discard (.+?) and assign (\d+) damage among characters in play\.?$/i.exec(s)) && m[2] === ctx.name)
 		return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'damage' }, op: '>=', n: Number(m[1]) } }], then: [{ s: 'discard', to: { r: 'self' } }, { s: 'assign', n: Number(m[3]), f: { type: 'character' } }] }]
@@ -1283,7 +1316,8 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 function instead(s: string, ctx: Ctx): Step[] | null {
 	const m = /^(.+?)\.? \((.+?) instead if (.+?)\.?\)\.?$/i.exec(s)
 	if (!m || /undefended/i.test(m[3])) return null
-	const c = parseSentence(`If ${ctx.shadow ? m[3].replace(/^his threat/i, "the defending player's threat") : m[3]}, surge`, ctx)
+	// ("if it is an Orc" on a shadow card is about the attacker)
+	const c = parseSentence(`If ${ctx.shadow ? m[3].replace(/^his threat/i, "the defending player's threat").replace(/^it (?=is an? |has )/i, 'attacking enemy ') : m[3]}, surge`, ctx)
 	const a = parseSentence(m[1], ctx)
 	const num2 = /^([+−–-]?(?:\d+|an?|one|two|three|X))\b ?(.*)$/i.exec(m[2])
 	let alt = m[2]

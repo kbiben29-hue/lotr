@@ -172,7 +172,10 @@ test("Shelob's Poison: the hero is exhausted, can't ready, its text is blank; 1 
 	assert.ok(forbidden(g, 'ready', h))
 	assert.deepEqual(abilitiesOf(g, h), [])
 	effect(g, "Shelob's Poison", 'whenRevealed')
-	g = move(g, { t: 'choose', uids: [h] })
+	// he can't be picked again
+	const q = g.queue[0]
+	assert.ok(q.kind === 'choose' && !q.options.includes(h))
+	g = move(g, { t: 'choose', uids: [q.options[0]] })
 	assert.equal(Object.values(g.inst).filter((i) => i.attachedTo === h && nameOf(g, i.uid) === "Shelob's Poison").length, 1)
 })
 

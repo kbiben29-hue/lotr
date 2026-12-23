@@ -88,6 +88,14 @@ const FIXES: Record<string, Partial<Side>> = {
 	// The Siege of Gondor: flavour text mixed in with the rules; [threat] X printed as 0, and a misspelt name
 	'0140d146-771e-4f19-9de8-d7cf0b4d8268': { text: 'Forced: At the beginning of the staging step, place 1 resource on this objective. Then, each player must choose: either reveal an encounter card, or assign X damage among characters he controls. X is the number of resources on this objective.' },
 	'83dd1a59-118c-468d-a47e-e472b066ff3e': { threat: 'X', text: data.cards['83dd1a59-118c-468d-a47e-e472b066ff3e']?.text?.replace('Corsiar', 'Corsair') },
+	// The Battle of the Pelennor Fields: X / no quest points printed as 0, traits in the text, the Sorcerer's Victory 6, the setup line of Wraith on Wings that hides the rules after it
+	'58616050-8a7f-4a9b-a8dc-e0d09e383741': { B: { ...data.cards['58616050-8a7f-4a9b-a8dc-e0d09e383741']?.B, qp: 'X' } } as Partial<Side>,
+	'0507932f-0030-4763-8478-29bb407103d4': { B: { ...data.cards['0507932f-0030-4763-8478-29bb407103d4']?.B, qp: '-' } } as Partial<Side>,
+	'15734584-04cf-41b7-8a86-d1a435d6f8dc': { B: { ...data.cards['15734584-04cf-41b7-8a86-d1a435d6f8dc']?.B, vp: 6, text: data.cards['15734584-04cf-41b7-8a86-d1a435d6f8dc']?.B?.text?.replace('envounter', 'encounter') } } as Partial<Side>,
+	'09b27f8f-60ab-4764-8c78-52fb09597921': { threat: 'X' },
+	'47360b1a-2428-4795-aec5-30f0a8805d76': { traits: 'Gondor. City.', text: data.cards['47360b1a-2428-4795-aec5-30f0a8805d76']?.text?.replace(/^Gondor\. City /, '') },
+	'0c030b4b-1012-4b80-a942-0177e3923903': { text: 'Cannot have non-Morgul attachments. Wraith on Wings gets +1 [threat] and -1 engagement cost for each resource on it. Forced: At the beginning of the quest phase, place 1 resource on Wraith on Wings (Limit 5 resources.)\nSetup: Add Wraith on Wings to the staging area.' },
+	'9f1f5ce8-2fa6-40e3-ba7c-34fb94db014b': { text: data.cards['9f1f5ce8-2fa6-40e3-ba7c-34fb94db014b']?.text?.replace('Black Dark', 'Black Dart') },
 	// Cut Off (Journey in the Dark, Nightmare): its shadow effect stands where the text should be
 	'7e9a0e02-59cd-46de-83a8-4b8fe49c7021': {
 		text: 'When Revealed: Either deal 1 damage to each character you control, or progress cannot be placed on the current quest until the end of the round.',
