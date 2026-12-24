@@ -91,6 +91,8 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/gets? \+1 \[attack\] for each attachment it has with the restricted keyword/i, () => true],
 	[/\(\+2 \[attack\] instead if attacking an enemy in the staging area\)/i, () => true],
 	[/^while paying for .+, each \w+ hero you control is considered to have an? \[\w+\] icon\.?$/i, () => true],
+	// Hirluin the Fair: payers()
+	[/^you may use resources from .+ resource pool to pay for Outlands ally cards of any sphere\.?$/i, () => true],
 	// Glorfindel (Tactics): stat()
 	[/^.+ gets \+\d+ \[attack\] while attacking (alone|a unique enemy)\.?$/i, () => true],
 	// Elves of Lórien: the commit intent, payers(), stat()
@@ -249,7 +251,7 @@ function canHappen(t: Trig, c: CardDef, s: Side): boolean {
 	const self = t.who === 'self'
 	const ch = /Hero|Ally/.test(s.type)
 	const en = /Enemy/.test(s.type)
-	if (self && /^(commit|quested|defender)$/.test(t.k)) return ch
+	if (self && /^(commit|quested|defender|defended)$/.test(t.k)) return ch
 	if (self && /^(explored|active|travel)$/.test(t.k)) return s.type === 'Location'
 	if (self && /^(stageDone|stageNew)$/.test(t.k)) return /^(Side )?Quest$/.test(s.type)
 	if (self && t.full) return s.type === 'Location'

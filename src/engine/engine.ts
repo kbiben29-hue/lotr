@@ -3166,6 +3166,8 @@ function inPiles(g: Game, s: Extract<Step, { s: 'fromPile' }>, p: number, event?
 			.filter(({ id }) => s.to === 'hand' || (!(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).unique && card(i.id).name === card(id).name)) && !(card(id).type === 'Ally' && allyFull(g, s.owner ? owner : p))))
 	})
 }
+/** Caldara: the other heroes with a printed [spirit] icon. */
+const caldaraCount = (g: Game, p: number, self?: number) => heroes(g, p).filter((h) => h.uid !== self && sphereOf(h.id) === 'Spirit').length
 const STAT_LABEL: Record<Stat | 'eng', string> = { eng: 'engagement cost', will: '[willpower]', atk: '[attack]', def: '[defense]', hp: 'hit points', threat: '[threat]' }
 const fits = (id: string, want: string) => {
 	const c = card(id)
@@ -3281,6 +3283,7 @@ function canPay(g: Game, steps: Step[], uid: number | null, p: number): boolean 
 				return g.players[p].deck.length >= s.n
 			case 'discard':
 			case 'toHand':
+			case 'toStaging':
 			case 'damage':
 				return some(s.to, {})
 			case 'unprogress': {
@@ -4503,12 +4506,14 @@ function sysJob(g: Game, k: SysJob) {
 			}
 			g.fight = undefined
 			g.toActive = undefined
+			// (several defenders and damage still to be placed: who takes it isn't known yet)
+			const stood = g.queue.some((q) => q.kind === 'undefended' && q.among) ? [] : all.filter((u) => g.inst[u] && !g.struck!.includes(u))
 			delete e.solid
 			delete e.harmless
 			for (const s of e.shadows) g.encDiscard.push(s)
 			e.shadows = []
 			// (undefended damage on a location comes before what follows the attack)
-			g.jobs.splice(g.jobs[0]?.title === 'Undefended attack' ? 1 : 0, 0, ...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player }))
+			g.jobs.splice(g.jobs[0]?.title === 'Undefended attack' ? 1 : 0, 0, ...stood.flatMap((u) => collect(g, { k: 'defended', uid: u, player: k.player, foe: k.enemy })), ...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player }))
 			if (g.later?.length) g.jobs.unshift(sys({ k: 'afterAttack', enemy: k.enemy, base }, k.player))
 			return
 		}
@@ -4733,7 +4738,9 @@ export function payers(g: Game, p: number, id: string): number[] {
 	// The Muster of Rohan
 	const lent = /While paying for .+?, each (\w+) hero you control is considered to have an? \[(\w+)\] icon/i.exec(plain(card(id).text))
 	const lends = (uid: number) => !!lent && lent[2].toLowerCase() === sp.toLowerCase() && traitsOf(g, uid).includes(lent[1])
-	return hs.filter((h) => sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || lends(h.uid)).map((h) => h.uid)
+	// Hirluin the Fair
+	const outlands = (uid: number) => card(id).type === 'Ally' && mine.includes('Outlands') && /resource pool to pay for Outlands ally cards of any sphere/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid])
+	return hs.filter((h) => sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
@@ -5097,14 +5104,25 @@ function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: strin
 			g.players[p].grima = g.round
 			log(g, `The next card ${g.players[p].name} plays from hand this round costs 1 less and gains Doomed 1.`)
 			return 'ok'
+		case 'caldara': {
+			// she has been discarded to pay, so these are the others
+			const k = caldaraCount(g, p)
+			job.steps.splice(job.i + 1, 0, ...Array.from({ length: k }, (): Step => ({ s: 'fromPile', f: { type: 'ally', sphere: 'Spirit' }, to: 'play' })))
+			return 'ok'
+		}
+		case 'sendBack':
+			// Imrahil: at the end of the phase the ally he found goes back into the deck
+			if (job.that.length) (g.delayed ??= []).push({ at: 'phase', job: { title: job.title, steps: [{ s: 'rohan', do: 'home' }], i: 0, src: null, player: p, that: [...job.that], picks: {} } })
+			return 'ok'
+		case 'imrahil':
 		case 'sam':
 		case 'thengel': {
 			// Sam: an ally like Sam, from your deck. Thengel: one like the ally just discarded, from its owner's.
 			const gone = s.do === 'thengel' ? job.gone : undefined
-			const who = s.do === 'sam' ? p : gone?.owner
-			if (job.picks[key] || who == null || (s.do === 'sam' ? self == null : !gone?.id) || g.players[who].out) return 'ok'
+			const who = s.do === 'thengel' ? gone?.owner : p
+			if (job.picks[key] || who == null || (s.do === 'thengel' ? !gone?.id : self == null) || g.players[who].out) return 'ok'
 			const P = g.players[who]
-			const traits = (s.do === 'sam' ? traitsOf(g, self!) : (card(gone!.id!).traits ?? '').split('.').map((t) => t.trim()).filter(Boolean)).map(bareName)
+			const traits = (s.do === 'thengel' ? (card(gone!.id!).traits ?? '').split('.').map((t) => t.trim()).filter(Boolean) : traitsOf(g, self!)).map(bareName)
 			const fit = P.deck.slice(0, 5).filter((id) => {
 				const c = card(id)
 				return c.type === 'Ally' && !allyFull(g, who) && !(c.unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === c.name)) && (c.traits ?? '').split('.').some((t) => t.trim() && traits.includes(bareName(t.trim())))
@@ -5220,7 +5238,12 @@ function springTraps(g: Game, uid: number) {
 		if (attachments(g, uid).some((a) => card(a.id).name === card(t.id).name) || R.forbidden(g, 'attach', uid) || R.forbidden(g, 'attachPlayer', uid) || R.forbidden(g, 'attachNonObjective', uid) || hasKw(g, uid, 'Immune to player card effects')) continue
 		Object.assign(t, { zone: 'attached', attachedTo: uid })
 		log(g, `${nameOf(g, t.uid)} is attached to ${nameOf(g, uid)}.`)
+		trapped(g, t.uid, uid)
 	}
+}
+/** Damrod: "After a Trap card you control is attached to an enemy". */
+function trapped(g: Game, uid: number, host: number) {
+	if (isEnemy(g, host) && /\bTrap\b/.test(card(g.inst[uid].id).traits ?? '')) fire(g, { k: 'trapped', uid })
 }
 /** Ithilien Pit: "Any character may choose attached enemy as the target of an attack." */
 const exposed = (g: Game, enemy: number) => attachments(g, enemy).some((a) => /Any character may choose attached enemy as the target of an attack/i.test(plain(card(a.id).text)))
@@ -5595,6 +5618,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 		const uid = addInst(g, id, 'attached', it.player, own)
 		g.inst[uid].attachedTo = it.target!
 		log(g, `${c.name} is attached to ${nameOf(g, it.target!)}.`)
+		trapped(g, uid, it.target!)
 		fire(g, { k: 'enter', uid })
 		fire(g, { k: 'played', uid, id, player: it.player })
 	} else {
@@ -5634,6 +5658,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 		if (g.players[by].engagedRound === g.round) return 'You have engaged an enemy this round.'
 		if (i.exhausted || R.forbidden(g, 'attack', uid) || g.noAttacks === g.round || !farTargets(g, by, uid, 'away').length) return 'No enemy to attack right now.'
 	}
+	if (/^Put 1 \[spirit\] ally from your discard pile into play for each other hero/i.test(a.body) && (!caldaraCount(g, by, uid) || !inPiles(g, { s: 'fromPile', f: { type: 'ally', sphere: 'Spirit' }, to: 'play' }, by).length)) return 'No [spirit] ally to bring back.'
 	if (a.limit && i.used?.[limitKey(i, line, a, by)]) return `Already used this ${a.limit}.`
 	if (/^Play a Silvan ally from your hand\. You do not need a resource match/i.test(a.body) && !g.players[by].hand.some((id) => anyMatchPlayable(g, by, id))) return 'No Silvan ally in your hand that you can pay for.'
 	if (/^Either discard a card from your hand or pay 1 resource from .+ to heal/i.test(a.body)) {

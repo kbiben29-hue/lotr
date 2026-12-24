@@ -52,6 +52,10 @@ export type Ev =
 	/** A location sank: as many mire tokens as its Mire X. */
 	| { k: 'mired'; uid: number }
 	| { k: 'undefended'; uid: number; player: number }
+	/** A character defended this attack and took no damage from it. */
+	| { k: 'defended'; uid: number; player: number; foe: number }
+	/** A Trap card (uid) has been attached to an enemy. */
+	| { k: 'trapped'; uid: number }
 	| { k: 'shadowDealt' | 'shadowNone'; uid: number; riddle?: boolean; burgle?: boolean }
 	/** The shadow card just turned up has a Wizardry effect. */
 	| { k: 'shadowWizard'; uid: number; id: string; player: number }
@@ -189,6 +193,8 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is declared as an attacker or(?: a)? defender(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }, { k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
 	[/^you declare (.+?) as a defender$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) attacks or defends$/, (m) => [{ k: 'attacks', who: W(m[1]) }, { k: 'defender', who: W(m[1]) }]],
+	[/^(.+?) defends an attack and takes no damage$/, (m) => [{ k: 'defended', who: W(m[1]) }]],
+	[/^a trap (?:card )?you control is attached to an enemy$/, () => [{ k: 'trapped', who: { type: 'attachment', trait: 'Trap', ctl: 'you' } }]],
 	[/^(.+?) defends$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) (?:defends|exhausts to defend) (?:against )?an (?:enemy )?attack$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) defends against (.+)$/, (m) => [{ k: 'defender', who: W(m[1]), foe: W(m[2]) }]],

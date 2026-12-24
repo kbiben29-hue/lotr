@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**66 of 272 jobs done. 1923 of 5229 cards (37%) need nothing more.**
+**67 of 272 jobs done. 1935 of 5229 cards (37%) need nothing more.**
 
 For Claude, each time:
 
@@ -101,7 +101,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
-## 5. Heroes (4/9)
+## 5. Heroes (5/9)
 
 Best known first.
 
@@ -109,10 +109,10 @@ Best known first.
 - [x] **H-2** ~~Frodo, Sam, Merry, Pippin, Bilbo~~
 - [x] **H-3** ~~Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir~~
 - [x] **H-4** ~~Théoden, Éowyn, Éomer, Théodred and Rohan~~
-- [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 8
+- [x] **H-5** ~~Faramir, Denethor, Imrahil, Beregond and Gondor~~
 - [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 20
-- [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 25
-- [ ] **H-other-a-k** Every other hero A-K · 34
+- [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 24
+- [ ] **H-other-a-k** Every other hero A-K · 33
 - [ ] **H-other-l-z** Every other hero L-Z · 28
 
 ## 6. Allies, attachments and events (0/28)
@@ -123,26 +123,26 @@ The cards you build decks with, by sphere.
 - [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 20
 - [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 12
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 18
-- [ ] **P-leadership-events-a-k** Leadership events A-K · 39
-- [ ] **P-leadership-events-l-z** Leadership events L-Z · 43
+- [ ] **P-leadership-events-a-k** Leadership events A-K · 37
+- [ ] **P-leadership-events-l-z** Leadership events L-Z · 42
 - [ ] **P-tactics-allies-a-k** Tactics allies A-K · 36
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
-- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 40
+- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 39
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 21
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 31
 - [ ] **P-tactics-events-l-z** Tactics events L-Z · 30
-- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 41
+- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 39
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 31
 - [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 24
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 24
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 32
-- [ ] **P-spirit-events-l-z** Spirit events L-Z · 35
+- [ ] **P-spirit-events-l-z** Spirit events L-Z · 33
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 35
 - [ ] **P-lore-allies-l-z** Lore allies L-Z · 25
-- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 23
+- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 22
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 26
 - [ ] **P-lore-events-a-k** Lore events A-K · 52
-- [ ] **P-lore-events-l-z** Lore events L-Z · 39
+- [ ] **P-lore-events-l-z** Lore events L-Z · 38
 - [ ] **P-neutral-allies-a-z** Neutral allies · 19
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 75
 - [ ] **P-neutral-events-a-z** Neutral events · 38
@@ -166,7 +166,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-flight_from_moria** Flight from Moria (Khazad-dûm & Dwarrowdelf) · 58
 - [ ] **Q-the_redhorn_gate** The Redhorn Gate (Khazad-dûm & Dwarrowdelf) · 29
 - [ ] **Q-road_to_rivendell** Road to Rivendell (Khazad-dûm & Dwarrowdelf) · 24
-- [ ] **Q-the_watcher_in_the_water** The Watcher in the Water (Khazad-dûm & Dwarrowdelf) · 25
+- [ ] **Q-the_watcher_in_the_water** The Watcher in the Water (Khazad-dûm & Dwarrowdelf) · 24
 - [ ] **Q-the_long_dark** The Long Dark (Khazad-dûm & Dwarrowdelf) · 36
 - [ ] **Q-foundations_of_stone** Foundations of Stone (Khazad-dûm & Dwarrowdelf) · 55
 - [ ] **Q-shadow_and_flame** Shadow and Flame (Khazad-dûm & Dwarrowdelf) · 20

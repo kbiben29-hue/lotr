@@ -398,7 +398,7 @@ export type Step =
 	/** A resource icon until the end of the phase. */
 	| { s: 'icon'; sphere: string }
 	/** Famous heroes' own abilities (`heroStep()` in engine.ts). `name`: "If that hero is Legolas". */
-	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn' | 'rally' | 'unharmed' | 'bilbo' | 'bilboHit' | 'sam' | 'thengel' | 'grima' | 'unreveal'; name?: string; stat?: Stat; n?: number }
+	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn' | 'rally' | 'unharmed' | 'bilbo' | 'bilboHit' | 'sam' | 'thengel' | 'grima' | 'unreveal' | 'caldara' | 'imrahil' | 'sendBack'; name?: string; stat?: Stat; n?: number }
 	/** Bombur: -1 [threat] on a location (none at all on an Underground one). */
 	| { s: 'quiet' }
 	/** Longbeard Elder, after looking at the top encounter card. */
@@ -470,6 +470,7 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		const w = /\bwithout an? (?:attached )?([a-z]+)/.exec(s)![1]
 		f.without = { trait: w }
 	})
+	strip(/\bwith an? ([a-z]+) attachment\b/, () => (f.with = { trait: /\bwith an? ([a-z]+) attachment\b/.exec(s)![1] }))
 	strip(/\b(?:with|that has) an? (?:attached )?([a-z]+)(?: cards?)? attached\b|\bwith an attached ([a-z]+)(?: card)?\b/, () => {
 		const w = /\b(?:with|that has) an? (?:attached )?([a-z]+)/.exec(s)![1]
 		f.with = { trait: w }
@@ -901,6 +902,8 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Ready a defending Gondor character\. That character gets \+1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'ready', to: { r: 'that' } }, { s: 'mod', to: { r: 'that' }, stat: 'def', n: 1, until: 'phase' }]],
 	[/^that enemy cannot attack you until the end of the round\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'attack' }], until: 'round' }]],
 	[/^Choose a hero you control and discard all tokens from it\. Select a different .+ hero from your collection .+ Swap those heroes, moving all eligible attachments to the hero from your collection\.?$/i, () => [{ s: 'gondor', do: 'helm' }]],
+	[/^Put 1 \[spirit\] ally from your discard pile into play for each other hero you control with a printed \[spirit\] resource icon\.?$/i, () => [{ s: 'hero', do: 'caldara' }]],
+	[/^Search the top 5 cards of your deck for an ally who shares at least 1 Trait with .+?, and put that ally into play\. Shuffle your deck\. At the end of the phase, if that ally is still in play, shuffle it into your deck\.?$/i, () => [{ s: 'hero', do: 'imrahil' }, { s: 'hero', do: 'sendBack' }]],
 	[/^choose an enemy with a Trap attachment\. Until the end of the phase, .+ gets \+X \[willpower\], where X is the chosen enemy's printed \[threat\]\.?$/i, () => [{ s: 'gondor', do: 'emyn' }]],
 	// Riders of Rohan
 	[/^add .+? to the victory display to search the top 5 cards of your deck for an ally and put it into play\.?$/i, () => [{ s: 'rohan', do: 'arrow' }]],
