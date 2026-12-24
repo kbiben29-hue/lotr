@@ -272,6 +272,8 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 					return some((u) => matches(g, u, { ...x.f, ctl: undefined }, youOf(g, src)), x.t)
 				case 'kw':
 					return some((u) => hasKw(g, u, x.kw), x.t)
+				case 'foe':
+					return g.fight?.defender != null && !!g.inst[g.fight.defender] && matches(g, g.fight.defender, x.f, youOf(g, src))
 				case 'state':
 					return some((u) => {
 						const i = g.inst[u]

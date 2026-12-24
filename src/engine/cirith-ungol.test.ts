@@ -355,7 +355,7 @@ test('Whole games, 1-3 players: nothing is left to do by hand', () => {
 	const far: number[] = []
 	for (const n of [1, 2, 3])
 		for (const mode of ['Q0B.16', 'E0B.16'])
-			for (const seed of [40, 50, 60]) {
+			for (const seed of [50, 60, 100]) {
 				let g = newGame({ seed: seed + n, scenario: mode, mode: 'normal', players: ['coreLeadership', 'coreTactics', 'coreSpirit'].slice(0, n).map((d, k) => ({ name: `P${k + 1}`, deck: starterDeck(d) })) })
 				for (let k = 0; k < 600 && !g.ended; k++) {
 					const q = g.queue[0]

@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**56 of 272 jobs done. 1793 of 5229 cards (34%) need nothing more.**
+**58 of 272 jobs done. 1814 of 5229 cards (35%) need nothing more.**
 
 For Claude, each time:
 
@@ -88,16 +88,16 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-mount_doom** ~~Mount Doom (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
-## 4. The decks on the start screen (2/8)
+## 4. The decks on the start screen (4/8)
 
 The ready-made decks, so a game out of the box works best first.
 
 - [x] **D-leadership** ~~Core Set: Leadership~~
 - [x] **D-lore** ~~Core Set: Lore~~
-- [ ] **D-spirit** Core Set: Spirit · 12
-- [ ] **D-tactics** Core Set: Tactics · 7
+- [x] **D-spirit** ~~Core Set: Spirit~~
+- [x] **D-tactics** ~~Core Set: Tactics~~
 - [ ] **D-dwarves_of_durin** Starter deck: Dwarves of Durin · 22
-- [ ] **D-elves_of_lorien** Starter deck: Elves of Lórien · 24
+- [ ] **D-elves_of_lorien** Starter deck: Elves of Lórien · 23
 - [ ] **D-defenders_of_gondor** Starter deck: Defenders of Gondor · 21
 - [ ] **D-riders_of_rohan** Starter deck: Riders of Rohan · 24
 
@@ -108,7 +108,7 @@ Best known first.
 - [ ] **H-1** Aragorn, Gandalf, Legolas, Gimli, Boromir · 13
 - [ ] **H-2** Frodo, Sam, Merry, Pippin, Bilbo · 17
 - [ ] **H-3** Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir · 10
-- [ ] **H-4** Théoden, Éowyn, Éomer, Théodred and Rohan · 7
+- [ ] **H-4** Théoden, Éowyn, Éomer, Théodred and Rohan · 6
 - [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 10
 - [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 20
 - [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 25
@@ -125,23 +125,23 @@ The cards you build decks with, by sphere.
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 21
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 39
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 43
-- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 39
+- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 38
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
-- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 42
+- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 41
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 23
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 31
 - [ ] **P-tactics-events-l-z** Tactics events L-Z · 33
-- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 44
-- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 32
+- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 43
+- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 31
 - [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 27
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 24
-- [ ] **P-spirit-events-a-k** Spirit events A-K · 33
+- [ ] **P-spirit-events-a-k** Spirit events A-K · 32
 - [ ] **P-spirit-events-l-z** Spirit events L-Z · 36
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 35
 - [ ] **P-lore-allies-l-z** Lore allies L-Z · 25
 - [ ] **P-lore-attachments-a-k** Lore attachments A-K · 28
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 29
-- [ ] **P-lore-events-a-k** Lore events A-K · 53
+- [ ] **P-lore-events-a-k** Lore events A-K · 52
 - [ ] **P-lore-events-l-z** Lore events L-Z · 39
 - [ ] **P-neutral-allies-a-z** Neutral allies · 19
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 76
@@ -283,7 +283,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-contracts-4** Contracts: Messenger of the King 6, The Burglar's Turn, The Gifts of Galadriel, The Grey Wanderer · 40
 - [ ] **C-contracts-5** Contracts: The Last Alliance, The Riddle-game · 44
 - [ ] **C-contracts-6** Contracts: Thorin’s Company, Three is Company, Two is Company · 24
-- [ ] **C-alep_the_hobbit** Campaign cards, boons and burdens: ALeP - The Hobbit · 24
+- [ ] **C-alep_the_hobbit** Campaign cards, boons and burdens: ALeP - The Hobbit · 23
 - [ ] **C-alep_the_mirror_of_galadriel** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel · 18
 - [ ] **C-alep_the_mirror_of_galadriel_2** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel 2 · 11
 - [ ] **C-alep_the_scouring_of_the_shire** Campaign cards, boons and burdens: ALeP - The Scouring of the Shire · 3

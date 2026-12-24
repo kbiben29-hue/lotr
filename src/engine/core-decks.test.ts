@@ -1,13 +1,15 @@
-// The Core Set's Leadership and Lore decks.
+// The Core Set's four decks.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, DECKS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
-import { cantPlay, cantUse, cardAbilities, heroes, nameOf, newGame, payers, questTotals, runJobs, stat, tryApply } from './engine'
+import { attackTotal, attackable, cantPlay, cantUse, cardAbilities, heroes, nameOf, newGame, payers, questTotals, runJobs, stat, tryApply } from './engine'
 import type { Game, Inst, Job } from './types'
 
 const core = (name: string, type?: string) => Object.values(CARDS).find((c) => c.name === name && c.pack === 'Core Set' && c.back === 'player' && (!type || c.type === type))!.id
 const foe = (name: string) => DECKS['Q0B.17'].cards.map(([x]) => x).find((x) => card(x).name === name)!
+/** An encounter card of the Core Set. */
+const mob = (name: string) => Object.values(CARDS).find((c) => c.name === name && c.pack === 'Core Set' && c.back !== 'player')!.id
 const move = (g: Game, it: Parameters<typeof tryApply>[1]) => {
 	const r = tryApply(g, it)
 	assert.equal(r.err, null)
@@ -240,5 +242,285 @@ test('Dark Knowledge: -1 [willpower] once, and a look at a shadow card just deal
 	const q = g.queue[0]
 	assert.ok(q.kind === 'peek' && q.cards[0] === top && !q.mayBottom && /Uruk Soldier/.test(q.what ?? ''), JSON.stringify([q, top]))
 	assert.ok(g.inst[dk].exhausted)
-	void cantPlay
+})
+
+// ── Spirit ──
+const line = (g: Game, name: string) => cardAbilities(g, have(g, name).uid)[0].line
+/** On to the combat phase with these enemies engaged with a player (no shadow cards that do anything). */
+function combat(g: Game): Game {
+	g.phase = 'combat'
+	g.encounter = Array(20).fill(mob('Forest Spider'))
+	g.jobs = [job({ sys: { k: 'combat' } })]
+	runJobs(g)
+	return g
+}
+/** The top of the encounter deck is revealed while questing. */
+function turnUp(g: Game, ...names: string[]): Game {
+	g.phase = 'staging'
+	g.encounter.unshift(...names.map(mob))
+	g.jobs = [job({ sys: { k: 'reveal', player: 0 } })]
+	runJobs(g)
+	return g
+}
+
+test('Éowyn: each player once per round, with a card of his own', () => {
+	let g = table('coreSpirit', 'coreLore')
+	const e = have(g, 'Éowyn').uid
+	const l = line(g, 'Éowyn')
+	const will = stat(g, e, 'will')
+	g.players[1].hand = [core('Gandalf'), core('Gandalf')]
+	assert.match(cantUse(g, 0, e, l) ?? '', /can’t pay/)
+	g = move(g, { t: 'ability', player: 1, uid: e, line: l })
+	assert.ok(g.queue[0].kind === 'search' && g.queue[0].player === 1)
+	g = move(g, { t: 'search', picks: [0] })
+	assert.equal(stat(g, e, 'will'), will + 1)
+	assert.equal(g.players[1].hand.length, 1)
+	assert.match(cantUse(g, 1, e, l) ?? '', /Already used this round/)
+	g.players[0].hand = [core('Gandalf'), core('Gandalf')]
+	assert.equal(cantUse(g, 0, e, l), null)
+	g = move(g, { t: 'ability', player: 0, uid: e, line: l })
+	g = move(g, { t: 'search', picks: [0] })
+	assert.equal(stat(g, e, 'will'), will + 2)
+})
+
+test('Dúnhere attacks an enemy in the staging area alone, with +1 [attack]', () => {
+	let g = table('coreSpirit')
+	const d = have(g, 'Dunhere').uid
+	const e = have(g, 'Éowyn').uid
+	const u = put(g, mob('Hummerhorns'), 'staging')
+	g = combat(g)
+	const q = g.queue[0]
+	assert.ok(q.kind === 'attack' && q.options.includes(u))
+	assert.match(tryApply(g, { t: 'attack', enemy: u, attackers: [d, e] }).err ?? '', /alone/)
+	assert.match(tryApply(g, { t: 'attack', enemy: u, attackers: [e] }).err ?? '', /staging area/)
+	assert.equal(attackTotal(g, [d], u), stat(g, d, 'atk') + 1)
+	const left = stat(g, u, 'hp')
+	g = move(g, { t: 'attack', enemy: u, attackers: [d] })
+	assert.equal(g.inst[u]?.damage ?? left, Math.min(left, 3 - stat(structuredClone(g), u, 'def')))
+	// exhausted: nobody can reach the staging area any more
+	const v = table('coreSpirit')
+	put(v, mob('Hummerhorns'), 'staging')
+	have(v, 'Dunhere').exhausted = true
+	assert.deepEqual(attackable(v, 0), [])
+})
+
+test('Wandering Took goes to another player, with 3 threat', () => {
+	let g = table('coreSpirit', 'coreLore')
+	const w = put(g, core('Wandering Took'), 'play', { ctl: 0, owner: 0 })
+	const t = g.players.map((p) => p.threat)
+	g = use(g, 'Wandering Took')
+	assert.equal(g.inst[w].ctl, 1)
+	assert.deepEqual(g.players.map((p) => p.threat), [t[0] - 3, t[1] + 3])
+	assert.match(cantUse(g, 1, w, line(g, 'Wandering Took')) ?? '', /Already used/)
+	const solo = table('coreSpirit')
+	const x = put(solo, core('Wandering Took'), 'play', { ctl: 0, owner: 0 })
+	assert.match(cantUse(solo, 0, x, line(solo, 'Wandering Took')) ?? '', /no other player/)
+})
+
+test('Eleanor cancels a treachery and the next card takes its place', () => {
+	let g = table('coreSpirit')
+	const t = Object.values(CARDS).find((c) => c.type === 'Treachery' && c.pack === 'Core Set' && /When Revealed/.test(c.text ?? '') && !/Surge|Doomed/i.test(`${c.kw} ${c.text}`))!
+	g.phase = 'staging'
+	g.encounter.unshift(t.id, mob('Forest Spider'))
+	g.jobs = [job({ sys: { k: 'reveal', player: 0 } })]
+	runJobs(g)
+	assert.equal(g.queue[0].kind, 'ask')
+	g = move(g, { t: 'answer', yes: true })
+	assert.ok(have(g, 'Eleanor').exhausted)
+	assert.equal(have(g, 'Forest Spider').zone, 'staging')
+	assert.equal(g.encDiscard[g.encDiscard.length - 1], t.id)
+	// an enemy's effect is no reason
+	g = turnUp(table('coreSpirit'), 'Dol Guldur Orcs')
+	assert.ok(!(g.queue[0]?.kind === 'ask' && /Eleanor/.test(g.queue[0].title)))
+})
+
+test('The Galadhrim\'s Greeting: 6 for one player or 2 for each', () => {
+	const g = table('coreSpirit', 'coreLore')
+	const t = g.players.map((p) => p.threat)
+	const a = playCard(structuredClone(g), 'The Galadhrim\'s Greeting')
+	const one = move(move(a, { t: 'answer', yes: true, pick: 0 }), { t: 'choosePlayer', player: 1 })
+	assert.deepEqual(one.players.map((p) => p.threat), [t[0], t[1] - 6])
+	const all = move(a, { t: 'answer', yes: true, pick: 1 })
+	assert.deepEqual(all.players.map((p) => p.threat), [t[0] - 2, t[1] - 2])
+})
+
+test('Will of the West: the discard pile goes into the deck, the event out of the game', () => {
+	let g = table('coreSpirit')
+	g.players[0].discard = [core('Gandalf'), core('Dwarven Tomb')]
+	const k = g.players[0].deck.length
+	const west = g.players[0].deck.filter((x) => x === core('Will of the West')).length
+	g = playCard(g, 'Will of the West')
+	assert.equal(g.players[0].deck.length, k + 2)
+	assert.deepEqual(g.players[0].discard, [])
+	assert.equal(g.players[0].deck.filter((x) => x === core('Will of the West')).length, west)
+})
+
+test('Stand and Fight: X is what an ally in any discard pile costs', () => {
+	let g = table('coreSpirit', 'coreLore')
+	g.players[0].hand = [core('Stand and Fight')]
+	assert.match(cantPlay(g, 0, 0) ?? '', /No ally/)
+	g.players[0].hand = []
+	g.players[0].discard = [core('Wandering Took'), core('Gandalf')]
+	g.players[1].discard = [core('Gléowine')]
+	const res = () => heroes(g, 0).reduce((t, h) => t + h.res, 0)
+	const was = res()
+	g = playCard(g, 'Stand and Fight')
+	assert.ok(g.queue[0].kind === 'ask')
+	assert.deepEqual(g.queue[0].options, ['X = 2', 'X = 5'])
+	g = move(g, { t: 'answer', yes: true, pick: 0 })
+	assert.equal(res(), was - 2)
+	const q = g.queue[0]
+	assert.ok(q.kind === 'search' && q.cards.length === 2)
+	g = move(g, { t: 'search', picks: [q.cards.indexOf(core('Gléowine'))] })
+	assert.deepEqual([have(g, 'Gléowine').ctl, have(g, 'Gléowine').owner], [0, 1])
+	assert.deepEqual(g.players[1].discard, [])
+})
+
+test('Dwarven Tomb: a Spirit card, not the event itself', () => {
+	let g = table('coreSpirit')
+	g.players[0].discard = [core('Gandalf')]
+	g.players[0].hand = [core('Dwarven Tomb')]
+	assert.match(cantPlay(g, 0, 0) ?? '', /No such card/)
+	g.players[0].hand = []
+	g.players[0].discard = [core('Gandalf'), core('A Test of Will')]
+	g = playCard(g, 'Dwarven Tomb')
+	const q = g.queue[0]
+	assert.ok(q.kind === 'search')
+	assert.deepEqual(q.cards, [core('A Test of Will')])
+	g = move(g, { t: 'search', picks: [0] })
+	assert.deepEqual(hand(g), ['A Test of Will'])
+	assert.deepEqual(g.players[0].discard, [core('Gandalf'), core('Dwarven Tomb')])
+})
+
+test('Fortune or Fate: a hero comes back to its owner', () => {
+	let g = table('coreSpirit', 'coreLore')
+	const b = have(g, 'Beravor')
+	const id = b.id
+	delete g.inst[b.uid]
+	g.players[1].discard = [id]
+	g = playCard(g, 'Fortune or Fate')
+	g = move(g, { t: 'search', picks: [0] })
+	assert.deepEqual([have(g, 'Beravor').ctl, have(g, 'Beravor').zone, have(g, 'Beravor').damage], [1, 'play', 0])
+	assert.equal(heroes(g, 1).length, 3)
+})
+
+// ── Tactics ──
+test('Thalin: 1 damage to each enemy as it is revealed, while he quests', () => {
+	let g = table('coreTactics')
+	g = turnUp(g, 'Forest Spider')
+	assert.equal(have(g, 'Forest Spider').damage, 0)
+	g = table('coreTactics')
+	have(g, 'Thalin').committed = true
+	g = turnUp(g, 'Forest Spider')
+	assert.equal(have(g, 'Forest Spider').damage, 1)
+	// Eastern Crows are gone before they do anything, but they still surge
+	g = table('coreTactics')
+	have(g, 'Thalin').committed = true
+	g.phase = 'staging'
+	g.encounter.unshift(mob('Eastern Crows'), mob('Forest Spider'))
+	g.jobs = [job({ sys: { k: 'reveal', player: 0 } })]
+	runJobs(g)
+	assert.ok(!have(g, 'Eastern Crows'))
+	assert.equal(have(g, 'Forest Spider').damage, 1)
+})
+
+test('Beorn: +5 [attack], and back into the deck at the end of the phase', () => {
+	let g = table('coreTactics')
+	const b = put(g, core('Beorn', 'Ally'), 'play', { ctl: 0, owner: 0 })
+	const [atk, k, enc] = [stat(g, b, 'atk'), g.players[0].deck.length, g.encounter.length]
+	g = use(g, 'Beorn')
+	assert.equal(stat(g, b, 'atk'), atk + 5)
+	g = move(g, { t: 'pass' })
+	assert.ok(!g.inst[b])
+	assert.equal(g.players[0].deck.length, k + 1)
+	assert.ok(g.players[0].deck.includes(core('Beorn', 'Ally')))
+	assert.equal(g.encounter.length, enc)
+})
+
+test('Quick Strike: an attack in any phase', () => {
+	let g = table('coreTactics')
+	g.players[0].hand = [core('Quick Strike')]
+	assert.match(cantPlay(g, 0, 0) ?? '', /no.* enemy|has an enemy/i)
+	g.players[0].hand = []
+	const u = put(g, mob('Forest Spider'), 'engaged', { ctl: 0 })
+	put(g, mob('Hummerhorns'), 'staging')
+	g = playCard(g, 'Quick Strike')
+	const t = have(g, 'Gimli').uid
+	assert.ok(g.queue[0].kind === 'choose' && g.queue[0].options.includes(t))
+	const hit = Math.max(0, attackTotal(g, [t], u) - stat(g, u, 'def'))
+	g = move(g, { t: 'choose', uids: [t] })
+	assert.ok(g.inst[t].exhausted)
+	assert.ok(hit > 0)
+	assert.equal(g.inst[u].damage, hit)
+	assert.ok(attackable(g, 0).includes(u))
+})
+
+test('Feint stops one enemy, Thicket of Spears all of them, for this phase', () => {
+	let g = table('coreTactics')
+	const a = put(g, mob('Forest Spider'), 'engaged', { ctl: 0 })
+	const b = put(g, mob('Ungoliant\'s Spawn'), 'engaged', { ctl: 0 })
+	g.phase = 'combat'
+	g = playCard(g, 'Feint')
+	g = move(g, { t: 'choose', uids: [b] })
+	g = combat(g)
+	assert.ok(g.queue[0].kind === 'defend' && g.queue[0].enemy === a)
+	g = move(g, { t: 'defend', uid: have(g, 'Gimli').uid })
+	assert.ok(!g.queue.some((q) => q.kind === 'defend'))
+
+	g = table('coreTactics', 'coreLore')
+	put(g, mob('Forest Spider'), 'engaged', { ctl: 0 })
+	const his = put(g, mob('Forest Spider'), 'engaged', { ctl: 1 })
+	g.phase = 'combat'
+	const pools = heroes(g, 0).map((h) => h.res)
+	g = playCard(g, 'Thicket of Spears')
+	assert.deepEqual(heroes(g, 0).map((h) => h.res), pools.map((x) => x - 1))
+	g = move(g, { t: 'choosePlayer', player: 0 })
+	g = combat(g)
+	assert.ok(g.queue[0].kind === 'defend' && g.queue[0].enemy === his)
+})
+
+test('Stand Together: the defense adds up and one of them takes the damage', () => {
+	let g = table('coreTactics')
+	const [x, y, z] = heroes(g, 0).map((h) => h.uid)
+	const u = put(g, mob('Ungoliant\'s Spawn'), 'engaged', { ctl: 0 })
+	const plainly = combat(structuredClone(g))
+	assert.match(tryApply(plainly, { t: 'defend', uid: x, more: [y] }).err ?? '', /Only one/)
+	g.phase = 'combat'
+	g = playCard(g, 'Stand Together')
+	g = combat(g)
+	assert.ok(g.queue[0].kind === 'defend' && g.queue[0].many)
+	g.inst[u].shadows = []
+	g.inst[u].mods.push({ stat: 'atk', n: 5, until: 'round' })
+	const dmg = stat(g, u, 'atk') - stat(g, x, 'def') - stat(g, y, 'def')
+	assert.ok(dmg > 0)
+	g = move(g, { t: 'defend', uid: x, more: [y] })
+	assert.deepEqual([x, y, z].map((h) => g.inst[h].exhausted), [true, true, false])
+	const q = g.queue[0]
+	assert.ok(q.kind === 'undefended' && q.among && q.dmg === dmg)
+	assert.deepEqual(q.options, [x, y])
+	g = move(g, { t: 'undefended', uid: y })
+	assert.equal(g.inst[x].damage, 0)
+	assert.equal(g.inst[y]?.damage ?? dmg, dmg)
+})
+
+test('Blade of Gondolin: +1 [attack] against an Orc only', () => {
+	const g = table('coreTactics')
+	const h = have(g, 'Gimli').uid
+	const orc = put(g, mob('Dol Guldur Orcs'), 'engaged', { ctl: 0 })
+	const spider = put(g, mob('Forest Spider'), 'engaged', { ctl: 0 })
+	const atk = stat(g, h, 'atk')
+	put(g, core('Blade of Gondolin'), 'attached', { ctl: 0, owner: 0, attachedTo: h })
+	assert.deepEqual([stat(g, h, 'atk'), attackTotal(g, [h], orc), attackTotal(g, [h], spider)], [atk, atk + 1, atk])
+})
+
+test('Goblin Follower follows once, not for ever', () => {
+	let g = table('coreTactics')
+	const id = Object.values(CARDS).find((c) => c.name === 'Goblin Follower' && /After an enemy engages a player/.test(c.text ?? ''))!.id
+	const f = put(g, id, 'staging')
+	const u = put(g, mob('Forest Spider'), 'staging')
+	g.phase = 'encounter'
+	g.jobs = [job({ that: [u], steps: [{ s: 'engage', to: { r: 'that' }, who: 'you' }] })]
+	runJobs(g)
+	assert.equal(g.inst[f].ctl, 0)
+	assert.equal(g.jobs.length, 0)
 })

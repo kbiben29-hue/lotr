@@ -15,6 +15,8 @@ export interface Ability {
 	limit?: 'phase' | 'round' | 'game'
 	/** "Limit 3 times per phase" (once if it doesn't say). */
 	times?: number
+	/** "This effect may be triggered by each player once each round.": anybody can use it, the limit is per player. */
+	each?: boolean
 	/** The original wording. */
 	raw: string
 }
@@ -207,6 +209,12 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				if (times > 1) a.times = times
 				a.body = a.body.replace(lim[0], '').trim()
 			}
+			const all = / ?This effect may be triggered by each player once (?:each|per) (phase|round|game)\./i.exec(a.body)
+			if (all) {
+				a.limit = all[1].toLowerCase() as Ability['limit']
+				a.each = true
+				a.body = a.body.replace(all[0], '').trim()
+			}
 			if ((kind === 'response' || kind === 'forced') && !a.timing) a.body = a.body.replace(/^((?:When|After) [^:]+?) \(choose (?:one|1)\):\s*/i, '$1, (choose 1): ')
 			if ((kind === 'response' || kind === 'forced') && !a.timing) {
 				const tm = /^((?:After|When|Each time|At the (?:beginning|start|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
@@ -230,7 +238,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			}
 			if (kind === 'action' || kind === 'response') {
 				const cm = COST.exec(a.body)
-				if (cm && !/^Place \d+ progress/i.test(a.body)) {
+				if (cm && !/^Place \d+ progress|to immediately declare it as an attacker \(and resolve its attack\) against any eligible enemy target/i.test(a.body)) {
 					a.cost = cm[1]
 					a.body = cm[2].replace(/^./, (c) => c.toUpperCase())
 				}

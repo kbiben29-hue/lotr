@@ -166,7 +166,7 @@ export type SysJob =
 	| { k: 'combat' }
 	| { k: 'enemyAttack'; enemy: number; player: number; noShadow?: boolean; /** Even if it's engaged with someone else. */ any?: boolean }
 	| { k: 'afterAttack'; enemy: number; base: Partial<Record<Tally, number>> }
-	| { k: 'attackDamage'; enemy: number; player: number; defender: number | null }
+	| { k: 'attackDamage'; enemy: number; player: number; defender: number | null; /** Stand Together: the other defenders. */ more?: number[] }
 	| { k: 'playerAttacks'; player: number }
 	| { k: 'nextAttacks' }
 	| { k: 'refresh' }
@@ -196,8 +196,8 @@ export type Prompt =
 	| { kind: 'manual'; title: string; text: string; player: number; src?: string }
 	| { kind: 'travel'; options: number[] }
 	| { kind: 'optEngage'; player: number; options: number[] }
-	| { kind: 'defend'; player: number; enemy: number; options: number[] }
-	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[] }
+	| { kind: 'defend'; player: number; enemy: number; options: number[]; /** Any number of your own characters (Stand Together). */ many?: boolean }
+	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[]; /** The attack was defended by all of these: one of them takes the damage. */ among?: boolean }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[]; /** These have to be assigned all they can take before the others get any (Plain of Isengard). */ first?: number[] }
 	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** What the card is for; one has to be picked. */ must?: string; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
@@ -314,6 +314,10 @@ export interface Game {
 	questCap?: { round: number; n: number }
 	/** Progress placed on the current quest in this phase (Orthanc cancels it). */
 	questPhase?: { key: string; n: number }
+	/** Until the end of the phase: this enemy (none = every enemy engaged with him) can't attack this player (Feint, Thicket of Spears). `src` = the card that says so. */
+	truce?: { player: number; enemy?: number; src?: string }[]
+	/** Until the end of the phase: players who may declare any number of defenders (Stand Together). */
+	together?: number[]
 	/** Characters damaged by the enemy attack being resolved (Black Dart: “attach to that hero”). */
 	struck?: number[]
 	/** Players whose engaged enemies add their [threat] to the staging area in that round (Fighting Uruk-hai). */
@@ -334,7 +338,7 @@ export type Intent =
 	| { t: 'manualDone' }
 	| { t: 'travel'; uid: number | null }
 	| { t: 'engage'; uid: number | null }
-	| { t: 'defend'; uid: number | null }
+	| { t: 'defend'; uid: number | null; /** Stand Together: who else defends. */ more?: number[] }
 	| { t: 'undefended'; uid: number }
 	| { t: 'attack'; enemy: number | null; attackers: number[] }
 	| { t: 'assign'; uids: number[] }

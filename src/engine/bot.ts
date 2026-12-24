@@ -62,7 +62,9 @@ export function botMove(g: Game): Intent | null {
 		case 'attack': {
 			const ready = characters(g, h.player).filter((c) => !c.exhausted && !forbidden(g, 'attack', c.uid))
 			const mine = h.options.filter((u) => facing(g, u, h.player))
-			const enemy = mine[0] ?? h.options[0]
+			// Dúnhere's targets in the staging area are left alone
+			const theirs = h.options.filter((u) => g.inst[u].zone !== 'staging')
+			const enemy = mine[0] ?? theirs[0]
 			const who = (mine.length ? ready : ready.filter((c) => hasKw(g, c.uid, 'Ranged'))).filter((c) => !shuns(g, enemy, c.uid))
 			if (!who.length || enemy == null) return { t: 'attack', enemy: null, attackers: [] }
 			// The Black Serpent: one character at a time

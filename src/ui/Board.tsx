@@ -9,6 +9,7 @@ import {
 	canPayTravel,
 	cantPlay,
 	maxThreat,
+	attackTotal,
 	cantUse,
 	cardAbilities,
 	characters,
@@ -69,6 +70,14 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 	const [defender, setDefender] = useState<number | null>(null)
 	const [assignSel, setAssignSel] = useState<number[]>([])
 	const [multi, setMulti] = useState<number[]>([])
+	/** Who defends: one, or (Stand Together) as many of your own as you like. */
+	const many = head?.kind === 'defend' && !!head.many
+	const defs = many ? multi : defender != null ? [defender] : []
+	const toggleDef = (u: number) => {
+		if (!many || head?.kind !== 'defend') return setDefender((d) => (d === u ? null : u))
+		const own = (x: number) => g.inst[x]?.ctl === head.player
+		setMulti((s) => (s.includes(u) ? s.filter((x) => x !== u) : own(u) ? [...s.filter(own), u] : [u]))
+	}
 	const [trayMini, setTrayMini] = useState(false)
 	const boardRef = useRef<HTMLDivElement>(null)
 	const gRef = useRef(g)
@@ -228,7 +237,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					return null
 				case 'defend':
 				case 'undefended':
-					return head.options.includes(uid) ? (defender === uid ? 'commit' : 'pick') : null
+					return head.options.includes(uid) ? ((head.kind === 'defend' ? defs.includes(uid) : defender === uid) ? 'commit' : 'pick') : null
 				case 'travel':
 				case 'optEngage':
 					return head.options.includes(uid) ? 'pick' : null
@@ -242,7 +251,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					return null
 			}
 		}
-		if (i.ctl === me && cardAbilities(g, uid).some((x) => !cantUse(g, me, uid, x.line))) return 'use'
+		if (cardAbilities(g, uid).some((x) => (x.a.each || i.ctl === me) && !cantUse(g, me, uid, x.line))) return 'use'
 		return null
 	}
 	const onTile = (uid: number, e: React.MouseEvent) => {
@@ -354,15 +363,16 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 				const def = live?.kind === 'defend' ? live : null
 				out.push({
 					main: true,
-					label: `${def && defender === uid ? 'Stop defending' : 'Defend'}${def ? ` vs ${nameOf(g, def.enemy)}` : ''} · [defense] ${stat(g, uid, 'def')}`,
+					label: `${def && defs.includes(uid) ? 'Stop defending' : 'Defend'}${def ? ` vs ${nameOf(g, def.enemy)}` : ''} · [defense] ${stat(g, uid, 'def')}`,
 					off: !def ? 'only when an enemy attacks you' : tired ?? (def.options.includes(uid) ? null : 'can\u2019t defend this attack'),
-					run: () => def && setDefender((d) => (d === uid ? null : uid)),
+					run: () => def && toggleDef(uid),
 				})
 			}
 		}
 		for (const { line, a } of cardAbilities(g, uid)) {
-			const why = cantUse(g, g.inst[uid].ctl ?? me, uid, line)
-			out.push({ label: a.raw, run: () => tryDispatch({ t: 'ability', player: g.inst[uid].ctl ?? me, uid, line }), off: why })
+			// Éowyn: each player may use it
+			const who = a.each ? (seat != null ? [seat] : g.players.map((_, p) => p).filter((p) => !g.players[p].out)) : [g.inst[uid].ctl ?? me]
+			for (const p of who) out.push({ label: who.length > 1 ? `${g.players[p].name}: ${a.raw}` : a.raw, run: () => tryDispatch({ t: 'ability', player: p, uid, line }), off: cantUse(g, p, uid, line) })
 		}
 		return out
 	}
@@ -591,6 +601,8 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 						setTarget={setTarget}
 						defender={defender}
 						setDefender={setDefender}
+						defs={defs}
+						toggleDef={toggleDef}
 						assignSel={assignSel}
 						setAssignSel={setAssignSel}
 						multi={multi}
@@ -690,7 +702,7 @@ function promptBanner(g: Game, h: Prompt): string {
 		case 'defend':
 			return `${who}defend vs ${nameOf(g, h.enemy)}`
 		case 'undefended':
-			return `${who}undefended attack`
+			return h.among ? `${who}who takes the damage?` : `${who}undefended attack`
 		case 'attack':
 			return `${who}attack enemies`
 		case 'travel':
@@ -790,6 +802,8 @@ function PromptPanel({
 	setTarget,
 	defender,
 	setDefender,
+	defs,
+	toggleDef,
 	assignSel,
 	setAssignSel,
 	multi,
@@ -807,6 +821,8 @@ function PromptPanel({
 	setTarget: (u: number | null) => void
 	defender: number | null
 	setDefender: (u: number | null) => void
+	defs: number[]
+	toggleDef: (u: number) => void
 	assignSel: number[]
 	setAssignSel: (x: number[]) => void
 	multi: number[]
@@ -871,6 +887,7 @@ function PromptPanel({
 		}
 		case 'defend': {
 			const e = head.enemy
+			const wall = defs.reduce((t, u) => t + stat(g, u, 'def'), 0)
 			return (
 				<div className="panel prompt">
 					<h3>
@@ -883,16 +900,16 @@ function PromptPanel({
 							<Icon k="attack" /> <b>{stat(g, e, 'atk')}</b> attack · {g.inst[e].shadows.length} shadow card{g.inst[e].shadows.length === 1 ? '' : 's'}
 						</span>
 					</div>
-					<p className="sub">Tap the character that defends (it exhausts; damage = attack − its defense), then confirm. {hasKw(g, e, 'Phantom') ? <><b>Phantom:</b> nobody takes damage from this attack; your threat goes up by that much instead (all of it if undefended).</> : 'Or let the attack through: all of it goes to one hero, and shadow effects get worse.'}</p>
-					{row(head.options, (u) => defender === u, (u) => setDefender(defender === u ? null : u), (u) => <><Icon k="defense" /> {stat(g, u, 'def')}</>)}
-					{defender != null && (
+					<p className="sub">{head.many ? <><b>Stand Together:</b> tap as many of your characters as you like (they exhaust; their defense adds up and one of them takes the damage), then confirm. </> : <>Tap the character that defends (it exhausts; damage = attack − its defense), then confirm. </>}{hasKw(g, e, 'Phantom') ? <><b>Phantom:</b> nobody takes damage from this attack; your threat goes up by that much instead (all of it if undefended).</> : 'Or let the attack through: all of it goes to one hero, and shadow effects get worse.'}</p>
+					{row(head.options, (u) => defs.includes(u), toggleDef, (u) => <><Icon k="defense" /> {stat(g, u, 'def')}</>)}
+					{defs.length > 0 && (
 						<p className="total">
-							<Icon k="attack" /> {stat(g, e, 'atk')} vs <Icon k="defense" /> {stat(g, defender, 'def')} → <b>{Math.max(0, stat(g, e, 'atk') - stat(g, defender, 'def'))}</b> {hasKw(g, e, 'Phantom') ? 'threat for you' : `damage to ${nameOf(g, defender)}`} (before shadow effects)
+							<Icon k="attack" /> {stat(g, e, 'atk')} vs <Icon k="defense" /> {wall} → <b>{Math.max(0, stat(g, e, 'atk') - wall)}</b> {hasKw(g, e, 'Phantom') ? 'threat for you' : `damage to ${defs.length > 1 ? 'one of them' : nameOf(g, defs[0])}`} (before shadow effects)
 						</p>
 					)}
 					<div className="btns">
-						<button className="primary" disabled={defender == null} onClick={() => dispatch({ t: 'defend', uid: defender })}>
-							{defender != null ? `Confirm: defend with ${nameOf(g, defender)}` : 'Confirm defender'}
+						<button className="primary" disabled={!defs.length} onClick={() => dispatch({ t: 'defend', uid: defs[0], ...(defs.length > 1 ? { more: defs.slice(1) } : {}) })}>
+							{defs.length ? `Confirm: defend with ${defs.length > 1 ? `${defs.length} characters` : nameOf(g, defs[0])}` : 'Confirm defender'}
 						</button>
 						<button onClick={() => dispatch({ t: 'defend', uid: null })}>No defender (undefended)</button>
 					</div>
@@ -902,18 +919,18 @@ function PromptPanel({
 		case 'undefended':
 			return (
 				<div className="panel prompt">
-					<h3>{who}Undefended attack</h3>
+					<h3>{who}{head.among ? 'Who takes the damage?' : 'Undefended attack'}</h3>
 					<p>
-						Tap the hero that takes all <b>{head.dmg}</b> damage from {nameOf(g, head.enemy)}, then confirm.
+						Tap the {head.among ? 'defender' : 'hero'} that takes all <b>{head.dmg}</b> damage from {nameOf(g, head.enemy)}, then confirm.
 					</p>
 					{row(head.options, (u) => defender === u, (u) => setDefender(defender === u ? null : u), (u) => <>{stat(g, u, 'hp') - g.inst[u].damage} <Icon k="hitpoints" /></>)}
 					<button className="primary" disabled={defender == null} onClick={() => dispatch({ t: 'undefended', uid: defender! })}>
-						{defender != null ? `Confirm: ${nameOf(g, defender)} takes ${head.dmg}` : 'Confirm hero'}
+						{defender != null ? `Confirm: ${nameOf(g, defender)} takes ${head.dmg}` : head.among ? 'Confirm defender' : 'Confirm hero'}
 					</button>
 				</div>
 			)
 		case 'attack': {
-			const atk = attackers.reduce((s, u) => s + stat(g, u, 'atk'), 0)
+			const atk = target != null ? attackTotal(g, attackers, target) : attackers.reduce((s, u) => s + stat(g, u, 'atk'), 0)
 			const def = target != null ? stat(g, target, 'def') : 0
 			return (
 				<div className="panel prompt">

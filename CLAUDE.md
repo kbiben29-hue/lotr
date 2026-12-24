@@ -129,6 +129,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   effect runs in `startQuestDeck()`, the Ring-bearer comes from the set-aside list in `newGame()`. The Eyes on ALeP's Nightmare cards aren't in `EYES` yet. Tests: `mount-doom.test.ts`.
   Core Set decks: `payX` (events that cost X: `Job.x`), `Ability.times` (“Limit 3 times per phase”, `limitKey()`), “Put X into play from your hand” is offered like an event (`fromHand()`), `delay` at `'phase'` (Sneak Attack), `lookTop`, `fromDiscard`,
   `peekShadow`, `them` (paying with the card itself keeps “that enemy”), “choose a player … that player” = `perPlayer` who `that`, `R.about.at` (“each player … he controls” is counted for that player). Tests: `core-decks.test.ts`.
+  Spirit and Tactics: `Ability.each` (Éowyn: any player uses it, limit per player: `limitKey(…, p)`), `fromPile` (a card chosen from discard piles, `inPiles()`: without the event being played; `x` = its cost was paid),
+  `discardIn`, `giveSelf`, `together` / `g.together` (Stand Together: `defend` with `more`, prompt `undefended` with `among`), `truce` / `g.truce` (Feint, Thicket of Spears), `quickStrike` (`strikers()`, `targetsOf()`),
+  `loner()` / `aloof()` (Dúnhere attacks the staging area), `attackTotal()` (an attack's strength, with what only counts against that enemy; the UI shows it too), condition `foe`, Thalin in `reveal()`.
   Known gap: the checker doesn't read the quoted text of “(Counts as a … attachment with the text: …)”.
   Known misreading: in the older sentence tables of dsl.ts an X nobody defined is read as 1 (`num(…) ?? 1`: “Place X progress”, “Reveal X cards”, “remove X progress”); fixed for “deal X damage”. The checker doesn't see it.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.

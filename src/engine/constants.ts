@@ -108,6 +108,8 @@ export type Cond =
 	| { c: 'fort'; who: 'you' | 'any' | 'defending' }
 	| { c: 'kw'; t: Target; kw: string }
 	| { c: 'noActive' }
+	/** What is being attacked. */
+	| { c: 'foe'; f: Filter }
 	/** A player isn't engaged with any enemy. */
 	| { c: 'idle' }
 	/** Defense: the encounter deck put progress on the stage at the last quest. */
@@ -570,6 +572,11 @@ function read(t: string, cond: C[]): Rule[] | null {
 	// The Two Watchers' enemy side, on stages 1B and 3B (that it counts as engaged: `farEngaged()` in engine.ts)
 	if ((m = /^While (.+?) is in the staging area \(enemy side faceup\), it (gets \+(\d+) \[threat\] and \+(\d+) \[defense\] and )?is considered to be engaged with each player$/i.exec(t)))
 		return [{ cond, t: { type: 'enemy', zone: 'staging', name: m[1] }, eff: m[2] ? [{ e: 'stat', stat: 'threat', n: { base: Number(m[3]) } }, { e: 'stat', stat: 'def', n: { base: Number(m[4]) } }] : [] }]
+	// "Attached hero gets +1 [attack] when attacking an Orc" (as a trait, or "an Orc enemy")
+	if ((m = /^((?:attached (?:hero|character|ally)|~) gets \+\d+ \[attack\]) (?:when|while) attacking an? (\w+)(?: enemy)?$/i.exec(t)) && isTrait(m[2])) {
+		const r = read(m[1], [...cond, { x: { c: 'state', t: /^~/.test(m[1]) ? 'self' : 'attached', s: 'attacking' } }, { x: { c: 'foe', f: { type: 'enemy', trait: m[2] } } }])
+		if (r) return r
+	}
 	if (/^while attached(?: to .+?)?, (?:~ )?counts as an? /i.test(t)) t = t.replace(/^while attached(?: to .+?)?, /i, '')
 	// "If A, or if B, …": a rule for each
 	const or = /^(If .+?), or if (.+)$/i.exec(t)

@@ -112,6 +112,9 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^while .+ is in the staging area, progress must be placed on .+ before it can be placed on the current quest\.?$/i, () => true],
 	[/^while in the staging area, .+ is considered to be engaged with the first player and only the first player can declare attackers against .+$/i, () => true],
 	[/^each hero in each player's discard pile cannot leave the discard pile\.?$/i, (c) => c.type === 'Nightmare'],
+	// Core Set: attackable() / loner() (Dúnhere), reveal() (Thalin)
+	[/can target enemies in the staging area when he attacks alone\.?$/i, () => true],
+	[/^while ~ is committed to a quest, deal \d+ damage to each enemy as it is revealed by the encounter deck\.?$/i, () => true],
 	// weakDefender(), attachTargetOk(); objectives the setup attaches
 	[/^allies cannot defend against ~\.?$/i, () => true],
 	[/^cannot have non-\w+ attachments\.?$/i, () => true],

@@ -366,6 +366,18 @@ export type Step =
 	| { s: 'lookTop'; n: Amt }
 	/** The topmost card like this in any player's discard pile goes to his hand. */
 	| { s: 'fromDiscard'; f: Filter }
+	/** A card chosen from a discard pile (`any`: any player's) goes to your hand, or into play under your / its owner's control. `x`: its cost is what was paid for X. */
+	| { s: 'fromPile'; f: Filter; any?: boolean; to: 'hand' | 'play'; owner?: boolean; x?: boolean }
+	/** The chosen player's discard pile is shuffled into his deck. */
+	| { s: 'discardIn' }
+	/** Another player takes control of this card ("that player" from here on). */
+	| { s: 'giveSelf' }
+	/** That enemy (`all`: every enemy engaged with him) can't attack that player this phase. */
+	| { s: 'truce'; all?: boolean }
+	/** That player may declare any number of defenders against each attack this phase. */
+	| { s: 'together' }
+	/** Exhaust a character of yours: it attacks an enemy it can reach, right now. */
+	| { s: 'quickStrike' }
 	/** Look at the shadow card that enemy was just dealt. */
 	| { s: 'peekShadow' }
 	/** "Put X into play from your hand": offered while it is in your hand (engine.ts `collect()`). */
@@ -1027,6 +1039,23 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		return [{ s: 'options', labels: [`+${m[1]} [${m[2]}]`, `+${m[3]} [${m[4]}]`], opts: [one(m[1], m[2]), one(m[3], m[4])] }]
 	}
 	if (/^look at that shadow card\.?$/i.test(s)) return [{ s: 'peekShadow' }]
+	if ((m = /^Reduce one player's threat by (\d+), or reduce each player's threat by (\d+)\.?$/i.exec(s))) return [{ s: 'options', labels: [`one player's threat -${m[1]}`, `each player's threat -${m[2]}`], opts: [[{ s: 'threat', who: 'choose', n: -Number(m[1]) }], [{ s: 'threat', who: 'each', n: -Number(m[2]) }]] }]
+	if ((m = /^Give control of (.+?) to another player\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'giveSelf' }]
+	if (/^(?:Then, )?discard that card,? and replace it with the next card from the encounter deck\.?$/i.test(s) && out.some((x) => x.s === 'cancel')) return [{ s: 'perPlayer', who: 'that', steps: [{ s: 'reveal', n: 1 }] }]
+	if (ctx.player && (m = /^Remove (.+?) from the game\.?$/i.exec(s)) && (m[1] === ctx.name || /^this (?:card|event)$/i.test(m[1]))) return [{ s: 'discard', to: { r: 'self' }, gone: true }]
+	if (/^Shuffle that player's discard pile (?:back )?into his deck\.?$/i.test(s)) return [{ s: 'discardIn' }]
+	if ((m = /^Return (?:1|an?|one) (?:\[(\w+)\] )?(card|ally|event|attachment)(?: card)? from your discard pile to your hand\.?$/i.exec(s))) return [{ s: 'fromPile', f: { type: m[2].toLowerCase() as 'card', ...(m[1] ? { sphere: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() } : {}) }, to: 'hand' }]
+	if ((m = /^Choose (?:an?|1) (ally|hero)( with a printed cost of X)? in any player's discard pile\.?$/i.exec(s))) return [{ s: 'fromPile', f: { type: m[1].toLowerCase() as 'ally' }, any: true, to: 'play', ...(m[2] ? { x: true } : {}) }]
+	if ((m = /^Put that (?:card|ally|hero) into play,? under (your|its owner's) control\.?$/i.exec(s)) && out[out.length - 1]?.s === 'fromPile') {
+		if (/^its/i.test(m[1])) (out[out.length - 1] as { owner?: boolean }).owner = true
+		return []
+	}
+	if (/^\(The chosen ally can belong to any sphere of influence\.?\)$/i.test(s)) return []
+	if ((m = /^At the end of the phase in which you trigger this effect, shuffle (.+?) back into your deck\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'delay', at: 'phase', steps: [{ s: 'shuffleSelf' }] }]
+	if (/^Exhaust a character you control to immediately declare it as an attacker \(and resolve its attack\) against any eligible enemy target\.?$/i.test(s)) return [{ s: 'quickStrike' }]
+	if (/^That enemy cannot attack that player (?:this phase|until the end of the phase)\.?$/i.test(s)) return [{ s: 'truce' }]
+	if (/^That player's engaged enemies cannot attack that player (?:this phase|until the end of the phase)\.?$/i.test(s)) return [{ s: 'truce', all: true }]
+	if (/^That player may declare any number of his eligible characters as defenders against each enemy attacking him this phase\.?$/i.test(s)) return [{ s: 'together' }]
 	// The Tower of Cirith Ungol
 	const ungol = (x: string) => flat(out).some((y) => y.s === 'ungol' && y.do === x)
 	if (/^The first player loses control of the Ring-bearer, places it faceup under Topmost Chamber as a guarded objective\.?$/i.test(s)) return [{ s: 'ungol', do: 'chamber' }]
