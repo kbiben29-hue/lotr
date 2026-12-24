@@ -27,6 +27,7 @@ const HANDLED: Record<string, string> = {
 	'8f133b99-75d7-43b8-acec-3e298724134a': 'Orc Hunting: splitUp() / takeFirst() / reveal() in engine.ts',
 	'c10ac747-573f-46c7-a228-8b6d1cd8875a': 'The Ring-bearer Sets Out: splitUp() / takeFirst() / reveal() in engine.ts',
 	'bf56e98f-1aa5-4e79-a116-d99bf2408e07': 'Fire-filled Trench: the cancel step in engine.ts',
+	'51223bd0-ffd1-11df-a976-0801206c9016': 'Mirkwood Runner: playerHit in engine.ts (the rest of its box is a quotation)',
 	'8948aa81-f7fb-4979-9add-555598df529a': 'Seat of Seeing: no burden cards outside campaign mode',
 }
 
@@ -83,6 +84,10 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Elves of Lórien: the commit intent, payers(), stat()
+	[/^allies you control do not exhaust to commit to the quest during the round they enter play\.?$/i, () => true],
+	[/^you may spend resources from (elrond|~)'s resource pool to pay for/i, () => true],
+	[/^attached character gets \+1 \[attack\] \(\+2 \[attack\] instead if attacking an enemy not engaged with you\.?\)?$/i, () => true],
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
 	// engine.ts: the undefended prompt, riddlesOff(), the riddle step
 	[/^damage from undefended attacks made by .+ must be placed on .+\.?$/i, (_c, s) => s.type === 'Quest'],

@@ -16,6 +16,10 @@ export interface Mod {
 
 /** A card in play. */
 export interface Inst {
+	/** The round it came into play (allies: Galadriel). */
+	came?: number
+	/** Wingfoot: the card type named, and in which round. */
+	named?: { type: string; round: number }
 	uid: number
 	id: string
 	side: 'A' | 'B'
@@ -98,6 +102,12 @@ export interface Player {
 	kept?: boolean
 	/** Allies played or put into play in this round (The Spider's Pass: 1 at most). */
 	allies?: { round: number; n: number }
+	/** The round in which an enemy last engaged him (Haldir). */
+	engagedRound?: number
+	/** O Lórien!: the next Silvan ally played in this phase (`round:phase`) costs `n` less. */
+	cheaper?: { at: string; n: number }
+	/** “Only 1 copy each phase” cards played (`name:round:phase`). */
+	once?: string[]
 	/** Cards played this round (ids). */
 	played?: string[]
 	/** Failed a Hide test: round and phase. */
@@ -131,6 +141,8 @@ export interface Job {
 	picks: Record<string, number[]>
 	/** Answer to a yes/no condition. */
 	asked?: Record<string, boolean | number>
+	/** Host of Galadhrim: the allies still to be played. */
+	left?: string[]
 	/** Shadow effect: this attack is undefended. */
 	undefended?: boolean
 	/** Shadow effect: the attack being resolved. */
@@ -185,7 +197,7 @@ export type SysJob =
 	| { k: 'body'; phase: Phase }
 	| { k: 'askCommit' }
 	| { k: 'askDefend'; enemy: number; player: number }
-	| { k: 'playerHit'; enemy: number; player: number; attackers: number[] }
+	| { k: 'playerHit'; enemy: number; player: number; attackers: number[]; bonus?: number }
 	| { k: 'stageDone' }
 	/** Prompts that waited while an ability used in the middle of them was carried out. */
 	| { k: 'resume'; queue: Prompt[] }

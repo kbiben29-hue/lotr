@@ -377,7 +377,10 @@ export type Step =
 	/** That player may declare any number of defenders against each attack this phase. */
 	| { s: 'together' }
 	/** Exhaust a character of yours: it attacks an enemy it can reach, right now. */
-	| { s: 'quickStrike' }
+	/** `self`: the card itself attacks (Haldir); `that`: the character just exhausted (Hands Upon the Bow); `where`: only enemies not engaged with you / in the staging area. */
+	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number }
+	/** Elves of Lórien. */
+	| { s: 'lorien'; do: 'host' | 'tree' | 'discount' | 'wingfoot' | 'nenya' | 'vilya' | 'archer' }
 	/** Look at the shadow card that enemy was just dealt. */
 	| { s: 'peekShadow' }
 	/** "Put X into play from your hand": offered while it is in your hand (engine.ts `collect()`). */
@@ -868,6 +871,18 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^sear?ch your deck for (Fili|Kili) and put him into play under your control\.(?: Then,? shuffle your deck\.?)?$/i, (m) => [{ s: 'fetchPlay', name: m[1] }]],
 	[/^discard the top 2 cards of your deck\. If at least one of those cards has cost equal to the named number, choose a hero you control\. For each card that matches the named number, add 1 resource to that hero's resource pool\.?$/i, () => [{ s: 'zigil' }]],
 	[/^shuffle your deck and discard the top 5 cards\. Put up to 2 allies discarded by this effect into play under your control\. The total cost of the allies put into play cannot exceed the total cost of the allies exhausted to pay for this effect\.?$/i, () => [{ s: 'tale' }]],
+	// Elves of Lórien
+	[/^Return each Silvan ally you control to your hand\. Then, play each of those allies from your hand one at a time at no cost\.?$/i, () => [{ s: 'lorien', do: 'host' }]],
+	[/^that ally gets \+1 \[willpower\] \+1 \[attack\] and \+1 \[defense\] until the end of the round\.?$/i, () => (['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'that' }, stat, n: 1, until: 'round' }))],
+	[/^Search the top 5 cards of your deck for a Silvan ally\. Put that ally into play and shuffle the other cards back into your deck\. You can only play 1 copy of .+ each phase\.?$/i, () => [{ s: 'lorien', do: 'tree' }]],
+	[/^If you have not engaged an enemy this round, exhaust .+ to declare him as an attacker \(and resolve his attack\) against an enemy not engaged with you\.?$/i, () => [{ s: 'quickStrike', self: true, where: 'away' }]],
+	[/^Lower the cost of the next Silvan ally played this phase by 1 \(to a minimum of 1\)\.?$/i, () => [{ s: 'lorien', do: 'discount' }]],
+	[/^name enemy, location, or treachery\. If a card of the named type is revealed during this quest phase, exhaust .+ to ready attached hero\.?$/i, () => [{ s: 'lorien', do: 'wingfoot' }]],
+	[/^return a Silvan ally from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Silvan' }, to: 'hand' }]],
+	[/^Add her \[willpower\] to another character's \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'lorien', do: 'nenya' }]],
+	[/^Reveal the top card of your deck\. You can immediately play or put into play the revealed card for no cost, if able\. Otherwise, move the revealed card to the bottom of your deck\.?$/i, () => [{ s: 'lorien', do: 'vilya' }]],
+	[/^Immediately declare it as an attacker \(and resolve its attack\) against an enemy in the staging area\. It gets \+1 \[attack\] during this attack\.?$/i, () => [{ s: 'quickStrike', that: true, where: 'staging', bonus: 1 }]],
+	[/^deal 1 damage to an enemy not engaged with you\.?$/i, () => [{ s: 'lorien', do: 'archer' }]],
 	// Erebor Guard: offered as it is played (engine.ts play())
 	[/^reduce its cost by 2\.?$/i, () => []],
 ]

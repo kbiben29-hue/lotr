@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**59 of 272 jobs done. 1834 of 5229 cards (35%) need nothing more.**
+**60 of 272 jobs done. 1854 of 5229 cards (35%) need nothing more.**
 
 For Claude, each time:
 
@@ -88,7 +88,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-mount_doom** ~~Mount Doom (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
-## 4. The decks on the start screen (5/8)
+## 4. The decks on the start screen (6/8)
 
 The ready-made decks, so a game out of the box works best first.
 
@@ -97,7 +97,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-spirit** ~~Core Set: Spirit~~
 - [x] **D-tactics** ~~Core Set: Tactics~~
 - [x] **D-dwarves_of_durin** ~~Starter deck: Dwarves of Durin~~
-- [ ] **D-elves_of_lorien** Starter deck: Elves of Lórien · 23
+- [x] **D-elves_of_lorien** ~~Starter deck: Elves of Lórien~~
 - [ ] **D-defenders_of_gondor** Starter deck: Defenders of Gondor · 21
 - [ ] **D-riders_of_rohan** Starter deck: Riders of Rohan · 24
 
@@ -107,7 +107,7 @@ Best known first.
 
 - [ ] **H-1** Aragorn, Gandalf, Legolas, Gimli, Boromir · 13
 - [ ] **H-2** Frodo, Sam, Merry, Pippin, Bilbo · 17
-- [ ] **H-3** Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir · 10
+- [ ] **H-3** Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir · 8
 - [ ] **H-4** Théoden, Éowyn, Éomer, Théodred and Rohan · 6
 - [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 10
 - [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 20
@@ -120,12 +120,12 @@ Best known first.
 The cards you build decks with, by sphere.
 
 - [ ] **P-leadership-allies-a-k** Leadership allies A-K · 30
-- [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 21
+- [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 20
 - [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 13
-- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 20
+- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 19
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 39
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 43
-- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 38
+- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 37
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 40
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 23
