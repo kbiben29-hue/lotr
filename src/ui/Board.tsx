@@ -8,6 +8,7 @@ import {
 	attachTargetOk,
 	canPayTravel,
 	cantPlay,
+	maxThreat,
 	cantUse,
 	cardAbilities,
 	characters,
@@ -149,7 +150,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 
 	const P = g.players[me]
 	const turnOk = !g.ended
-	const playable = (i: number) => !cantPlay(g, me, i) && (!head || head.kind === 'manual')
+	const playable = (i: number) => !cantPlay(g, me, i) && (!head || head.kind === 'manual' || (head.kind === 'ask' && !!head.window && card(g.players[me].hand[i]).type === 'Event'))
 
 	const tryDispatch = (it: Intent) => {
 		const e = dispatch(it)
@@ -453,7 +454,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 								<div className="mat-head" data-anchor={`mat-${k}`}>
 									<span className="chip">{pl.name}</span>
 									{k === g.first && <span className="first" title="First player">⚑ first</span>}
-									<span className={`threat ${pl.threat >= 40 ? 'hot' : ''}`} title="Threat">
+									<span className={`threat ${pl.threat >= maxThreat(g) - 10 ? 'hot' : ''}`} title={`Threat (out at ${maxThreat(g)})`}>
 										<Icon k="threat" /> {pl.threat}
 									</span>
 									{pl.out && <span className="out-tag">out: {pl.out}</span>}
@@ -1030,6 +1031,13 @@ function PromptPanel({
 						{who}
 						{head.title}
 					</h3>
+					{head.cards && head.cards.length > 0 && (
+						<div className="hand mini">
+							{head.cards.map((id, k) => (
+								<HandCard key={k} id={id} onClick={() => look(id)} />
+							))}
+						</div>
+					)}
 					<p>
 						<IconText text={head.text} />
 					</p>
@@ -1055,7 +1063,7 @@ function PromptPanel({
 			return (
 				<div className="panel prompt">
 					<h3>{head.title}</h3>
-					<p className="sub">{head.cards.length ? `The top of the encounter deck:` : 'The encounter deck is empty.'}</p>
+					<p className="sub">{head.what ?? (head.cards.length ? `The top of the encounter deck:` : 'The encounter deck is empty.')}</p>
 					<div className="hand mini">
 						{head.cards.map((id, k) => (
 							<HandCard key={k} id={id} onClick={() => look(id)} />
@@ -1063,7 +1071,7 @@ function PromptPanel({
 					</div>
 					<div className="btns">
 						<button className="primary" onClick={() => dispatch({ t: 'peek', bottom: false })}>
-							Leave it on top
+							{head.what ? 'Done' : 'Leave it on top'}
 						</button>
 						{head.mayBottom && head.cards.length > 0 && <button onClick={() => dispatch({ t: 'peek', bottom: true })}>Move it to the bottom</button>}
 					</div>

@@ -27,6 +27,8 @@ export interface Side {
 	text?: string
 	shadow?: string
 	unique?: boolean
+	/** Eye of Sauron icons, counted in a Fortitude test (Mount Doom). */
+	eyes?: number
 }
 export interface CardDef extends Side {
 	id: string
@@ -99,6 +101,18 @@ const FIXES: Record<string, Partial<Side>> = {
 	// The Tower of Cirith Ungol: X [threat] and no quest points printed as 0, a missing word
 	'78f780fd-fcc0-495e-b132-772ce71dbfa9': { threat: 'X', qp: '-' },
 	'66489fc6-7074-4cbb-8a60-37acd641f7a6': { text: data.cards['66489fc6-7074-4cbb-8a60-37acd641f7a6']?.text?.replace('damage to each in the', 'damage to each enemy in the') },
+	// The Black Gate Opens: what the scans of the cards say (X printed as 0, a wrong [defense], Gwaihir's numbers, missing words)
+	'e5b56e5a-3286-4ea6-bbdd-da7e47750125': { threat: 'X' },
+	'c6b0a8d2-32fe-4750-9270-7270cd5f062b': { qp: '-' },
+	'a3a28453-4292-49b3-9b78-fc958310a800': { def: 5 },
+	'5c1973bf-c331-4b8f-8872-4ead564476d3': { will: 3, atk: 3, def: 3, hp: 5, text: 'When Revealed: The first player must choose: either take control of Gwaihir, or spend 1 [fellowship] resource and discard Gwaihir to discard a non-unique enemy in the staging area.' },
+	'48c071bf-b00f-4677-b43f-aa119f736428': { name: 'The Battle of the Morannon', text: 'Dire. When Revealed: Each player searches the encounter deck and discard pile for a different Orc, Troll, or Nazgûl enemy and adds it to the staging area. Shuffle Gwaihir into the encounter deck.' },
+	'd5286130-d03a-49f3-bd70-d40e9320c292': { text: data.cards['d5286130-d03a-49f3-bd70-d40e9320c292']?.text?.replace('Each players assigns', 'Each player assigns') },
+	// Mount Doom: the same
+	'2dc216a5-af92-44e5-b225-9cdc7bf47e73': { threat: 'X' },
+	'cfe25792-3c08-4154-8770-821eee3c9e3f': { threat: 3 },
+	// Dark Knowledge: one line printed twice, and its moment spelled out
+	'51223bd0-ffd1-11df-a976-0801200c9071': { kw: undefined, text: 'Attach to a hero. Attached hero gets -1 [willpower]. Response: After an enemy engaged with you is dealt a shadow card, exhaust Dark Knowledge to look at that shadow card.' },
 	// Cut Off (Journey in the Dark, Nightmare): its shadow effect stands where the text should be
 	'7e9a0e02-59cd-46de-83a8-4b8fe49c7021': {
 		text: 'When Revealed: Either deal 1 damage to each character you control, or progress cannot be placed on the current quest until the end of the round.',
@@ -111,6 +125,9 @@ for (const c of Object.values(data.cards))
 	if (/^The Land of Shadow/.test(c.pack))
 		for (const s of [c, c.B])
 			if (s?.text) s.text = s.text.replace(/The Cross ?roads/g, 'The Cross-roads').replace(/WoodedGlade/g, 'Wooded Glade').replace(/\+1 \[attack\] and 10 engagement cost/, '+1 [attack] and -10 engagement cost')
+/** Mount Doom: the Eye icons in the corner of the encounter cards (the database leaves them out; read from the cards). */
+const EYES: Record<string, number> = { 'Orc-hold': 1, 'Mordor Road': 1, 'Brake of Thorns': 1, 'Ringwraith of Sauron': 2, 'Orc Captain': 2, 'Big Uruk': 1, 'Little Snuffler': 1, '“Wicked Master!”': 3, 'The Lidless Eye': 2, 'Foul Fumes': 2, 'Heavy and Tired': 1 }
+for (const c of Object.values(data.cards)) if (c.set === 'Mount Doom' && c.back === 'encounter' && EYES[c.name]) c.eyes = EYES[c.name]
 /** Keywords printed in the traits line ("Peril. Surge.", "Doomed 1."). */
 function untraited(s: Side) {
 	if (!s.traits || s.type === 'Rules') return

@@ -13,6 +13,8 @@ export interface Ability {
 	/** The effect itself. */
 	body: string
 	limit?: 'phase' | 'round' | 'game'
+	/** "Limit 3 times per phase" (once if it doesn't say). */
+	times?: number
 	/** The original wording. */
 	raw: string
 }
@@ -45,7 +47,7 @@ export const plain = (t?: string) =>
 		.replace(/To Isengard!/g, 'To Isengard.')
 		.trim()
 
-const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Defense|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour|Mire \d+|Phantom)\.\s*/i
+const KW = /^(Sentinel|Ranged|Surge|Doomed \d+|Doomed X|Guarded(?: \([^)]*\))?|Restricted|Archery \d+|Archery X|Indestructible|Peril|Immune to player card effects|Ambush|Toughness \d+|Secrecy \d+|Victory \d+|Prowl \d+|Battle|Siege|Defense|Hide \d+|Sailing|Deep|Underworld \d+|Regenerate \d+|Encounter|Permanent|Unique|Boarding \d+|Region|Steed|Time \d+|Devoted|Assault|Hinder|Toughness X|Valour|Mire \d+|Phantom|Dire)\.\s*/i
 
 /** Keywords printed in the keyword line and at the start of the text. */
 export function keywordsIn(kw?: string, text?: string): string[] {
@@ -198,9 +200,11 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			if (k === 'last gasp') a.timing = 'When this enemy is destroyed'
 			if (k === 'resolution') a.timing = 'When this stage is defeated'
 			if (mk.phase && mk.phase !== 'Valour') a.phase = mk.phase.toLowerCase()
-			const lim = /\(Limit (once|twice|\d+ times?) per (phase|round|game)[^)]*\)\.?/i.exec(a.body)
+			const lim = /\(Limit (once|twice|\d+ times?) per (phase|round|game)[^)]*\)\.?/i.exec(a.body) ?? /(?<=\. )Limit (once|twice|\d+ times?) per (phase|round|game)\.?$/i.exec(a.body)
 			if (lim) {
 				a.limit = lim[2].toLowerCase() as Ability['limit']
+				const times = /twice/i.test(lim[1]) ? 2 : parseInt(lim[1]) || 1
+				if (times > 1) a.times = times
 				a.body = a.body.replace(lim[0], '').trim()
 			}
 			if ((kind === 'response' || kind === 'forced') && !a.timing) a.body = a.body.replace(/^((?:When|After) [^:]+?) \(choose (?:one|1)\):\s*/i, '$1, (choose 1): ')

@@ -66,8 +66,10 @@ const inGlade = (g: Game, i: Game['inst'][number]) => i.zone === 'attached' && !
 const stung = (g: Game, i: Game['inst'][number]) => i.zone === 'play' && Object.values(g.inst).some((a) => a.attachedTo === i.uid && a.zone === 'attached' && /Treat attached hero's text box as blank/i.test(plain(card(a.id).text)))
 /** Retreat from Osgiliath: a player's ally in the staging area: nobody controls it, its text is blank, it is immune to player card effects. */
 export const stray = (g: Game, i: Game['inst'][number]) => i.zone === 'staging' && !i.enc && sideDef(g, i.uid).type === 'Ally'
-export const isBlank = (g: Game, i: Game['inst'][number]) => stray(g, i) || inGlade(g, i) || stung(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
-const youOf = (g: Game, src: number) => g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
+/** Waste of Dagorlad: "While … is the active location, treat the text box of each ally as if it were blank (except for Traits)." */
+const wasted = (g: Game, i: Game['inst'][number]) => i.zone === 'play' && g.active != null && !!g.inst[g.active] && /Ally/.test(sideDef(g, i.uid)?.type ?? '') && /is the active location, treat the (?:printed )?text box of each ally as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
+export const isBlank = (g: Game, i: Game['inst'][number]) => stray(g, i) || wasted(g, i) || inGlade(g, i) || stung(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
+const youOf = (g: Game, src: number) => (about.at?.src === src ? about.at.p : undefined) ?? g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
 
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 	if (t === 'self') return uid === src
@@ -80,7 +82,7 @@ function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
 
 /** What the effect being carried out just touched (set by engine.ts while it works out a number). */
-export const about: { that: number[]; found: string[]; /** Progress just placed. */ placed?: number; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[]; /** The card that has just left play (see `Job.gone`). */ gone?: { mire: number; over: number; threat?: number } } = { that: [], found: [] }
+export const about: { /** "Each player …": the player this card's effect is being carried out for. */ at?: { src: number; p: number }; /** Paid for X. */ x?: number; that: number[]; found: string[]; /** Progress just placed. */ placed?: number; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[]; /** The card that has just left play (see `Job.gone`). */ gone?: { mire: number; over: number; threat?: number } } = { that: [], found: [] }
 export function countOf(g: Game, src: number, c: Count, on = src): number {
 	const i = g.inst[src]
 	const first = g.players[g.first]
@@ -133,8 +135,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.quest != null ? g.inst[g.quest]?.progress ?? 0 : 0
 		case 'questRes':
 			return g.quest != null ? g.inst[g.quest]?.res ?? 0 : 0
+		case 'mostOf':
+			return Math.max(0, ...g.players.map((_, p) => Object.values(g.inst).filter((x) => x.ctl === p && x.zone === 'play' && matches(g, x.uid, c.f, p)).length))
 		case 'x':
-			return xOf(g, src)
+			return about.x != null && src < 0 ? about.x : xOf(g, src)
 		case 'that': {
 			const u = c.of === 'attacker' ? (about.attacker != null && g.inst[about.attacker] ? about.attacker : undefined) : about.that.find((u) => g.inst[u])
 			return u == null ? 0 : c.stat === 'cost' ? n(sideDef(g, u).cost) : c.printed ? n((sideDef(g, u) as unknown as Record<string, number | string | undefined>)[c.stat]) : stat(g, u, c.stat)
@@ -249,6 +253,10 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 				case 'count': {
 					const k = countOf(g, src, x.of) - (x.per ?? 0) * g.players.filter((p) => !p.out).length
 					return x.op === '>=' ? k >= x.n : x.op === '<=' ? k <= x.n : k === x.n
+				}
+				case 'fort': {
+					const failed = (p: number) => g.players[p]?.fortFail === g.round
+					return x.who === 'any' ? g.players.some((_, p) => failed(p)) : failed(x.who === 'defending' ? g.combat?.player ?? youOf(g, src) : youOf(g, src))
 				}
 				case 'hidFail': {
 					const p = x.who === 'defending' ? g.combat?.player ?? youOf(g, src) : youOf(g, src)

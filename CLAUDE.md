@@ -121,6 +121,15 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   The Tower of Cirith Ungol: `ungol` step (`ungol()`); the Ring-bearer under Topmost Chamber = `g.taken` with `guarded` (back unhurt when it leaves play), `watching()` (The Two Watchers' enemy side counts as engaged with
   each player, from the quest card), their damage becomes threat in `attackDamage`, a stage with 0 quest points is over once what blocks it is gone (`settle()`), counts `placed` (`Job.placed`: progress just placed) and
   `hostStat`, `mod` can lower engagement costs (negative X used to be cut off at 0), `attachNamed` also moves a card that is attached elsewhere. Tests: `cirith-ungol.test.ts`.
+  Dire (`isDire()`, `maxThreat()`: out at 99; `raiseThreat()`: player cards lower a threat by 1 a round, `Player.eased`; Valour isn't checked anywhere yet, it needs 80 instead of 40).
+  The Black Gate Opens: `embassy` step (`embassy()`, `g.pairs`; a stage with 0 quest points: `embassyDone()`), it can't be won: `eliminate()` ends it with the rounds held, the first player's reveals in `phaseBody('staging')`, `wasted()`
+  (Waste of Dagorlad, part of `isBlank()`), Beleaguered Hills in `questTotals()`, `noHarm` / `Inst.harmless`, `tuck` / `untuck.first` (Reeking Moat), event `canceled` has the `player`. Tests: `black-gate.test.ts`.
+  Mount Doom: `fort` step (`fort()`; `Side.eyes` = Eye icons, read from the card scans in data.ts `EYES`; `Player.fortFail`, condition `fort`, event `fort`, `moreEyes()`), with an action window: prompt `ask` with `window` (abilities and events
+  work while it's open, `reopen()` asks again with new numbers) and `cards` (shown with the question). `firstQuestTreachery` in `reveal()`, `ownLocation` picks among the prepared locations, the prepared active location's “becomes the active location”
+  effect runs in `startQuestDeck()`, the Ring-bearer comes from the set-aside list in `newGame()`. The Eyes on ALeP's Nightmare cards aren't in `EYES` yet. Tests: `mount-doom.test.ts`.
+  Core Set decks: `payX` (events that cost X: `Job.x`), `Ability.times` (“Limit 3 times per phase”, `limitKey()`), “Put X into play from your hand” is offered like an event (`fromHand()`), `delay` at `'phase'` (Sneak Attack), `lookTop`, `fromDiscard`,
+  `peekShadow`, `them` (paying with the card itself keeps “that enemy”), “choose a player … that player” = `perPlayer` who `that`, `R.about.at` (“each player … he controls” is counted for that player). Tests: `core-decks.test.ts`.
+  Known gap: the checker doesn't read the quoted text of “(Counts as a … attachment with the text: …)”.
   Known misreading: in the older sentence tables of dsl.ts an X nobody defined is read as 1 (`num(…) ?? 1`: “Place X progress”, “Reveal X cards”, “remove X progress”); fixed for “deal X damage”. The checker doesn't see it.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.

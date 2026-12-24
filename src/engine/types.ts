@@ -73,6 +73,8 @@ export interface Inst {
 	captive?: boolean
 	/** "Loses the Phantom keyword for this attack" (Faithless Dead). */
 	solid?: boolean
+	/** "This attack deals no damage." (Gwaihir as a shadow card) */
+	harmless?: boolean
 }
 
 export interface Player {
@@ -98,6 +100,10 @@ export interface Player {
 	played?: string[]
 	/** Failed a Hide test: round and phase. */
 	hidFail?: { round: number; phase: string }
+	/** The round in which he last failed a Fortitude test (Mount Doom). */
+	fortFail?: number
+	/** Dire: how much player cards have reduced his threat in this round (1 at most). */
+	eased?: { round: number; n: number }
 	/** Card list the deck was built from. */
 	heroes: string[]
 }
@@ -139,6 +145,10 @@ export interface Job {
 	gone?: { mire: number; over: number; threat?: number }
 	/** The progress that set it off (Shagrat). */
 	placed?: number
+	/** What was paid for X (events that cost X). */
+	x?: number
+	/** The Fortitude test being made: the heroes in it, the cards discarded for it, their Eyes. */
+	fort?: { who: number[]; cards: string[]; eyes: number }
 	/** Cards discarded by this effect so far ("that hero's threat cost"). */
 	lost?: string[]
 	/** Skip it when its card has left play meanwhile. */
@@ -181,8 +191,8 @@ export type Prompt =
 	| { kind: 'commit'; player: number }
 	| { kind: 'choose'; title: string; text: string; options: number[]; min: number; max: number; player: number; key: string }
 	| { kind: 'choosePlayer'; title: string; text: string; options: number[]; player: number; key: string }
-	| { kind: 'ask'; title: string; text: string; player: number; yes?: string; no?: string; key: string; options?: string[] }
-	| { kind: 'peek'; title: string; player: number; cards: string[]; mayBottom: boolean }
+	| { kind: 'ask'; title: string; text: string; player: number; yes?: string; no?: string; key: string; options?: string[]; /** Cards it's about, shown with it. */ cards?: string[]; /** An action window: abilities and events can be used while it's open. */ window?: boolean }
+	| { kind: 'peek'; title: string; player: number; cards: string[]; mayBottom: boolean; /** What they are, if not the top of the encounter deck. */ what?: string }
 	| { kind: 'manual'; title: string; text: string; player: number; src?: string }
 	| { kind: 'travel'; options: number[] }
 	| { kind: 'optEngage'; player: number; options: number[] }
@@ -221,6 +231,10 @@ export interface Game {
 	binned?: string[]
 	/** Round in which the first treachery was revealed. */
 	firstTreachery?: number
+	/** The same, counting only those revealed in the quest phase (The Land of Mordor, The Last Gasp). */
+	firstQuestTreachery?: number
+	/** Embassy from The Dark Tower: the pairs still to choose about. */
+	pairs?: { id: string; owner: number; enc: string }[]
 	/** Matches found by the last riddle answered. */
 	lastRiddle?: number
 	/** Cards the player just discarded from his hand (for "the cards he discarded"). */

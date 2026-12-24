@@ -49,11 +49,13 @@ export type Ev =
 	| { k: 'shadowWizard'; uid: number; id: string; player: number }
 	/** A Hide test was made. */
 	| { k: 'hide'; player: number; ok: boolean }
+	/** A Fortitude test was made (Mount Doom). */
+	| { k: 'fort'; player: number; ok: boolean }
 	/** A [baggins] resource was spent or discarded (one event each). */
 	| { k: 'baggins' }
 	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean }
 	/** A "When Revealed" effect (or a shadow effect) was cancelled. */
-	| { k: 'canceled'; id: string; shadow?: boolean }
+	| { k: 'canceled'; id: string; shadow?: boolean; /** Who cancelled it. */ player?: number }
 	| { k: 'victory'; uid: number }
 	/** About to resolve: a "When Revealed" effect / a shadow effect (for cancels). */
 	| { k: 'wr'; id: string; uid?: number; player: number }
@@ -206,6 +208,9 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is added to the victory display$/, (m) => [{ k: 'victory', who: W(m[1]) }]],
 	[/^(.+?) (?:readies|is readied)$/, (m) => [{ k: 'ready', who: W(m[1]) }]],
 	[/^(.+?) (?:exhausts|is exhausted)$/, (m) => [{ k: 'exhaust', who: W(m[1]) }]],
+	[/^(a player|you|the first player) (fails|passes|fail|pass) a fortitude test$/, (m) => [{ k: 'fort', p: playerOf(m[1]), ok: /^pass/.test(m[2]) }]],
+	// The Mouth of Sauron
+	[/^a player cancels a 'when revealed' effect$/, () => [{ k: 'canceled', who: 'any' }]],
 	[/^an encounter card effect is cancel+ed$/, () => [{ k: 'canceled', anyFx: true }]],
 	[/^(?:the |a )?'when revealed' effects?(?: of (a|an) (treachery|enemy|location))? is cancel+ed$/, (m) => [{ k: 'canceled', who: m[2] ? ({ type: m[2] } as Filter) : 'any' }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat from the doomed keyword$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]), doomed: true }]],
@@ -334,6 +339,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return !x.quest || ev.uid === L.quest()
 		case 'damaged':
 			return (!x.undefended || !!ev.undefended) && (!x.full || !!ev.full) && (x.n === undefined || ((ev.was ?? 0) < x.n && (ev.now ?? 0) >= x.n))
+		case 'fort':
 		case 'hide':
 			return x.ok === undefined || x.ok === ev.ok
 		case 'shadowDealt':

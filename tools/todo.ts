@@ -80,7 +80,7 @@ const RULES: Omit<Rule, 'id'>[] = [
 const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 
 // ───────── what the engine already does ─────────
-const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault)$/i
+const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
@@ -194,6 +194,16 @@ for (const re of [
 	/^the players cannot travel here unless there is at least \d+ progress on stage \d\w?\.?$/i,
 	/^cancel the damage and raise the defending player's threat by x instead\. x is the amount of damage just canceled\.?$/i,
 	/^you cannot lose control of the first player token\.?$/i,
+	// The Black Gate Opens: phaseBody('staging'), eliminate(), questTotals(), isBlank() in rules.ts
+	/^during the staging step, the first player does not reveal an encounter card as normal\.?$/i,
+	/^instead, he reveals 1 encounter card for each resource on the black gate\.?$/i,
+	/^while ~ is the active location, reduce the total \[threat\] in the staging area by X, where X is the total \[threat\] of each engaged enemy\.?$/i,
+	/^while ~ is the active location, treat the (?:printed )?text box of each ally as if it were blank \(except for traits\)\.?$/i,
+	// Mount Doom: reveal(), fort() / moreEyes(), sysJob('refresh')
+	/^the first treachery revealed each quest phase is immune to player card effects and gains surge\.?$/i,
+	/^(?:while ~ is in the staging area, )?add \(S+\) to each fortitude test\.?$/i,
+	/^put him into play engaged with the first player\. then, choose an encounter card discarded for this test and ignore its \(s\) icons\.?$/i,
+	/^players do not raise their threat at the end of the refresh phase\.?$/i,
 	// Shelob's Lair: allyFull(), dealDamage(), checkDeaths(), stageBlocked(), nextPhase(), canPayTravel()
 	/^each player cannot play, or put into play, more than \d+ ally each round\.?$/i,
 	/^while shelob has at least 1 resource on her, she gains: "forced: when shelob is dealt any amount of damage, cancel that damage/i,

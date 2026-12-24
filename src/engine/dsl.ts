@@ -52,6 +52,10 @@ export interface Filter {
 	poisoned?: boolean
 	/** Unconscious (true) / not unconscious (false). */
 	ko?: boolean
+	/** Enemies: not engaged with you (in the staging area, or with another player). */
+	apart?: boolean
+	/** Attached to the same card as this one ("each attachment on it"). */
+	onHost?: boolean
 }
 export type Attr = 'type' | 'cost' | 'sphere' | 'title' | 'trait'
 export type Ref =
@@ -234,6 +238,7 @@ export type Step =
 	| { s: 'move'; what: 'res' | 'damage' | 'progress'; from: Ref; to: Ref; n: Amt }
 	| { s: 'activate'; to: Ref; /** An active location already there stays: there are now 2. */ second?: boolean }
 	/** "At the end of the quest phase, …": these steps wait for the end of that phase. */
+	/** `at: 'phase'`: the phase it is now. */
 	| { s: 'delay'; at: string; steps: Step[] }
 	/** "Treat its printed text box as if it were blank until the end of the round." */
 	| { s: 'blank'; to: Ref; till?: 'combat' }
@@ -303,8 +308,8 @@ export type Step =
 	/** "Attach An Evil Wound to the Ring-bearer." (a card already in play or set aside) */
 	| { s: 'attachNamed'; name: string; to: Ref }
 	/** "reduce the Ring-bearer's [willpower], [attack], and [defense] to 0 until the end of the round" */
-	| { s: 'zero'; to: Ref; stats: Stat[] }
-	| { s: 'untuck' }
+	| { s: 'zero'; to: Ref; stats: Stat[]; until?: 'phase' }
+	| { s: 'untuck'; /** …engaged with the first player. */ first?: boolean }
 	/** The Council of Elrond: 4 faceup cards; the first player plays 1 for free, 1 goes to hand, 1 is discarded, 1 is shuffled in. */
 	| { s: 'council' }
 	/** "reveals cards from the encounter deck until there is at least X [threat] in the staging area" */
@@ -347,6 +352,25 @@ export type Step =
 	/** The Tower of Cirith Ungol (engine.ts `ungol()`): the Ring-bearer under Topmost Chamber, the enemy just discarded and its copy, The Two Watchers' other side, the attack turned on another enemy, the whole hand discarded. */
 	| { s: 'ungol'; do: 'chamber' | 'copy' | 'flip' | 'turn' | 'hand' }
 
+	/** A Fortitude test (engine.ts `fort()`): `cards` more encounter cards, `ring` more Eyes if The One Ring is exhausted. */
+	| { s: 'fort'; cards?: number; ring?: number; pass?: Step[]; fail?: Step[] }
+	/** Embassy from The Dark Tower: 4 player cards paired with 4 encounter cards (engine.ts `embassy()`). */
+	| { s: 'embassy' }
+	/** The cards being spoken of (again). */
+	| { s: 'them'; uids: number[] }
+	/** "This attack deals no damage." */
+	| { s: 'noHarm' }
+	/** An event that costs X: say how much and pay it. */
+	| { s: 'payX' }
+	/** Look at the top N cards of a player's deck: 1 to its owner's hand, the rest back on top in any order. */
+	| { s: 'lookTop'; n: Amt }
+	/** The topmost card like this in any player's discard pile goes to his hand. */
+	| { s: 'fromDiscard'; f: Filter }
+	/** Look at the shadow card that enemy was just dealt. */
+	| { s: 'peekShadow' }
+	/** "Put X into play from your hand": offered while it is in your hand (engine.ts `collect()`). */
+	| { s: 'putSelf' }
+
 export interface Ctx {
 	/** The card's name (its own references become "this"). */
 	name: string
@@ -368,7 +392,7 @@ const STAT: Record<string, Stat> = { willpower: 'will', attack: 'atk', defense: 
 
 /** "each exhausted character you control" → Filter. */
 export function filterOf(t: string, ctx: Ctx): Filter | null {
-	let s = t.trim().toLowerCase()
+	let s = t.trim().toLowerCase().replace(/\b(ally|enemy|hero|character|location) card\b/g, '$1')
 	const f: Filter = {}
 	const strip = (re: RegExp, set: () => void) => {
 		if (re.test(s)) {
@@ -603,7 +627,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	// resources
 	[/^add (\w+) resources? to (.+?)(?:'s|') resource pool$/i, (m, c) => {
 		const who = m[2].trim()
-		const to = /^(his|her|its|this hero|that hero)$/i.test(who) ? { r: 'self' as const } : /^(the )?attached hero$/i.test(who) ? { r: 'attached' as const } : /^(a|1) hero$/i.test(who) ? { r: 'choose' as const, f: { type: 'hero' as const }, n: 1 } : /^each hero$/i.test(who) ? { r: 'each' as const, f: { type: 'hero' as const, ctl: 'you' as const } } : refOf(who, c)
+		const to = /^(his|her|its|this hero)$/i.test(who) ? { r: 'self' as const } : /^that hero$/i.test(who) ? { r: 'that' as const } : /^(the )?attached hero$/i.test(who) ? { r: 'attached' as const } : /^(a|1) hero$/i.test(who) ? { r: 'choose' as const, f: { type: 'hero' as const }, n: 1 } : /^each hero$/i.test(who) ? { r: 'each' as const, f: { type: 'hero' as const, ctl: 'you' as const } } : refOf(who, c)
 		return to ? { s: 'resource', to, n: num(m[1]) ?? 1 } : null
 	}],
 	// damage
@@ -797,7 +821,8 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 
 /** A whole effect → steps; sentences it can't read become manual steps (in order). */
 export function parseEffect(text: string, ctx: Ctx): Step[] {
-	let t = text
+	// "After Gandalf enters play, (choose 1): …"
+	let t = text.replace(/^,\s*/, '')
 	// "Forced: After a player …, he deals 1 damage …": that player
 	t = t.replace(/^he (?=deals|discards|raises|must|exhausts|readies)/i, 'That player ')
 	// "X is the number of players …"
@@ -885,6 +910,8 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 			continue
 		}
 		let st = instead(s, ctx) ?? parseSentence(s, ctx)
+		// "choose a player. Each character controlled by that player …": his, not yours
+		if (st && /\bthat player\b/i.test(s) && out.some((x) => x.s === 'pickPlayer') && /"ctl":"you"/.test(JSON.stringify(st))) st = [{ s: 'perPlayer', who: 'that', steps: st }]
 		// "the first player makes a burgle attempt." (a lower-case start), "Exhaust Bilbo Baggins and spend 1 [baggins] resource." (a Travel cost)
 		if (!st && /^[a-z]/.test(s)) st = parseSentence(s[0].toUpperCase() + s.slice(1), ctx)
 		if (!st && /^(?:Exhaust|Spend|Pay|Discard) /.test(s)) st = readCost(s.replace(/\.$/, ''), ctx.name)
@@ -922,6 +949,84 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
 	}
+	// Mount Doom: Fortitude tests
+	const fort = () => flat(out).filter((x) => x.s === 'fort').pop() as Extract<Step, { s: 'fort' }> | undefined
+	if ((m = /^(?:(Each player|The first player) )?makes? a Fortitude test(?: to travel here)?\.?$/i.exec(s))) {
+		const t: Step = { s: 'fort' }
+		return m[1] ? [{ s: 'perPlayer', who: /^each/i.test(m[1]) ? 'each' : 'first', steps: [t] }] : [t]
+	}
+	if ((m = /^If (?:(?:you fail|he fails|a player fails|the first player fails) this test|this test is unsuccessful), (.+?)\.?$/i.exec(s)) && fort()) {
+		const t = m[1]
+		const st: Step[] | null = /^the Ring-bearer claims The One Ring(?: for himself)? and the players lose the game$/i.test(t) ? [{ s: 'end', win: false }]
+			: /^no more than \d+ progress can be placed here this round$/i.test(t) ? [{ s: 'lasting', to: { r: 'self' }, eff: [{ e: 'cap', n: { base: Number(/\d+/.exec(t)![0]) } }], until: 'round' }]
+			: /^he discards cards from the top of the encounter deck until an enemy is discarded and puts that enemy into play engaged with him$/i.test(t) ? [{ s: 'until', f: { type: 'enemy' }, n: 1 }, { s: 'found', to: 'engaged' }]
+			: parseSentence(t.replace(/^he raises his /i, 'raise your ').replace(/^./, (c) => c.toUpperCase()), ctx)
+		if (!st || st.some((x) => x.s === 'manual')) return null
+		fort()!.fail = st
+		return []
+	}
+	if ((m = /^If (?:a player passes this test|the test is successful), (.+?)\.?$/i.exec(s)) && fort()) {
+		const st: Step[] | null = /^he places a resource here$/i.test(m[1]) ? [{ s: 'token', what: 'res', to: { r: 'self' }, n: 1 }] : /the players win the game$/i.test(m[1]) ? [{ s: 'end', win: true }] : null
+		if (!st) return null
+		fort()!.pass = st
+		return []
+	}
+	if (/^Discard 1 extra encounter card for each player\.?$/i.test(s) && fort()) return (fort()!.cards = ctx.players), []
+	if ((m = /^If The One Ring is exhausted, add \((S+)\) to the test\.?$/i.exec(s)) && fort()) return (fort()!.ring = m[1].length), []
+	if ((m = /^At the end of the quest phase, if the number of resources here is equal to or greater than the number of players, advance to stage (\d)A?\.?$/i.exec(s)))
+		return [{ s: 'delay', at: 'quest', steps: [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'res' }, op: '>=', n: 0, per: 1 } }], then: [{ s: 'advance', n: Number(m[1]) }] }] }]
+	if ((m = /^Shuffle the encounter discard pile into the encounter deck and travel to (.+?)\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'shuffleDiscardIn' }, { s: 'addNamed', name: m[1], to: 'active' }]
+	if (/^each player assigns X damage among characters he controls, where X is the tens digit of his threat(?: dial)?\.?$/i.test(s))
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'assign', n: { base: 0, mul: 1, of: { o: 'yourTens' } }, f: { type: 'character', ctl: 'you' } }] }]
+	if ((m = /^(.+?) engages that player and makes an immediate attack\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'engage', to: { r: 'self' }, who: 'that' }, { s: 'immediateAttack', to: { r: 'self' }, who: 'that' }]
+	if ((m = /^If (.+?) is not in play, search the encounter deck and discard pile for (.+?) and put (?:him|her|it) into play engaged with the first player\.?$/i.exec(s)) && m[1] === m[2] && isCardName(m[1]))
+		return [{ s: 'when', cond: [{ x: { c: 'zone', t: { type: 'card', name: m[1] }, z: 'play' }, not: true }], then: [{ s: 'perPlayer', who: 'first', steps: [{ s: 'fetchEnc', f: { type: 'enemy', name: m[1] }, discardToo: true, to: 'engaged', must: true }] }] }]
+	// Heavy and Tired
+	if (/^exhaust attached hero and discard each non-objective attachment on it\.?$/i.test(s)) return [{ s: 'exhaust', to: { r: 'attached' } }, { s: 'discard', to: { r: 'each', f: { type: 'attachment', nonObjective: true, onHost: true } } }]
+	// "(+3 [attack] instead if it is The Mouth of Sauron)", "(+2 [attack] instead if you failed a Fortitude test this round)"
+	if (ctx.shadow && (m = /^Attacking enemy gets \+(\d+) \[attack\] \(\+(\d+) \[attack\] instead if (?:it is (.+?)|(you failed a Fortitude test this round))\.?\)\.?$/i.exec(s)) && (m[4] || isCardName(m[3]))) {
+		const up = (k: string): Step[] => [{ s: 'mod', to: { r: 'attacker' }, stat: 'atk', n: Number(k), until: 'phase' }]
+		return [{ s: 'when', cond: [{ x: m[4] ? { c: 'fort', who: 'defending' } : { c: 'fighter', who: 'attacker', f: { type: 'card', name: m[3] } } }], then: up(m[2]), else: up(m[1]) }]
+	}
+	if (ctx.shadow && /^If you failed a Fortitude test this round, this attack is considered undefended\.?$/i.test(s)) return [{ s: 'when', cond: [{ x: { c: 'fort', who: 'defending' } }], then: [{ s: 'setUndefended' }] }]
+	if (ctx.shadow && (m = /^If (?:the )?attacking enemy is (.+?), (?:she|he|it) makes an additional attack after this one\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'when', cond: [{ x: { c: 'fighter', who: 'attacker', f: { type: 'card', name: m[1] } } }], then: [{ s: 'extraAttack' }] }]
+	// (stageBlocked() keeps to it)
+	if (/^This stage cannot be defeated unless .+ is the active location\.?$/i.test(s)) return []
+	// The Black Gate Opens
+	if (/^In player order, each player places the top card of his deck faceup in front of him until there are a total of 4 faceup player cards between the players\.?$/i.test(s)) return [{ s: 'embassy' }]
+	if (out.some((x) => x.s === 'embassy') && /^(?:Place the top 4 cards of the encounter deck faceup|Starting with the highest cost player card, pair each|For each pair, the first player must choose)/i.test(s)) return []
+	if ((m = /^Each player searches the encounter deck and discard pile for a different ([^.]+?) enemy and adds it to the staging area\.?$/i.exec(s))) {
+		const ts = m[1].split(/,? or |, /).map((x) => x.trim())
+		if (ts.length > 1) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'fetchEnc', f: { type: 'enemy', trait: ts.join('|') }, discardToo: true, to: 'staging', differ: true }] }]
+	}
+	if ((m = /^Shuffle ([A-Z][\w'-]+) into the encounter deck\.?$/.exec(s)) && isCardName(m[1])) return [{ s: 'shuffleAside', name: m[1] }]
+	if (/^(?:This stage cannot be defeated|Each round the players survive gives the Ring-bearer more time to fulfill the quest to Mount Doom)\.?$/i.test(s)) return []
+	if (/^Then, he puts that enemy into play engaged with him\.?$/i.test(s) && flat(out).some((x) => x.s === 'until')) return [{ s: 'perPlayer', who: 'first', steps: [{ s: 'found', to: 'engaged' }] }]
+	if ((m = /^choose a non-unique, non-(\S+) enemy in the staging area and place it facedown under (.+?)\.?$/i.exec(s)) && m[2] === ctx.name) return [{ s: 'tuck', f: { type: 'enemy', common: true, nonTrait: m[1], zone: 'staging' } }]
+	if (/^put each enemy under it into play engaged with the first player\.?$/i.test(s)) return [{ s: 'untuck', first: true }]
+	if ((m = /^The first player must choose: either take control of (.+?), or spend (\d+) \[(\w+)\] resources? and discard \1 to discard a non-unique enemy in the staging area\.?$/i.exec(s)) && m[1] === ctx.name)
+		return [{ s: 'perPlayer', who: 'first', steps: [{ s: 'options', labels: [`take control of ${m[1]}`, `spend ${m[2]} [${m[3]}] resource and discard ${m[1]}: discard a non-unique enemy in the staging area`], opts: [[{ s: 'takeControl', to: { r: 'self' } }], [{ s: 'pay', n: Number(m[2]), sphere: m[3][0].toUpperCase() + m[3].slice(1) }, { s: 'discard', to: { r: 'self' } }, { s: 'discard', to: { r: 'choose', f: { type: 'enemy', common: true, zone: 'staging' }, n: 1 } }]] }] }]
+	if (/^This attack deals no damage\.?$/i.test(s) && ctx.shadow) return [{ s: 'noHarm' }]
+	// "Choose a non-unique enemy in the staging area. Engage it and deal it a shadow card.": the chosen one, not the attacker
+	if (ctx.shadow && /^Engage it and deal it a shadow card\.?$/i.test(s) && out[out.length - 1]?.s === 'pick') return [{ s: 'engage', to: { r: 'that' }, who: 'you' }, { s: 'extraShadow', to: { r: 'that' } }]
+	// Core Set
+	if (/^add 1 resource to his resource pool for each point of damage he just suffered\.?$/i.test(s)) return [{ s: 'token', what: 'res', to: { r: 'self' }, n: { base: 0, mul: 1, of: { o: 'placed' } } }]
+	if ((m = /^put (.+?) into play from your hand\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'putSelf' }]
+	if (/^choose an enemy(?: card)? in the staging area or (?:currently )?engaged with another player\.?$/i.test(s)) return [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 } }]
+	if (/^that card's controller draws (\d+) cards?\.?$/i.test(s)) return [{ s: 'draw', who: 'that', n: Number(/\d+/.exec(s)![0]) }]
+	if ((m = /^All (\w+) characters also get (.+) until the end of the (phase|round)\.?$/i.exec(s))) return parseSentence(`Until the end of the ${m[3]}, each ${m[1]} character gets ${m[2]}`, ctx)
+	if (/^Ready all characters? cards in play\.?$/i.test(s)) return [{ s: 'ready', to: { r: 'each', f: { type: 'character' } } }]
+	if ((m = /^At the end of the phase, if that (?:ally|character|card) is still in play, (?:(return it to (?:your|its owner's) hand)|discard it(?: from play)?)\.?$/i.exec(s))) return [{ s: 'delay', at: 'phase', steps: [{ s: m[1] ? 'toHand' : 'discard', to: { r: 'that' } }] }]
+	if (/^You may move that card to the bottom of the deck\.?$/i.test(s) && out[out.length - 1]?.s === 'peekEnc') return ((out[out.length - 1] as { mayBottom: boolean }).mayBottom = true), []
+	if ((m = /^Heal up to (\d+) damage (?:on|from) (?:any )?(?:1|a|an|one) (hero|character|ally)\.?$/i.exec(s))) return [{ s: 'heal', to: { r: 'choose', f: { type: m[2].toLowerCase() as 'hero' }, n: 1 }, n: Number(m[1]) }]
+	if ((m = /^return the topmost (attachment|event|ally) in any player's discard pile to his hand\.?$/i.exec(s))) return [{ s: 'fromDiscard', f: { type: m[1].toLowerCase() as 'event' } }]
+	if (/^Until the end of the phase, that (?:enemy|location|card) does not contribute its \[threat\](?: (?:to|towards) the total \[threat\] in the staging area)?\.?$/i.test(s)) return [{ s: 'zero', to: { r: 'that' }, stats: ['threat'], until: 'phase' }]
+	if ((m = /^Look at the top (X|\d+) cards of any player's deck, add 1 of those cards to its owner's hand, and return the rest to the top of the deck in any order\.?$/i.exec(s))) return [{ s: 'lookTop', n: m[1] === 'X' ? { base: 0, mul: 1, of: { o: 'x' } } : Number(m[1]) }]
+	if ((m = /^Give attached (?:hero|character) \+(\d+) \[(\w+)\] or \+(\d+) \[(\w+)\] until the end of the (phase|round)\.?$/i.exec(s))) {
+		const one = (k: string, w: string): Step[] => [{ s: 'mod', to: { r: 'attached' }, stat: STAT[w.toLowerCase()], n: Number(k), until: m![5].toLowerCase() as 'phase' }]
+		return [{ s: 'options', labels: [`+${m[1]} [${m[2]}]`, `+${m[3]} [${m[4]}]`], opts: [one(m[1], m[2]), one(m[3], m[4])] }]
+	}
+	if (/^look at that shadow card\.?$/i.test(s)) return [{ s: 'peekShadow' }]
 	// The Tower of Cirith Ungol
 	const ungol = (x: string) => flat(out).some((y) => y.s === 'ungol' && y.do === x)
 	if (/^The first player loses control of the Ring-bearer, places it faceup under Topmost Chamber as a guarded objective\.?$/i.test(s)) return [{ s: 'ungol', do: 'chamber' }]
@@ -965,7 +1070,7 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	}
 	if ((m = /^If this attack damages a hero, attach (.+?) to that hero\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'after', kill: 'damage', then: [{ s: 'attachSelf', to: { r: 'that' }, limit: true, struck: true }] }]
 	if (/^Until the end of the phase, add 1 to the total \[threat\] in the staging area for each ally in your discard pile\.?$/i.test(s)) return [{ s: 'stagingThreat', n: { base: 0, mul: 1, of: { o: 'discardAllies' } } }]
-	if (/^Until the end of the round, treat the printed text box of each damaged character as if it were blank,? except for Traits\.?$/i.test(s)) return [{ s: 'blank', to: { r: 'each', f: { type: 'character', damaged: true } } }]
+	if (/^Until the end of the round, treat the (?:printed )?text box of each damaged character as if it were blank(?:,? except for Traits| \(except for Traits\))?\.?$/i.test(s)) return [{ s: 'blank', to: { r: 'each', f: { type: 'character', damaged: true } } }]
 	if ((m = /^If (.+?) is in play, engage (.+?) and deal it a shadow card\.?$/i.exec(s)) && ctx.shadow && isCardName(m[1]) && m[2] === ctx.name) return [{ s: 'when', cond: [{ x: { c: 'zone', t: { type: 'card', name: m[1] }, z: 'play' } }], then: [{ s: 'pelennor', do: 'orc' }] }]
 	if ((m = /^(.+?) makes an immediate attack against each player, in turn order(?: to travel here)?\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'immediateAttack', to: { r: 'named', name: m[1] }, who: 'each', at: true }]
 	if ((m = /^place (\d+) resources? on (.+?) \(Limit (\d+) resources\.?\)\.?$/i.exec(s)) && m[2] === ctx.name) return [{ s: 'token', what: 'res', to: { r: 'self' }, n: Number(m[1]), max: Number(m[3]) }]
@@ -999,7 +1104,7 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	if (/^discard all cards in each player's hand and advance to stage 2A\.?$/i.test(s)) return [{ s: 'grey', do: 'hands' }, { s: 'advance', n: 2 }]
 	if (/^each player must choose: either raise your threat by 1, or you cannot play cards this phase\.?$/i.test(s))
 		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'options', labels: ['raise your threat by 1', 'you cannot play cards this phase'], opts: [[{ s: 'threat', who: 'you', n: 1 }], [{ s: 'grey', do: 'noPlay' }]] }] }]
-	if (/^Each player searches the encounter deck for a different location and adds it to the staging area\.?$/i.test(s)) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'fetchEnc', f: { type: 'location' }, discardToo: false, to: 'staging', differ: true }] }]
+	if (/^Each player searches the encounter deck for a different location and adds it to the staging area\.?$/i.test(s)) return [{ s: 'ownLocation' }]
 	if (/^Add The Stone of Erech and Army of the Dead \(enemy side faceup\) to the staging area\.?$/i.test(s)) return ['Stone of Erech', 'Army of the Dead'].map((name) => ({ s: 'addNamed', name, to: 'staging' }) as Step)
 	if (/^Each player may raise his threat by 3 to detach Overcome by Fear from his threat dial and set it aside, out of play\.?$/i.test(s))
 		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'cards', f: { type: 'card', name: 'Overcome by Fear', ctl: 'you' } }, op: '>=', n: 1 } }], then: [{ s: 'if', cond: '__may:raise your threat by 3 to set Overcome by Fear aside, out of play', then: [{ s: 'threat', who: 'you', n: 3 }, { s: 'grey', do: 'calm' }] }] }] }]
@@ -1201,7 +1306,7 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	if ((m = /^shuffle an? (.+?) enemy from the (?:encounter )?discard pile into the encounter deck,? if able\.?$/i.exec(s))) return [{ s: 'reshuffle', f: { type: 'enemy', trait: m[1] } }]
 	if (/^If another location is currently active, return it to the staging area\.?$/i.test(s)) return []
 	if ((m = /^each player engaged with an? (.+?) enemy may ready a hero he controls\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'cards', f: { type: 'enemy', trait: m[1], zone: 'engaged', ctl: 'you' } }, op: '>=', n: 1 } }], then: [{ s: 'ready', to: { r: 'choose', f: { type: 'hero', ctl: 'you' }, n: 1 } }] }] }]
-	if (/^After this attack, (?:the )?attacking enemy engages the next player then makes an immediate attack\.?$/i.test(s)) return [{ s: 'after', then: [{ s: 'engageNext' }] }]
+	if (/^After this attack, (?:the )?attacking enemy engages the next player then makes an (?:immediate )?attack\.?$/i.test(s)) return [{ s: 'after', then: [{ s: 'engageNext' }] }]
 	if ((m = /^Search the encounter deck and discard pile for an? (.+?) enemy\.?$/i.exec(s))) return [{ s: 'note', text: `__piercing:${m[1]}` }]
 	if ((m = /^Either add it to the staging area or put it into play engaged with the first player\.?$/i.exec(s))) {
 		const p = out[out.length - 1]

@@ -46,6 +46,7 @@ function at(stage: number, n = 1, tame = false, sc = 'Q0B.10'): Game {
 	g.stage = stage
 	g.active = null
 	g.phase = 'travel'
+	for (const p of g.players) p.hand = [] // (Valiant Sacrifice would be offered)
 	g.encDiscard = []
 	g.encounter = Array(12).fill(id('Creeping Marshes'))
 	const him = Object.values(g.inst).find((i) => card(i.id).name === 'Gollum')!

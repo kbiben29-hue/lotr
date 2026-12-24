@@ -51,6 +51,8 @@ export type Count =
 	/** This stat of the card it is attached to. */
 	| { o: 'hostStat'; stat: StatKey }
 	| { o: 'attacking'; trait: string }
+	/** Cards like this of the player who controls the most of them. */
+	| { o: 'mostOf'; f: Filter }
 export type Target = 'self' | 'attached' | 'active' | 'quest' | 'stage' | Filter
 export type Act =
 	/** 'readyCard': only by player card effects (the refresh phase still readies it). */
@@ -62,6 +64,8 @@ export type Act =
 	| 'tireQuest' | 'tireDefend' | 'tireAttack' | 'refresh' | 'check'
 	/** Players. */
 	| 'gate'
+	/** Play an ally / have one enter play at all; cancel "When Revealed" effects. */
+	| 'playAlly' | 'enterAlly' | 'cancelWr'
 	| 'draw' | 'lowerThreat' | 'travelAny' | 'optEngageAny' | 'events' | 'gain' | 'noTravel'
 export type Eff =
 	| { e: 'stat'; stat: StatKey; n: Amount }
@@ -100,6 +104,8 @@ export type Cond =
 	| { c: 'threat'; who: 'you' | 'any' | 'first' | 'defending'; op: '>=' | '<='; n: number }
 	/** "you have failed a Hide test this round" */
 	| { c: 'hidFail'; who: 'you' | 'defending'; when: 'phase' | 'round' }
+	/** "a player has failed a Fortitude test this round" */
+	| { c: 'fort'; who: 'you' | 'any' | 'defending' }
 	| { c: 'kw'; t: Target; kw: string }
 	| { c: 'noActive' }
 	/** A player isn't engaged with any enemy. */
@@ -181,6 +187,8 @@ export function target(s0: string): Target | null {
 export function count(s0: string): Count | null {
 	const s = s0.trim().replace(/\.$/, '').replace(/^the number of /i, '')
 	if (/^players?(?: in the game)?$/i.test(s)) return { o: 'players' }
+	const mostOf = /^(ally|allies|characters?|heroe?s?) controlled by the player (?:who controls|with) the most (?:allies|characters|heroes)$/i.exec(s)
+	if (mostOf) return { o: 'mostOf', f: { type: /^a/i.test(mostOf[1]) ? 'ally' : /^h/i.test(mostOf[1]) ? 'hero' : 'character' } }
 	if (/^(?:the )?stage number of the (?:main|current) quest$/i.test(s)) return { o: 'stage' }
 	if (/^(?:the )?\[threat\] of the active location$/i.test(s)) return { o: 'activeThreat' }
 	if (/^damage(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeDamage' }
@@ -208,14 +216,14 @@ export function count(s0: string): Count | null {
 	if (/^(?:the )?events? discarded by (?:this|~) effect$/i.test(s)) return { o: 'binnedEvents' }
 	if (/^cards? in the first player's hand$/i.test(s)) return { o: 'firstHand' }
 	if (/^victory points? in the victory display$/i.test(s)) return { o: 'vp' }
-	if (/^the tens digit of (your|the engaged player's) threat$/i.test(s)) return { o: 'yourTens' }
+	if (/^the tens digit of (your|the engaged player's) threat(?: dial)?$/i.test(s)) return { o: 'yourTens' }
 	if (/^the threat of the player with the highest threat$/i.test(s)) return { o: 'topThreat' }
 	const high = /^players? with threat (\d+) or higher$/i.exec(s)
 	if (high) return { o: 'highThreat', n: Number(high[1]) }
 	if (/^the pursuit value$/i.test(s)) return { o: 'pursuit' }
 	if (/^the tens digit of the pursuit value$/i.test(s)) return { o: 'pursuitTens' }
 	if (/^the discarded card's cost$/i.test(s)) return { o: 'binnedCost' }
-	if (/^the tens digit of the first player's threat$/i.test(s)) return { o: 'firstTens' }
+	if (/^the tens digit of the first player's threat(?: dial)?$/i.test(s)) return { o: 'firstTens' }
 	if (/^that hero's threat cost$/i.test(s)) return { o: 'lost' }
 	if (/^the cost of the discarded card$/i.test(s)) return { o: 'binnedCost' }
 	const own = /^(that (?:enemy|location|character|ally|hero)|(?:the )?attacking enemy|the (?:enemy|location|character)|the discarded (?:card|enemy|location|ally)|that card|the revealed card)'s (?:printed )?(\[\w+\]|(?:resource )?cost|engagement cost|hit points|quest points)(?: strength)?$/i.exec(s)
@@ -307,6 +315,8 @@ export function condition(s0: string): C[] | null {
 	}
 	if (/^any player is not engaged with an enemy$/i.test(s)) return [{ x: { c: 'idle' } }]
 	if (/^the encounter deck did not place at least 1 progress on this stage as the result of questing$/i.test(s)) return [{ x: { c: 'sieged' }, not: true }]
+	const ft = /^(a player has|you have|you|the defending player has) failed a Fortitude test (?:this|~) round$/i.exec(s)
+	if (ft) return [{ x: { c: 'fort', who: /^a /i.test(ft[1]) ? 'any' : /defending/i.test(ft[1]) ? 'defending' : 'you' } }]
 	const hf = /^(you have|the defending player|you) (?:has )?failed a Hide test (?:this|~) (phase|round)$/i.exec(s)
 	if (hf) return [{ x: { c: 'hidFail', who: /defending/i.test(hf[1]) ? 'defending' : 'you', when: hf[2].toLowerCase() as 'phase' } }]
 	if (/^the first player controls the ring-bearer$/i.test(s)) return [{ x: { c: 'count', of: { o: 'cards', f: { type: 'character', trait: 'Ring-bearer', first: true } }, op: '>=', n: 1 } }]
@@ -535,6 +545,7 @@ const PLAYER_ACTS: [RegExp, Act][] = [
 	[/^draw cards(?: (?:from|by|through) (?:player )?card effects)?$/, 'draw'],
 	[/^(?:reduce|lower) (?:their|his|your) threat$/, 'lowerThreat'],
 	[/^travel$/, 'travelAny'],
+	[/^play allies$/, 'playAlly'],
 	[/^optionally engage enemies$/, 'optEngageAny'],
 	[/^play events?(?: cards)?$/, 'events'],
 	[/^gain resources(?: from (?:player )?card effects)?$/, 'gain'],
@@ -587,7 +598,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 		for (let i = t.indexOf(', '); i > 0; i = t.indexOf(', ', i + 2)) {
 			const c = condition(t.slice(m[0].length, i))
 			if (!c) continue
-			const rest = t.slice(i + 2)
+			const rest = /^(?:while|if|as long as) attached (hero|character|ally) /i.test(t) ? t.slice(i + 2).replace(/^(?:he|she|it)(?: also)? (?=gains?|gets?|has )/i, 'attached hero ') : t.slice(i + 2)
 			const r = read(rest, [...cond, ...c]) ?? (/^[a-z]/.test(rest) ? read(rest[0].toUpperCase() + rest.slice(1), [...cond, ...c]) : null)
 			if (r) return r
 		}
@@ -663,6 +674,10 @@ function read(t: string, cond: C[]): Rule[] | null {
 		const b = a && read(m[2], cond)
 		if (a && b) return [...a, ...b]
 	}
+	// The Crack of Doom
+	if (/^allies cannot enter play and 'when revealed' effects cannot be cancel+ed$/i.test(t)) return one('players', [{ e: 'no', act: 'enterAlly' }, { e: 'no', act: 'cancelWr' }])
+	// Wall of Morannon
+	if (/^each enemy and location in the staging area is immune to player card effects$/i.test(t)) return (['enemy', 'location'] as const).flatMap((type) => one({ type, zone: 'staging' }, [{ e: 'kw', kw: 'Immune to player card effects' }]))
 	if (/^~ engages the first player$/i.test(t)) return one('self', [{ e: 'engageFirst' }])
 	if (/^(?:'when revealed'|shadow|encounter card) effects cannot be cancel+ed$/i.test(t)) return one('players', [{ e: 'no', act: 'cancel' }])
 	if ((m = /^(?:the )?players cannot travel (?:here|to ~)$/i.exec(t))) return one('self', [{ e: 'no', act: 'travel' }])

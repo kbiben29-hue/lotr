@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**52 of 272 jobs done. 1739 of 5229 cards (33%) need nothing more.**
+**56 of 272 jobs done. 1793 of 5229 cards (34%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (23/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (25/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -84,20 +84,20 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-the_siege_of_gondor** ~~The Siege of Gondor (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields** ~~The Battle of the Pelennor Fields (The Lord of the Rings Standalone)~~
 - [x] **Q-the_tower_of_cirith_ungol** ~~The Tower of Cirith Ungol (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 23
-- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 40
+- [x] **Q-the_black_gate_opens** ~~The Black Gate Opens (The Lord of the Rings Standalone)~~
+- [x] **Q-mount_doom** ~~Mount Doom (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
-## 4. The decks on the start screen (0/8)
+## 4. The decks on the start screen (2/8)
 
 The ready-made decks, so a game out of the box works best first.
 
-- [ ] **D-leadership** Core Set: Leadership · 8
-- [ ] **D-lore** Core Set: Lore · 11
+- [x] **D-leadership** ~~Core Set: Leadership~~
+- [x] **D-lore** ~~Core Set: Lore~~
 - [ ] **D-spirit** Core Set: Spirit · 12
 - [ ] **D-tactics** Core Set: Tactics · 7
 - [ ] **D-dwarves_of_durin** Starter deck: Dwarves of Durin · 22
-- [ ] **D-elves_of_lorien** Starter deck: Elves of Lórien · 25
+- [ ] **D-elves_of_lorien** Starter deck: Elves of Lórien · 24
 - [ ] **D-defenders_of_gondor** Starter deck: Defenders of Gondor · 21
 - [ ] **D-riders_of_rohan** Starter deck: Riders of Rohan · 24
 
@@ -112,7 +112,7 @@ Best known first.
 - [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 10
 - [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 20
 - [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 25
-- [ ] **H-other-a-k** Every other hero A-K · 35
+- [ ] **H-other-a-k** Every other hero A-K · 34
 - [ ] **H-other-l-z** Every other hero L-Z · 28
 
 ## 6. Allies, attachments and events (0/28)
@@ -120,14 +120,14 @@ Best known first.
 The cards you build decks with, by sphere.
 
 - [ ] **P-leadership-allies-a-k** Leadership allies A-K · 31
-- [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 22
+- [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 21
 - [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 15
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 21
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 39
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 43
 - [ ] **P-tactics-allies-a-k** Tactics allies A-K · 39
-- [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 24
-- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 43
+- [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
+- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 42
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 23
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 31
 - [ ] **P-tactics-events-l-z** Tactics events L-Z · 33
@@ -137,13 +137,13 @@ The cards you build decks with, by sphere.
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 24
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 33
 - [ ] **P-spirit-events-l-z** Spirit events L-Z · 36
-- [ ] **P-lore-allies-a-k** Lore allies A-K · 36
-- [ ] **P-lore-allies-l-z** Lore allies L-Z · 26
+- [ ] **P-lore-allies-a-k** Lore allies A-K · 35
+- [ ] **P-lore-allies-l-z** Lore allies L-Z · 25
 - [ ] **P-lore-attachments-a-k** Lore attachments A-K · 28
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 29
 - [ ] **P-lore-events-a-k** Lore events A-K · 53
-- [ ] **P-lore-events-l-z** Lore events L-Z · 40
-- [ ] **P-neutral-allies-a-z** Neutral allies · 20
+- [ ] **P-lore-events-l-z** Lore events L-Z · 39
+- [ ] **P-neutral-allies-a-z** Neutral allies · 19
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 76
 - [ ] **P-neutral-events-a-z** Neutral events · 39
 - [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 42
@@ -159,7 +159,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-conflict_at_the_carrock** Conflict at the Carrock (Core Set & Shadows of Mirkwood) · 42
 - [ ] **Q-a_journey_to_rhosgobel** A Journey to Rhosgobel (Core Set & Shadows of Mirkwood) · 31
 - [ ] **Q-the_hills_of_emyn_muil** The Hills of Emyn Muil (Core Set & Shadows of Mirkwood) · 23
-- [ ] **Q-the_dead_marshes** The Dead Marshes (Core Set & Shadows of Mirkwood) · 39
+- [ ] **Q-the_dead_marshes** The Dead Marshes (Core Set & Shadows of Mirkwood) · 38
 - [ ] **Q-return_to_mirkwood** Return to Mirkwood (Core Set & Shadows of Mirkwood) · 44
 - [ ] **Q-into_the_pit** Into the Pit (Khazad-dûm & Dwarrowdelf) · 33
 - [ ] **Q-the_seventh_level** The Seventh Level (Khazad-dûm & Dwarrowdelf) · 24
@@ -191,7 +191,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-intruders_in_chetwood** Intruders in Chetwood (The Lost Realm & Angmar Awakened) · 30
 - [ ] **Q-the_weather_hills** The Weather Hills (The Lost Realm & Angmar Awakened) · 24
 - [ ] **Q-deadmens_dike** Deadmen's Dike (The Lost Realm & Angmar Awakened) · 28
-- [ ] **Q-the_wastes_of_eriador** The Wastes of Eriador (The Lost Realm & Angmar Awakened) · 29
+- [ ] **Q-the_wastes_of_eriador** The Wastes of Eriador (The Lost Realm & Angmar Awakened) · 28
 - [ ] **Q-escape_from_mount_gram** Escape from Mount Gram (The Lost Realm & Angmar Awakened) · 47
 - [ ] **Q-across_the_ettenmoors** Across the Ettenmoors (The Lost Realm & Angmar Awakened) · 48
 - [ ] **Q-the_treachery_of_rhudaur** The Treachery of Rhudaur (The Lost Realm & Angmar Awakened) · 41
@@ -215,9 +215,9 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_black_serpent** The Black Serpent (The Sands of Harad & The Haradrim) · 23
 - [ ] **Q-the_dungeons_of_cirith_gurat** The Dungeons of Cirith Gurat (The Sands of Harad & The Haradrim) · 33
 - [ ] **Q-the_crossings_of_poros** The Crossings of Poros (The Sands of Harad & The Haradrim) · 29
-- [ ] **Q-journey_up_the_anduin** Journey Up the Anduin (The Wilds of Rhovanion & Ered Mithrin) · 26
+- [ ] **Q-journey_up_the_anduin** Journey Up the Anduin (The Wilds of Rhovanion & Ered Mithrin) · 25
 - [ ] **Q-lost_in_mirkwood** Lost in Mirkwood (The Wilds of Rhovanion & Ered Mithrin) · 44
-- [ ] **Q-the_kings_quest** The King's Quest (The Wilds of Rhovanion & Ered Mithrin) · 41
+- [ ] **Q-the_kings_quest** The King's Quest (The Wilds of Rhovanion & Ered Mithrin) · 40
 - [ ] **Q-the_withered_heath** The Withered Heath (The Wilds of Rhovanion & Ered Mithrin) · 36
 - [ ] **Q-roam_across_rhovanion** Roam Across Rhovanion (The Wilds of Rhovanion & Ered Mithrin) · 34
 - [ ] **Q-fire_in_the_night** Fire in the Night (The Wilds of Rhovanion & Ered Mithrin) · 18
@@ -246,7 +246,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-murder_at_the_prancing_pony** Murder at the Prancing Pony (Print on Demand) · 34
 - [ ] **Q-standard_the_siege_of_annuminas** Standard The Siege of Annúminas (Print on Demand) · 25
 - [ ] **Q-epic_the_siege_of_annuminas** Epic The Siege of Annúminas (Print on Demand) · 23
-- [ ] **Q-attack_on_dol_guldur** Attack on Dol Guldur (Print on Demand) · 56
+- [ ] **Q-attack_on_dol_guldur** Attack on Dol Guldur (Print on Demand) · 55
 - [ ] **Q-the_wizards_quest** The Wizard's Quest (Print on Demand) · 71
 - [ ] **Q-the_woodland_realm** The Woodland Realm (Print on Demand) · 58
 - [ ] **Q-the_mines_of_moria** The Mines of Moria (Print on Demand) · 62
@@ -257,9 +257,9 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39
 - [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 47
 - [ ] **Q-alep_fire_on_the_eastemnet** Fire on the Eastemnet (ALeP - Children of Eorl & Oaths of the Rohirrim) · 31
-- [ ] **Q-alep_the_gap_of_rohan** The Gap of Rohan (ALeP - Children of Eorl & Oaths of the Rohirrim) · 23
+- [ ] **Q-alep_the_gap_of_rohan** The Gap of Rohan (ALeP - Children of Eorl & Oaths of the Rohirrim) · 22
 - [ ] **Q-alep_the_glittering_caves** The Glittering Caves (ALeP - Children of Eorl & Oaths of the Rohirrim) · 75
-- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 34
+- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 33
 - [ ] **Q-alep_blood_in_the_isen** Blood in the Isen (ALeP - Children of Eorl & Oaths of the Rohirrim) · 40
 - [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 70
 - [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 131
@@ -300,11 +300,11 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-the_hobbit_over_hill_and_under_hill** Campaign cards, boons and burdens: The Hobbit - Over Hill and Under Hill · 4
 - [ ] **C-the_hunt_for_the_dreadnaught** Campaign cards, boons and burdens: The Hunt for the Dreadnaught · 10
 - [ ] **C-the_land_of_shadow** Campaign cards, boons and burdens: The Land of Shadow · 15
-- [ ] **C-the_mountain_of_fire** Campaign cards, boons and burdens: The Mountain of Fire · 26
+- [ ] **C-the_mountain_of_fire** Campaign cards, boons and burdens: The Mountain of Fire · 23
 - [ ] **C-the_old_forest** Campaign cards, boons and burdens: The Old Forest · 3
 - [ ] **C-the_road_darkens** Campaign cards, boons and burdens: The Road Darkens · 22
 - [ ] **C-the_siege_of_annuminas** Campaign cards, boons and burdens: The Siege of Annuminas · 9
-- [ ] **C-the_treason_of_saruman** Campaign cards, boons and burdens: The Treason of Saruman · 23
+- [ ] **C-the_treason_of_saruman** Campaign cards, boons and burdens: The Treason of Saruman · 22
 
 ## 9. Everything else (1/26)
 
@@ -317,7 +317,7 @@ Cards that no quest in the game uses, by the box they came in.
 - [ ] **M-alep_fangs_in_the_dark** ALeP - Fangs in the Dark · 18
 - [ ] **M-alep_fellowship_precon** ALeP - Fellowship Precon · 20
 - [ ] **M-alep_flight_to_michel_delving** ALeP - Flight to Michel Delving · 63
-- [ ] **M-alep_mount_doom_nightmare** ALeP - Mount Doom Nightmare · 13
+- [ ] **M-alep_mount_doom_nightmare** ALeP - Mount Doom Nightmare · 7
 - [ ] **M-alep_mustering_of_the_rohirrim** ALeP - Mustering of the Rohirrim · 10
 - [ ] **M-alep_strange_news_in_bree** ALeP - Strange News in Bree · 9
 - [ ] **M-alep_the_brandywine_pursuit** ALeP - The Brandywine Pursuit · 4
@@ -333,6 +333,6 @@ Cards that no quest in the game uses, by the box they came in.
 - [ ] **M-roam_across_rhovanion** Roam Across Rhovanion · 2
 - [x] **M-the_crossings_of_poros** ~~The Crossings of Poros~~
 - [ ] **M-the_lost_realm** The Lost Realm · 1
-- [ ] **M-the_mountain_of_fire** The Mountain of Fire · 4
+- [ ] **M-the_mountain_of_fire** The Mountain of Fire · 3
 - [ ] **M-the_treachery_of_rhudaur** The Treachery of Rhudaur · 5
 - [ ] **M-wrath_and_ruin** Wrath and Ruin · 4
