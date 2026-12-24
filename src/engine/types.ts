@@ -108,6 +108,8 @@ export interface Player {
 	engagedRound?: number
 	/** O Lórien!: the next Silvan ally played in this phase (`round:phase`) costs `n` less. */
 	cheaper?: { at: string; n: number }
+	/** Gríma: the round in which the next card played from hand costs 1 less and gains Doomed 1. */
+	grima?: number
 	/** “Only 1 copy each phase” cards played (`name:round:phase`). */
 	once?: string[]
 	/** The cards drawn at the beginning of this resource phase (Círdan the Shipwright). */
@@ -170,7 +172,7 @@ export interface Job {
 	/** What was on its card when it left play ("X is the number of damage here" on an explored location). */
 	last?: { damage: number; progress: number; res: number }
 	/** The card this is about left play: its Mire X, and the damage it had beyond its hit points. */
-	gone?: { mire: number; over: number; threat?: number }
+	gone?: { mire: number; over: number; threat?: number; id?: string; owner?: number }
 	/** The progress that set it off (Shagrat). */
 	placed?: number
 	/** What was paid for X (events that cost X). */
@@ -228,7 +230,7 @@ export type Prompt =
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[]; /** The attack was defended by all of these: one of them takes the damage. */ among?: boolean }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[]; /** These have to be assigned all they can take before the others get any (Plain of Isengard). */ first?: number[] }
-	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** Instructions, when the usual ones don't fit. */ note?: string; /** What the card is for; one has to be picked. */ must?: string; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** Instructions, when the usual ones don't fit. */ note?: string; /** What the card is for; one has to be picked. */ must?: string; /** Put into play exhausted. */ exhausted?: boolean; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }

@@ -28,7 +28,9 @@ export type Ev =
 	| { k: 'stageDone'; uid: number }
 	| { k: 'stageNew'; uid: number; n: number }
 	| { k: 'timeTick' | 'timeUp'; uid: number }
-	| { k: 'enter' | 'leaves' | 'staged'; uid: number }
+	| { k: 'enter' | 'staged'; uid: number }
+	/** `to`: where it goes (not set when a card only turns over). */
+	| { k: 'leaves'; uid: number; to?: string }
 	| { k: 'played'; uid?: number; id: string; player: number }
 	| { k: 'revealed'; uid?: number; id: string; player: number }
 	/** `card`: by a player card's effect. */
@@ -74,6 +76,8 @@ type Player = 'you' | 'any' | 'first' | 'other'
 export interface Trig {
 	k: EvKind
 	who?: Who
+	/** Leaving play counts only if it goes to a discard pile. */
+	discarded?: boolean
 	by?: Who
 	foe?: Who
 	p?: Player
@@ -213,7 +217,8 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) enters or leaves play$/, (m) => [{ k: 'enter', who: W(m[1]) }, { k: 'leaves', who: W(m[1]) }]],
 	[/^(.+?) enters (?:play|your play area)(?: under your control)?$/, (m) => [{ k: 'enter', who: W(m[1]) }]],
 	[/^(.+?) (?:enters|is added to|is revealed and added to) the staging area$/, (m) => [{ k: 'staged', who: W(m[1]) }]],
-	[/^(.+?) (?:leaves play|is discarded from play)$/, (m) => [{ k: 'leaves', who: W(m[1]) }]],
+	[/^(.+?) leaves play$/, (m) => [{ k: 'leaves', who: W(m[1]) }]],
+	[/^(.+?) is discarded from play$/, (m) => [{ k: 'leaves', who: W(m[1]), discarded: true }]],
 	[/^(.+?) is revealed(?: from (?:the top of )?the encounter deck)?$/, (m) => [{ k: 'revealed', who: W(m[1]) }]],
 	[new RegExp(`^${PLAYER} draws? (?:any number of cards|1 or more cards|a card|cards?)$`), (m) => [{ k: 'drawn', p: playerOf(m[1]) }]],
 	[/^(.+?) is added to the victory display$/, (m) => [{ k: 'victory', who: W(m[1]) }]],
@@ -337,6 +342,8 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		} else if (x.p === 'you' ? p !== you : p === you) return false
 	}
 	switch (ev.k) {
+		case 'leaves':
+			return !x.discarded || ev.to === 'discard'
 		case 'time':
 			return x.at === ev.at && x.of === ev.of
 		case 'explored':

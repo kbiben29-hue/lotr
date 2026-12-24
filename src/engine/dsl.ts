@@ -398,7 +398,7 @@ export type Step =
 	/** A resource icon until the end of the phase. */
 	| { s: 'icon'; sphere: string }
 	/** Famous heroes' own abilities (`heroStep()` in engine.ts). `name`: "If that hero is Legolas". */
-	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn' | 'rally' | 'unharmed' | 'bilbo' | 'bilboHit' | 'sam' | 'unreveal'; name?: string; stat?: Stat; n?: number }
+	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn' | 'rally' | 'unharmed' | 'bilbo' | 'bilboHit' | 'sam' | 'thengel' | 'grima' | 'unreveal'; name?: string; stat?: Stat; n?: number }
 	/** Bombur: -1 [threat] on a location (none at all on an Underground one). */
 	| { s: 'quiet' }
 	/** Longbeard Elder, after looking at the top encounter card. */
@@ -925,6 +925,7 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^return a Silvan ally from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Silvan' }, to: 'hand' }]],
 	[/^Add her \[willpower\] to another character's \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'lorien', do: 'nenya' }]],
 	[/^Reveal the top card of your deck\. You can immediately play or put into play the revealed card for no cost, if able\. Otherwise, move the revealed card to the bottom of your deck\.?$/i, () => [{ s: 'lorien', do: 'vilya' }]],
+	[/^Immediately declare him as an attacker \(and resolve his attack\) against an enemy in the staging area\.?$/i, () => [{ s: 'quickStrike', self: true, where: 'staging' }]],
 	[/^Immediately declare it as an attacker \(and resolve its attack\) against an enemy in the staging area\. It gets \+1 \[attack\] during this attack\.?$/i, () => [{ s: 'quickStrike', that: true, where: 'staging', bonus: 1 }]],
 	[/^Play a Silvan ally from your hand\. You do not need a resource match for this ally\.?$/i, () => [{ s: 'lorien', do: 'thranduil' }]],
 	[/^choose and discard 1 of those cards\.?$/i, () => [{ s: 'lorien', do: 'cirdan' }]],
@@ -1051,6 +1052,8 @@ const HOBBITS: [RegExp, () => Step[]][] = [
 	// Sam Gamgee
 	[/^he gets \+1 \[willpower\] \+1 \[attack\] and \+1 \[defense\] until the end of the round\.?$/i, () => (['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))],
 	[/^search the top 5 cards of your deck for an ally that shares a Trait with .+ and put it into play\.?$/i, () => [{ s: 'hero', do: 'sam' }]],
+	[/^that ally's owner searches the top 5 cards of their deck for an ally that shares a Trait with the discarded ally, puts it into play exhausted, and shuffles their deck\.?$/i, () => [{ s: 'hero', do: 'thengel' }]],
+	[/^Lower the cost of the next card you play from your hand this round by 1\.?$/i, () => [{ s: 'hero', do: 'grima' }]],
 	[/^at the end of the round, if that ally is still in play, add it to your hand\.?$/i, () => [{ s: 'delay', at: 'refresh', steps: [{ s: 'toHand', to: { r: 'that' } }] }]],
 	// Frodo (The Black Riders, The Road Darkens)
 	[/^cancel the effect of an encounter card just revealed from the encounter deck\.?$/i, () => [{ s: 'hero', do: 'unreveal' }]],
@@ -1342,6 +1345,8 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	if (/^If no Wizardry effect is triggered this way, .+ gains surge\.?$/i.test(s) && flat(out).some((x) => x.s === 'wizardry')) return []
 	if (/^the defending player resolves (?:its|that Wizardry) effect as if he is the only player in the game\.?$/i.test(s)) return [{ s: 'wizardry', shadow: true }]
 	if (/^Saruman attacks that player\.?$/i.test(s)) return [{ s: 'isengard', do: 'staff', n: 2 }]
+	// Gríma: the Doomed comes with the cheaper card (play() in engine.ts)
+	if (/^That card gains Doomed 1\.?$/i.test(s) && flat(out).some((x) => x.s === 'hero' && x.do === 'grima')) return []
 	if (/^(?:Deal and resolve 2 shadow cards for this attack|Then, remove 1 damage from Saruman)\.?$/i.test(s) && flat(out).some((x) => x.s === 'isengard')) return []
 	if ((m = /^the first player looks at the top (\d+) cards of the encounter deck, reveals 1, and discards the others\.?$/i.exec(s))) return [{ s: 'isengard', do: 'orthanc', n: Number(m[1]) }]
 	if ((m = /^Then, if there are (\d+) resources here, discard them to take control of .+$/i.exec(s))) return [{ s: 'when', cond: [{ x: { c: 'count', of: { o: 'res' }, op: '>=', n: Number(m[1]) } }], then: [{ s: 'token', what: 'res', to: { r: 'self' }, n: -Number(m[1]) }, { s: 'takeControl', to: { r: 'self' }, you: true }] }]

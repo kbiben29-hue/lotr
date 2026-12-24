@@ -728,6 +728,8 @@ function read(t: string, cond: C[]): Rule[] | null {
 		const tg = target(who)
 		return tg && one(tg, [{ e: 'extra', what: 'resource', n: num(n) }])
 	}
+	// Théoden
+	if ((m = /^each \[(\w+)\] hero with a printed \[\1\] resource icon gets \+(\d+) \[willpower\]$/i.exec(t))) return one(filter(`a [${m[1]}] hero`)!, [{ e: 'stat', stat: 'will', n: { base: Number(m[2]) } }])
 	// costs
 	if ((m = /^(?:reduce|lower) the cost (?:to play|of) (~|this card) by (\d+)(?: for each (.+?))?(?: if (.+))?$/i.exec(t))) {
 		const of = m[3] ? count(m[3].replace(/ with a printed \[(\w+)\] resource icon$/, '').replace(/^hero you control$/, (x) => (/printed \[(\w+)\]/.test(t) ? `[${/printed \[(\w+)\]/.exec(t)![1]}] hero you control` : x))) : undefined
@@ -736,7 +738,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 		const k = -Number(m[2])
 		return [{ cond: [...cond, ...c], t: 'self', eff: [{ e: 'cost', n: of ? { base: 0, mul: k, of } : { base: k } }] }]
 	}
-	if ((m = /^(?:reduce|lower) the cost (?:of|to play) (the first|each) (.+?) (?:you play|played by the players)(?: each round)? by (\d+)$/i.exec(t)) || (m = /^increase the cost (?:of|to play) (the first|each) (.+?) by (\d+)$/i.exec(t)) || (m = /^the cost to play (the first|each) (.+?) is increased by (\d+)$/i.exec(t))) {
+	if ((m = /^(?:reduce|lower) the cost (?:of|to play) (the first|each) (.+?) (?:you play|played by the players)(?: from your hand)?(?: each round)? by (\d+)(?: \(to a minimum of 0\))?$/i.exec(t)) || (m = /^increase the cost (?:of|to play) (the first|each) (.+?) by (\d+)$/i.exec(t)) || (m = /^the cost to play (the first|each) (.+?) is increased by (\d+)$/i.exec(t))) {
 		const f = /^player card$/i.test(m[2]) ? ({ type: 'card' } as Filter) : filter('a ' + m[2])
 		if (!f) return null
 		const k = Number(m[3]) * (/^(reduce|lower)/i.test(t) ? -1 : 1)

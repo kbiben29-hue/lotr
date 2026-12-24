@@ -204,7 +204,7 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 	const i = g.inst[uid]
 	if (!i) return
 	if (to !== 'gone' && i.zone !== 'quest' && !(i.ctl != null && g.players[i.ctl]?.out)) {
-		fire(g, { k: 'leaves', uid })
+		fire(g, { k: 'leaves', uid, to })
 		if (to === 'victory') fire(g, { k: 'victory', uid })
 	}
 	for (const a of attachments(g, uid))
@@ -3096,8 +3096,10 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const at = chooseCards(g, job, `${key}:foe`, s.where ? farTargets(g, p, u, s.where) : targetsOf(g, p, u), 1, p, `${job.title}: choose the enemy ${nameOf(g, u)} attacks.`)
 			if (!at) return 'wait'
 			if (at[0] == null) return 'ok'
+			// (Éomer is already exhausted from questing)
+			const was = g.inst[u].exhausted
 			g.inst[u].exhausted = true
-			g.jobs.splice(1, 0, ...collect(g, { k: 'attacker', uid: u, foe: at[0] }), ...collect(g, { k: 'exhaust', uid: u }), ...collect(g, { k: 'attacked', uid: at[0], player: p }), sys({ k: 'playerHit', enemy: at[0], player: p, attackers: [u], bonus: s.bonus }, p))
+			g.jobs.splice(1, 0, ...collect(g, { k: 'attacker', uid: u, foe: at[0] }), ...(was ? [] : collect(g, { k: 'exhaust', uid: u })), ...collect(g, { k: 'attacked', uid: at[0], player: p }), sys({ k: 'playerHit', enemy: at[0], player: p, attackers: [u], bonus: s.bonus }, p))
 			return 'ok'
 		}
 		case 'gondor':
@@ -3378,6 +3380,8 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (a.valour && !valiant(g, mine)) continue
 			// Horn of the Mark: judged while the character is still there
 			if (/^if that character shares at least one trait with the attached hero/i.test(a.body) && (i.exhausted || uid == null || i.attachedTo == null || !isCharacter(g, uid) || uid === i.attachedTo || !shareTrait(g, uid, i.attachedTo))) continue
+			// Éomer: only with an enemy in the staging area to attack
+			if (/^Immediately declare him as an attacker/i.test(a.body) && !farTargets(g, mine, i.uid, 'staging').length) continue
 			// Firefoot: only with somewhere for the damage to go
 			if (ev.k === 'alone' && !spillTargets(g, mine).length) continue
 			const key = limitKey(i, line, a)
@@ -3395,7 +3399,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				if ('player' in ev && ev.player != null) job.who = ev.player
 				else if (GOING.has(ev.k) && uid != null && g.inst[uid]?.ctl != null) job.who = g.inst[uid].ctl!
 				if ('foe' in ev) job.attack = ev.foe
-				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')), threat: isEnemy(g, uid) ? stat(g, uid, 'threat') : 0 }
+				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')), threat: isEnemy(g, uid) ? stat(g, uid, 'threat') : 0, id: g.inst[uid].id, owner: g.inst[uid].owner ?? undefined }
 				if (ev.k === 'damaged') Object.assign(job, { placed: (ev.now ?? 0) - (ev.was ?? 0), hurt: ev.uid })
 				if (ev.k === 'progress') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
 				if (ev.k === 'alone') job.placed = ev.excess
@@ -4745,7 +4749,14 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	if (typeof c !== 'number') return c === 'X' ? 'X' : 0
 	const full = Math.max(0, c + R.costChange(g, p, id) - cheaperOn(g, p, id, target))
 	const less = g.players[p].cheaper
-	return less && less.at === phaseKey(g) && silvanAlly(id) ? Math.min(full, Math.max(1, full - less.n)) : full
+	const k = less && less.at === phaseKey(g) && silvanAlly(id) ? Math.min(full, Math.max(1, full - less.n)) : full
+	return g.players[p].grima === g.round ? Math.max(0, k - 1) : k
+}
+/** Gríma: the card he made cheaper is Doomed 1. */
+function grimaPaid(g: Game, p: number, id: string) {
+	if (g.players[p].grima !== g.round) return
+	delete g.players[p].grima
+	for (const q of active(g)) raiseThreat(g, q, 1, `Doomed: ${card(id).name}`)
 }
 /** Thranduil: could this Silvan ally be played now, paid by any of the player's heroes? */
 function anyMatchPlayable(g: Game, p: number, id: string): boolean {
@@ -5082,13 +5093,21 @@ function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: strin
 			checkDeaths(g, self != null ? [self] : [])
 			return 'ok'
 		}
-		case 'sam': {
-			if (job.picks[key] || self == null) return 'ok'
-			const P = g.players[p]
-			const traits = traitsOf(g, self).map(bareName)
+		case 'grima':
+			g.players[p].grima = g.round
+			log(g, `The next card ${g.players[p].name} plays from hand this round costs 1 less and gains Doomed 1.`)
+			return 'ok'
+		case 'sam':
+		case 'thengel': {
+			// Sam: an ally like Sam, from your deck. Thengel: one like the ally just discarded, from its owner's.
+			const gone = s.do === 'thengel' ? job.gone : undefined
+			const who = s.do === 'sam' ? p : gone?.owner
+			if (job.picks[key] || who == null || (s.do === 'sam' ? self == null : !gone?.id) || g.players[who].out) return 'ok'
+			const P = g.players[who]
+			const traits = (s.do === 'sam' ? traitsOf(g, self!) : (card(gone!.id!).traits ?? '').split('.').map((t) => t.trim()).filter(Boolean)).map(bareName)
 			const fit = P.deck.slice(0, 5).filter((id) => {
 				const c = card(id)
-				return c.type === 'Ally' && !allyFull(g, p) && !(c.unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === c.name)) && (c.traits ?? '').split('.').some((t) => t.trim() && traits.includes(bareName(t.trim())))
+				return c.type === 'Ally' && !allyFull(g, who) && !(c.unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === c.name)) && (c.traits ?? '').split('.').some((t) => t.trim() && traits.includes(bareName(t.trim())))
 			})
 			// "that ally" is nobody until one comes into play
 			job.that = []
@@ -5097,7 +5116,7 @@ function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: strin
 				log(g, `${job.title}: no ally among the top 5 cards shares a Trait.`)
 				return 'ok'
 			}
-			g.queue.push({ kind: 'search', player: p, title: `${job.title}: put an ally into play`, cards: fit, from: 'deck', pick: 1, to: 'play', key, rest: 'shuffle' })
+			g.queue.push({ kind: 'search', player: who, title: `${job.title}: put an ally into play`, cards: fit, from: 'deck', pick: 1, to: 'play', key, rest: 'shuffle', exhausted: s.do === 'thengel' })
 			return 'wait'
 		}
 		case 'unreveal': {
@@ -5256,6 +5275,7 @@ function rohan(g: Game, what: Extract<Step, { s: 'rohan' }>['do'], job: Job, key
 				P.hand.splice(P.hand.indexOf(id), 1)
 				P.played = [...(P.played ?? []), id]
 				log(g, `${P.name} plays ${card(id).name} (${k}).`)
+				grimaPaid(g, p, id)
 				const uid = addInst(g, id, 'play', p, p)
 				a.uid = uid
 				startsWith(g, uid)
@@ -5553,6 +5573,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	P.hand.splice(it.hand, 1)
 	P.played = [...(P.played ?? []), id]
 	if (silvanAlly(id)) delete P.cheaper
+	grimaPaid(g, it.player, id)
 	if (oncePhase(id)) P.once = [...(P.once ?? []), `${c.name}:${phaseKey(g)}`]
 	log(g, `${pname(g, it.player)} plays ${c.name}${k === 'X' ? (paysX(id) ? '' : ' (X cost: pay it by hand)') : k ? ` (${k})` : ''}.`)
 	if (c.type === 'Ally') {
@@ -5810,6 +5831,7 @@ function step(g: Game, it: Intent): string | null {
 			g.players[h.player].discard.push(it.id)
 					tally(g, 'discard')
 			g.players[h.player].played = [...(g.players[h.player].played ?? []), it.id]
+			grimaPaid(g, h.player, it.id)
 			const c = card(it.id)
 			log(g, `${pname(g, h.player)} plays ${c.name}${k === 'X' ? (paysX(it.id) ? '' : ' (X cost: pay it by hand)') : k ? ` (${k})` : ''}.`)
 			const a = abilities(c.text).find((x) => x.kind === 'response') ?? eventAbility(it.id)!
@@ -6004,6 +6026,7 @@ function step(g: Game, it: Intent): string | null {
 					if (h.to === 'hand') P.hand.push(id)
 					else {
 						const uid = addInst(g, id, 'play', h.player, h.player)
+						if (h.exhausted) g.inst[uid].exhausted = true
 						if (g.jobs[0]) g.jobs[0].that = [uid]
 						fire(g, { k: 'enter', uid })
 					}

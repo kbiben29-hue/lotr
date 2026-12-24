@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**65 of 272 jobs done. 1918 of 5229 cards (37%) need nothing more.**
+**66 of 272 jobs done. 1923 of 5229 cards (37%) need nothing more.**
 
 For Claude, each time:
 
@@ -101,15 +101,15 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
-## 5. Heroes (3/9)
+## 5. Heroes (4/9)
 
 Best known first.
 
 - [x] **H-1** ~~Aragorn, Gandalf, Legolas, Gimli, Boromir~~
 - [x] **H-2** ~~Frodo, Sam, Merry, Pippin, Bilbo~~
 - [x] **H-3** ~~Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir~~
-- [ ] **H-4** Théoden, Éowyn, Éomer, Théodred and Rohan · 6
-- [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 9
+- [x] **H-4** ~~Théoden, Éowyn, Éomer, Théodred and Rohan~~
+- [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 8
 - [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 20
 - [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 25
 - [ ] **H-other-a-k** Every other hero A-K · 34
