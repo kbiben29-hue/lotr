@@ -110,6 +110,10 @@ export interface Player {
 	cheaper?: { at: string; n: number }
 	/** “Only 1 copy each phase” cards played (`name:round:phase`). */
 	once?: string[]
+	/** The cards drawn at the beginning of this resource phase (Círdan the Shipwright). */
+	resDrawn?: string[]
+	/** A card that may be played right now with any hero's resources (Thranduil). */
+	anyMatch?: string
 	/** The card last played from the top of the deck (Gandalf); `held` while it passes through the hand. */
 	top?: { id: string; at: string; held?: boolean }
 	/** Cards played this round (ids). */

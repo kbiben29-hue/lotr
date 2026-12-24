@@ -91,6 +91,8 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/gets? \+1 \[attack\] for each attachment it has with the restricted keyword/i, () => true],
 	[/\(\+2 \[attack\] instead if attacking an enemy in the staging area\)/i, () => true],
 	[/^while paying for .+, each \w+ hero you control is considered to have an? \[\w+\] icon\.?$/i, () => true],
+	// Glorfindel (Tactics): stat()
+	[/^.+ gets \+\d+ \[attack\] while attacking (alone|a unique enemy)\.?$/i, () => true],
 	// Elves of Lórien: the commit intent, payers(), stat()
 	[/^allies you control do not exhaust to commit to the quest during the round they enter play\.?$/i, () => true],
 	[/^you may spend resources from (elrond|~)'s resource pool to pay for/i, () => true],

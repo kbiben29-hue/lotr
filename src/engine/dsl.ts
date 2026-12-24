@@ -26,6 +26,8 @@ export interface Filter {
 	/** The first player's. */
 	first?: boolean
 	sphere?: string
+	/** …or the card with this name, whatever its traits ("a Noldor, or Aragorn"). */
+	orName?: string
 	/** Has this keyword. */
 	kw?: string
 	nonObjective?: boolean
@@ -382,7 +384,7 @@ export type Step =
 	/** Defenders of Gondor. */
 	| { s: 'gondor'; do: 'pillars' | 'emyn' | 'helm' | 'foehammer' }
 	/** Elves of Lórien. */
-	| { s: 'lorien'; do: 'host' | 'tree' | 'discount' | 'wingfoot' | 'nenya' | 'vilya' | 'archer' }
+	| { s: 'lorien'; do: 'host' | 'tree' | 'discount' | 'wingfoot' | 'nenya' | 'vilya' | 'archer' | 'thranduil' | 'cirdan' }
 	/** Look at the shadow card that enemy was just dealt. */
 	| { s: 'peekShadow' }
 	/** "Put X into play from your hand": offered while it is in your hand (engine.ts `collect()`). */
@@ -924,6 +926,13 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Add her \[willpower\] to another character's \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'lorien', do: 'nenya' }]],
 	[/^Reveal the top card of your deck\. You can immediately play or put into play the revealed card for no cost, if able\. Otherwise, move the revealed card to the bottom of your deck\.?$/i, () => [{ s: 'lorien', do: 'vilya' }]],
 	[/^Immediately declare it as an attacker \(and resolve its attack\) against an enemy in the staging area\. It gets \+1 \[attack\] during this attack\.?$/i, () => [{ s: 'quickStrike', that: true, where: 'staging', bonus: 1 }]],
+	[/^Play a Silvan ally from your hand\. You do not need a resource match for this ally\.?$/i, () => [{ s: 'lorien', do: 'thranduil' }]],
+	[/^choose and discard 1 of those cards\.?$/i, () => [{ s: 'lorien', do: 'cirdan' }]],
+	[/^add 1 resource to a Noldor's resource pool, or to Aragorn's resource pool\.?$/i, () => [{ s: 'resource', to: { r: 'choose', f: { type: 'hero', trait: 'Noldor', orName: 'Aragorn' }, n: 1 }, n: 1 }]],
+	[/^Either discard a card from your hand or pay 1 resource from Glorfindel.s pool to heal 2 damage on any character\.?$/i, () => {
+		const heal: Step = { s: 'heal', to: { r: 'choose', f: { type: 'character', damaged: true }, n: 1 }, n: 2 }
+		return [{ s: 'options', labels: ['discard a card from your hand', 'pay 1 resource from Glorfindel\u2019s pool'], opts: [[{ s: 'discardHand', who: 'you', n: 1 }, heal], [{ s: 'spend', n: 1 }, heal]] }]
+	}],
 	[/^deal 1 damage to an enemy not engaged with you\.?$/i, () => [{ s: 'lorien', do: 'archer' }]],
 	// Erebor Guard: offered as it is played (engine.ts play())
 	[/^reduce its cost by 2\.?$/i, () => []],

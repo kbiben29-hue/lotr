@@ -32,7 +32,7 @@ export type Ev =
 	| { k: 'played'; uid?: number; id: string; player: number }
 	| { k: 'revealed'; uid?: number; id: string; player: number }
 	/** `card`: by a player card's effect. */
-	| { k: 'drawn'; player: number; card?: boolean }
+	| { k: 'drawn'; player: number; card?: boolean; res?: boolean }
 	/** `player`: whoever controlled the character. */
 	| { k: 'destroyed'; uid: number; by: number[]; player?: number }
 	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number; /** A location with as much damage as its quest points (City Wall). */ full?: boolean }
@@ -100,6 +100,8 @@ export interface Trig {
 	anyFx?: boolean
 	/** Cards drawn by a player card's effect. */
 	card?: boolean
+	/** Drawn at the beginning of the resource phase. */
+	res?: boolean
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -193,6 +195,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is dealt a shadow card with a burgle effect$/, (m) => [{ k: 'shadowDealt', who: W(m[1]), burgle: true }]],
 	[/^(.+?) is dealt a shadow card with (?:the wizardry keyword|a wizardry effect)$/, (m) => [{ k: 'shadowWizard', who: W(m[1]) }]],
 	[/^any amount of damage is healed from (.+)$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
+	[/^drawing cards at the beginning of the resource phase$/, () => [{ k: 'drawn', p: 'you', res: true }]],
 	[new RegExp(`^${PLAYER} draws? any number of cards from a player card effect$`), (m) => [{ k: 'drawn', p: playerOf(m[1]), card: true }]],
 	[/^each time an? \[baggins\] resource is spent or discarded$/, () => [{ k: 'baggins' }]],
 	[/^(a player|you|engaged player|the engaged player|the first player) (fails a|makes a successful|passes a) hide test$/, (m) => [{ k: 'hide', p: playerOf(m[1]), ok: !/fails/.test(m[2]) }]],
@@ -356,7 +359,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'engaged':
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
 		case 'drawn':
-			return !x.card || !!ev.card
+			return (!x.card || !!ev.card) && (!x.res || !!ev.res)
 		case 'threatUp':
 			return !x.doomed || !!ev.doomed
 		case 'canceled':

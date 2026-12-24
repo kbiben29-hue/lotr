@@ -97,6 +97,11 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// Spear of the Mark: "+2 [attack] instead if attacking an enemy in the staging area"
 	if (s === 'atk' && g.fight?.defender != null && g.inst[g.fight.defender]?.zone === 'staging' && g.fight.attackers.includes(uid))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy in the staging area/i.test(plain(card(a.id).text))).length
+	// Glorfindel (Tactics): "+2 [attack] while attacking alone" / "while attacking a unique enemy"
+	if (s === 'atk' && g.fight?.attackers.includes(uid) && !R.isBlank(g, i)) {
+		for (const m of plain(d.text).matchAll(/gets \+(\d+) \[attack\] while attacking (alone|a unique enemy)\./gi))
+			if (m[2] === 'alone' ? g.fight.attackers.length === 1 : g.fight.defender != null && g.inst[g.fight.defender] && card(g.inst[g.fight.defender].id).unique) v += Number(m[1])
+	}
 	// Uruk-hai Tracker: "+2 [attack] against characters with 2 or fewer printed hit points"
 	if (s === 'atk' && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid)) {
 		const m = /gets \+(\d+) \[attack\] against characters with (\d+) or fewer printed hit points/i.exec(plain(d.text))
@@ -252,7 +257,7 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 export function canDraw(g: Game): boolean {
 	return !g.players.some((_, p) => R.barred(g, 'draw', p))
 }
-export function draw(g: Game, p: number, k = 1, why = 'draws') {
+export function draw(g: Game, p: number, k = 1, why = 'draws', res = false) {
 	if (R.barred(g, 'draw', p)) {
 		log(g, `${pname(g, p)} can't draw cards.`)
 		return
@@ -271,7 +276,8 @@ export function draw(g: Game, p: number, k = 1, why = 'draws') {
 	}
 	if (!got) return
 	log(g, `${pname(g, p)} ${why} ${got} card${got === 1 ? '' : 's'}.`)
-	if (g.round > 0) fire(g, { k: 'drawn', player: p, card: !!running?.srcId && card(running.srcId).back === 'player' })
+	if (res) P.resDrawn = P.hand.slice(-got)
+	if (g.round > 0) fire(g, { k: 'drawn', player: p, card: !!running?.srcId && card(running.srcId).back === 'player', res: res || undefined })
 }
 /** The main quest has the Dire keyword (The Black Gate Opens, Mount Doom): out at 99 threat, and hardly any way to lower it. */
 export const isDire = (g: Game) => g.quest != null && !!g.inst[g.quest] && hasKw(g, g.quest, 'Dire')
@@ -845,7 +851,7 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 	if (f.nonObjective && /Objective/.test(t)) return false
 	if (f.trait) {
 		const want = f.trait.toLowerCase().split('|')
-		if (!traitsOf(g, uid).some((x) => want.includes(x.toLowerCase()))) return false
+		if (!traitsOf(g, uid).some((x) => want.includes(x.toLowerCase())) && !(f.orName && bareName(nameOf(g, uid)) === f.orName)) return false
 	}
 	if (f.sphere && sideDef(g, uid).sphere !== f.sphere) return false
 	if (f.kw && !hasKw(g, uid, f.kw)) return false
@@ -2471,6 +2477,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					// 1 for each threat dial at most
 					if (x?.s === 'grey' && x.do === 'fear') return !fearOf(g, facingIt(g, job)) && !!g.piles['Set aside']?.some((id) => card(id).name === FEAR)
 					if (x?.s === 'ungol' && x.do === 'hand') return g.players[job.player].hand.length >= 3
+					if (o[1]?.s === 'heal' && (x?.s === 'spend' || x?.s === 'discardHand')) return canPay(g, [x], job.src, job.player)
 					if (x?.s === 'assign') return Object.keys(g.inst).some((u) => matches(g, Number(u), x.f, job.player, job))
 					if (x?.s === 'endPhase') return g.phase === 'staging'
 					// Gwaihir: "spend 1 [fellowship] resource and discard Gwaihir to discard a non-unique enemy"
@@ -2634,8 +2641,9 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (!us) return 'wait'
 			if (!us.length || me == null || !g.inst[me]) return 'ok'
 			const d = us[0]
-			const dmg = Math.max(0, stat(g, me, 'atk') - stat(g, d, 'def'))
-			log(g, `${nameOf(g, me)} attacks ${nameOf(g, d)}: ${stat(g, me, 'atk')} [attack] vs ${stat(g, d, 'def')} [defense].`)
+			const atk = attackTotal(g, [me], d)
+			const dmg = Math.max(0, atk - stat(g, d, 'def'))
+			log(g, `${nameOf(g, me)} attacks ${nameOf(g, d)}: ${atk} [attack] vs ${stat(g, d, 'def')} [defense].`)
 			dealDamage(g, d, dmg, 'attack', [me])
 			checkDeaths(g, [me])
 			return 'ok'
@@ -4195,7 +4203,7 @@ function phaseBody(g: Game, p: Phase) {
 		case 'resource':
 			for (const q of active(g)) {
 				for (const h of heroes(g, q)) if (!h.ko && !questSays(g, /^Players cannot draw cards or gain resources\./i)) h.res += 1 + R.extraRes(g, h.uid)
-				draw(g, q, 1 + R.extra(g, 'draw', q))
+				draw(g, q, 1 + R.extra(g, 'draw', q), 'draws', true)
 			}
 			g.jobs.push(sys({ k: 'phase', to: 'planning' }))
 			return
@@ -4721,7 +4729,7 @@ export function payers(g: Game, p: number, id: string): number[] {
 	// The Muster of Rohan
 	const lent = /While paying for .+?, each (\w+) hero you control is considered to have an? \[(\w+)\] icon/i.exec(plain(card(id).text))
 	const lends = (uid: number) => !!lent && lent[2].toLowerCase() === sp.toLowerCase() && traitsOf(g, uid).includes(lent[1])
-	return hs.filter((h) => sp === 'Neutral' || devoted || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || lends(h.uid)).map((h) => h.uid)
+	return hs.filter((h) => sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
@@ -4738,6 +4746,17 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	const full = Math.max(0, c + R.costChange(g, p, id) - cheaperOn(g, p, id, target))
 	const less = g.players[p].cheaper
 	return less && less.at === phaseKey(g) && silvanAlly(id) ? Math.min(full, Math.max(1, full - less.n)) : full
+}
+/** Thranduil: could this Silvan ally be played now, paid by any of the player's heroes? */
+function anyMatchPlayable(g: Game, p: number, id: string): boolean {
+	if (!silvanAlly(id)) return false
+	const P = g.players[p]
+	const was = P.anyMatch
+	P.anyMatch = id
+	const ok = !cantPlay(g, p, P.hand.indexOf(id))
+	if (was) P.anyMatch = was
+	else delete P.anyMatch
+	return ok
 }
 const silvan = (id: string) => /\bSilvan\b/.test(card(id).traits ?? '')
 const silvanAlly = (id: string) => card(id).type === 'Ally' && silvan(id)
@@ -4866,7 +4885,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 	if (c.type === 'Ally' && allyFull(g, p)) return 'Only 1 ally each round at this stage.'
 	if (oncePhase(id) && g.players[p].once?.includes(`${c.name}:${phaseKey(g)}`)) return `Only 1 ${c.name} each phase.`
 	if (c.type === 'Ally' || c.type === 'Attachment') {
-		if (!free && g.phase !== 'planning' && !/^action:|play only during|can be played during/i.test(plain(c.text))) return 'Allies and attachments are played in the planning phase.'
+		if (!free && g.players[p].anyMatch !== id && g.phase !== 'planning' && !/^action:|play only during|can be played during/i.test(plain(c.text))) return 'Allies and attachments are played in the planning phase.'
 	} else if (c.type === 'Event') {
 		const a = eventAbility(id)
 		if (a?.phase && a.phase !== g.phase && !(a.phase === 'quest' && g.phase === 'staging')) return `Play it in the ${a.phase} phase.`
@@ -5362,6 +5381,25 @@ function lorien(g: Game, what: Extract<Step, { s: 'lorien' }>['do'], job: Job, k
 	const p = job.player
 	const P = g.players[p]
 	switch (what) {
+		case 'thranduil': {
+			const can = [...new Set(P.hand.filter((id) => anyMatchPlayable(g, p, id)))]
+			if (!can.length) return 'ok'
+			if (can.length > 1 && !job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'hand', pick: 1, to: 'name', key, rest: 'keep', must: 'play, with any hero\u2019s resources' })
+				return 'wait'
+			}
+			const id = can.length > 1 ? can[g.picked![0]] : can[0]
+			P.anyMatch = id
+			play(g, { t: 'play', player: p, hand: P.hand.indexOf(id) }, undefined, 0)
+			delete P.anyMatch
+			return 'ok'
+		}
+		case 'cirdan': {
+			const can = (P.resDrawn ?? []).filter((id, k, all) => P.hand.filter((x) => x === id).length > all.slice(0, k).filter((x) => x === id).length)
+			delete P.resDrawn
+			if (can.length) g.queue.push({ kind: 'search', player: p, title: `${job.title}: discard 1 of the cards just drawn`, cards: can, from: 'hand', pick: 1, to: 'discard', key, rest: 'keep' })
+			return 'ok'
+		}
 		case 'host': {
 			if (!job.left) {
 				job.left = []
@@ -5576,6 +5614,11 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 		if (i.exhausted || R.forbidden(g, 'attack', uid) || g.noAttacks === g.round || !farTargets(g, by, uid, 'away').length) return 'No enemy to attack right now.'
 	}
 	if (a.limit && i.used?.[limitKey(i, line, a, by)]) return `Already used this ${a.limit}.`
+	if (/^Play a Silvan ally from your hand\. You do not need a resource match/i.test(a.body) && !g.players[by].hand.some((id) => anyMatchPlayable(g, by, id))) return 'No Silvan ally in your hand that you can pay for.'
+	if (/^Either discard a card from your hand or pay 1 resource from .+ to heal/i.test(a.body)) {
+		if (!Object.values(g.inst).some((x) => x.damage && isCharacter(g, x.uid))) return 'Nobody is damaged.'
+		if (!g.players[by].hand.length && !i.res) return 'You need a card in hand or a resource on this hero.'
+	}
 	if (/^Give control of .+ to another player/i.test(a.body) && active(g).length < 2) return 'There is no other player.'
 	if (!costSteps(g, a.cost, uid, by, nameOf(g, uid)).ok) return `You can’t pay for that now: ${a.cost}.`
 	return null
