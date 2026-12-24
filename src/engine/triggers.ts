@@ -125,6 +125,8 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) quests (un)?successfully$/, (m) => [{ k: 'quested', who: W(m[1]), ok: !m[2] }]],
 	[/^resolving a quest to which (.+?) was committed$/, (m) => [{ k: 'quested', who: W(m[1]) }]],
 	[/^placing (?:any (?:number|amount) of |1 or more )?progress(?: tokens?)?(?: on)? (.+?)(?: (?:from|as the result of) questing successfully)?$/, (m) => [{ k: 'progress', who: W(m[1]), quest: /questing/.test(m[0]) || undefined }]],
+	// Shagrat
+	[/^progress is placed on the (?:current )?quest$/, () => [{ k: 'progress', who: { type: 'quest' } }]],
 	[/^(?:any (?:number|amount) of |at least 1 |1 or more )?progress(?: tokens?)? (?:is|are) placed on (.+)$/, (m) => [{ k: 'progress', who: W(m[1]) }]],
 	[/^(?:the (\d+)(?:st|nd|rd|th) progress(?: token)? is placed on (.+)|placing the (\d+)(?:st|nd|rd|th) progress(?: token)?(?: on)? (.+))$/, (m) => [{ k: 'progress', who: W(m[2] ?? m[4]), n: Number(m[1] ?? m[3]) }]],
 	[/^the (\d+)(?:st|nd|rd|th) progress(?: token)? is placed here$/, (m) => [{ k: 'progress', who: 'self', n: Number(m[1]) }]],

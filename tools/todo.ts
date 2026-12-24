@@ -188,6 +188,12 @@ for (const re of [
 	/^while ~ is the active location, damage that would be placed on minas tirith must be placed here first\.?$/i,
 	/^while minas tirith is in play, undefended damage dealt by ~ must be assigned to minas tirith\.?$/i,
 	/^only the engaged player can declare attackers against ~\.?$/i,
+	// The Tower of Cirith Ungol: dealDamage(), shuns(), canPayTravel(), sysJob('attackDamage' / 'refresh')
+	/^cannot take non-combat damage\.?$/i,
+	/^allies cannot attack or defend against ~\.?$/i,
+	/^the players cannot travel here unless there is at least \d+ progress on stage \d\w?\.?$/i,
+	/^cancel the damage and raise the defending player's threat by x instead\. x is the amount of damage just canceled\.?$/i,
+	/^you cannot lose control of the first player token\.?$/i,
 	// Shelob's Lair: allyFull(), dealDamage(), checkDeaths(), stageBlocked(), nextPhase(), canPayTravel()
 	/^each player cannot play, or put into play, more than \d+ ally each round\.?$/i,
 	/^while shelob has at least 1 resource on her, she gains: "forced: when shelob is dealt any amount of damage, cancel that damage/i,

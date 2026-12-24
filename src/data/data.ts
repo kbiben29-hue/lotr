@@ -96,6 +96,9 @@ const FIXES: Record<string, Partial<Side>> = {
 	'47360b1a-2428-4795-aec5-30f0a8805d76': { traits: 'Gondor. City.', text: data.cards['47360b1a-2428-4795-aec5-30f0a8805d76']?.text?.replace(/^Gondor\. City /, '') },
 	'0c030b4b-1012-4b80-a942-0177e3923903': { text: 'Cannot have non-Morgul attachments. Wraith on Wings gets +1 [threat] and -1 engagement cost for each resource on it. Forced: At the beginning of the quest phase, place 1 resource on Wraith on Wings (Limit 5 resources.)\nSetup: Add Wraith on Wings to the staging area.' },
 	'9f1f5ce8-2fa6-40e3-ba7c-34fb94db014b': { text: data.cards['9f1f5ce8-2fa6-40e3-ba7c-34fb94db014b']?.text?.replace('Black Dark', 'Black Dart') },
+	// The Tower of Cirith Ungol: X [threat] and no quest points printed as 0, a missing word
+	'78f780fd-fcc0-495e-b132-772ce71dbfa9': { threat: 'X', qp: '-' },
+	'66489fc6-7074-4cbb-8a60-37acd641f7a6': { text: data.cards['66489fc6-7074-4cbb-8a60-37acd641f7a6']?.text?.replace('damage to each in the', 'damage to each enemy in the') },
 	// Cut Off (Journey in the Dark, Nightmare): its shadow effect stands where the text should be
 	'7e9a0e02-59cd-46de-83a8-4b8fe49c7021': {
 		text: 'When Revealed: Either deal 1 damage to each character you control, or progress cannot be placed on the current quest until the end of the round.',

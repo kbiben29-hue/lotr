@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**51 of 272 jobs done. 1729 of 5229 cards (33%) need nothing more.**
+**52 of 272 jobs done. 1739 of 5229 cards (33%) need nothing more.**
 
 For Claude, each time:
 
@@ -58,7 +58,7 @@ One engine change each, and every card that uses the rule starts working. The nu
 - [x] **R22** ~~"Instead", "counts as", "enters play exhausted" and extra permissions~~
 - [x] **R23** ~~Nightmare cards take effect~~
 
-## 3. The Hobbit and the Lord of the Rings trilogy (22/25)
+## 3. The Hobbit and the Lord of the Rings trilogy (23/25)
 
 Every quest of The Hobbit and of the three books, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -83,9 +83,9 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-the_passing_of_the_grey_company** ~~The Passing of the Grey Company (The Lord of the Rings Standalone)~~
 - [x] **Q-the_siege_of_gondor** ~~The Siege of Gondor (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields** ~~The Battle of the Pelennor Fields (The Lord of the Rings Standalone)~~
-- [ ] **Q-the_tower_of_cirith_ungol** The Tower of Cirith Ungol (The Lord of the Rings Standalone) · 25
+- [x] **Q-the_tower_of_cirith_ungol** ~~The Tower of Cirith Ungol (The Lord of the Rings Standalone)~~
 - [ ] **Q-the_black_gate_opens** The Black Gate Opens (The Lord of the Rings Standalone) · 23
-- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 41
+- [ ] **Q-mount_doom** Mount Doom (The Lord of the Rings Standalone) · 40
 - [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
 ## 4. The decks on the start screen (0/8)
@@ -259,7 +259,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_fire_on_the_eastemnet** Fire on the Eastemnet (ALeP - Children of Eorl & Oaths of the Rohirrim) · 31
 - [ ] **Q-alep_the_gap_of_rohan** The Gap of Rohan (ALeP - Children of Eorl & Oaths of the Rohirrim) · 23
 - [ ] **Q-alep_the_glittering_caves** The Glittering Caves (ALeP - Children of Eorl & Oaths of the Rohirrim) · 75
-- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
+- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 34
 - [ ] **Q-alep_blood_in_the_isen** Blood in the Isen (ALeP - Children of Eorl & Oaths of the Rohirrim) · 40
 - [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 70
 - [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 131

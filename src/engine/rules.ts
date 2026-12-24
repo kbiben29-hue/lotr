@@ -80,7 +80,7 @@ function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {
 const fit = (g: Game, src: number, f: Filter, uid: number) => !(f.other && uid === src) && matches(g, uid, f, youOf(g, src))
 
 /** What the effect being carried out just touched (set by engine.ts while it works out a number). */
-export const about: { that: number[]; found: string[]; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[]; /** The card that has just left play (see `Job.gone`). */ gone?: { mire: number; over: number; threat?: number } } = { that: [], found: [] }
+export const about: { that: number[]; found: string[]; /** Progress just placed. */ placed?: number; attacker?: number; /** Cards discarded as this effect's cost. */ lost?: string[]; /** The card that has just left play (see `Job.gone`). */ gone?: { mire: number; over: number; threat?: number } } = { that: [], found: [] }
 export function countOf(g: Game, src: number, c: Count, on = src): number {
 	const i = g.inst[src]
 	const first = g.players[g.first]
@@ -109,6 +109,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return i ? stat(g, src, 'hp') - i.damage : 0
 		case 'goneThreat':
 			return about.gone?.threat ?? 0
+		case 'placed':
+			return about.placed ?? 0
+		case 'hostStat':
+			return i?.attachedTo != null ? stat(g, i.attachedTo, c.stat) : 0
 		case 'attacking':
 			return (g.fight?.attackers ?? []).filter((u) => matches(g, u, { type: 'character', trait: c.trait }, youOf(g, src))).length
 		case 'under':

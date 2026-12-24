@@ -7,7 +7,7 @@ export type Zone = 'play' | 'staging' | 'engaged' | 'active' | 'quest' | 'attach
 
 /** A stat change that lasts until the end of the phase / round (or for good). */
 export interface Mod {
-	stat: Stat
+	stat: Stat | 'eng'
 	n: number
 	until: 'phase' | 'round' | 'game'
 	/** "reduce its [willpower] to 0": the stat is this number, whatever else it gets. */
@@ -137,6 +137,8 @@ export interface Job {
 	last?: { damage: number; progress: number; res: number }
 	/** The card this is about left play: its Mire X, and the damage it had beyond its hit points. */
 	gone?: { mire: number; over: number; threat?: number }
+	/** The progress that set it off (Shagrat). */
+	placed?: number
 	/** Cards discarded by this effect so far ("that hero's threat cost"). */
 	lost?: string[]
 	/** Skip it when its card has left play meanwhile. */
@@ -265,7 +267,8 @@ export interface Game {
 	/** Which cards of the last `search` prompt were picked (their places). */
 	picked?: number[]
 	/** The Ring-bearer (and what's attached) is facedown under this enemy (Watcher in the Water). */
-	taken?: { by: number; cards: Inst[] }
+	/** …or faceup under Topmost Chamber (`guarded`): he comes back unhurt and ready. */
+	taken?: { by: number; cards: Inst[]; guarded?: boolean }
 	/** This enemy's undefended damage goes on the active location (Regiments of Crows). */
 	toActive?: number
 	/** Weapons waiting for an enemy that isn't in play yet (Fiery Whip, Flaming Sword on The Balrog). */

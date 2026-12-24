@@ -158,14 +158,19 @@ export const staging = (g: Game) => inZone(g, 'staging')
 export const engaged = (g: Game, p: number) => [...inZone(g, 'engaged', p).filter((i) => isEnemyType(typeOf(g, i.uid))), ...farEngaged(g).filter((i) => p === g.first || engagesAll(g, i.uid))]
 /** "Cannot leave the staging area … but is considered to be engaged with the first player." (Smaug the Magnificent) */
 /** Watcher in the Water: "Cannot leave the staging area but is considered to be engaged with each player." */
-const engagesAll = (g: Game, uid: number) => /considered to be engaged with each player/i.test(plain(sideDef(g, uid).text))
+const engagesAll = (g: Game, uid: number) => /considered to be engaged with each player/i.test(plain(sideDef(g, uid).text)) || watching(g, uid)
+/** The Two Watchers: "While … in the staging area (enemy side faceup), it is considered to be engaged with each player." (on stages 1B and 3B) */
+const watching = (g: Game, uid: number) => {
+	const m = g.quest != null && g.inst[g.quest] && isEnemy(g, uid) && g.inst[uid].zone === 'staging' ? /While ([^.]+?) is in the staging area \(enemy side faceup\), it [^.]*?is considered to be engaged with each player/i.exec(plain(sideDef(g, g.quest).text)) : null
+	return !!m && bareName(m[1]) === bareName(nameOf(g, uid))
+}
 /** Enemies in the staging area that count as engaged. */
 const farEngaged = (g: Game) => {
 	// "While Bolg is in the staging area, it is considered to be engaged with the first player." (on the quest card)
 	// The Voice of Saruman: "While Orthanc is the active location, Saruman is considered to be engaged with the first player."
 	const wizard = questSays(g, /While Orthanc is the active location, Saruman is considered to be engaged with the first player/i) && actives(g).some((u) => nameOf(g, u) === 'Orthanc') ? ['saruman'] : []
 	const named = Object.values(g.inst).flatMap((i) => (i.zone === 'quest' && i.side === 'A' ? [] : [...plain(sideDef(g, i.uid).text).matchAll(/While (.+?) is in the staging area, it is considered to be engaged with the first player/gi)].map((m) => bareName(m[1]))))
-	return Object.values(g.inst).filter((i) => i.zone === 'staging' && isEnemyType(typeOf(g, i.uid)) && (/considered to be engaged with (?:the first|each) player/i.test(plain(sideDef(g, i.uid).text)) || [...named, ...wizard].includes(bareName(nameOf(g, i.uid)))))
+	return Object.values(g.inst).filter((i) => i.zone === 'staging' && isEnemyType(typeOf(g, i.uid)) && (/considered to be engaged with (?:the first|each) player/i.test(plain(sideDef(g, i.uid).text)) || [...named, ...wizard].includes(bareName(nameOf(g, i.uid))) || watching(g, i.uid)))
 }
 
 /** The Uruk-hai: the heroes the Orcs carry off, and the card they are under. */
@@ -345,6 +350,8 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 		k -= put
 		if (k <= 0) return
 	}
+	// Shagrat: "Cannot take non-combat damage."
+	if (!/^(?:undefended )?attack\b/.test(why) && /Cannot take non-combat damage/i.test(plain(sideDef(g, uid).text))) return log(g, `${nameOf(g, uid)} can't take non-combat damage.`)
 	const tough = kwNum(g, uid, 'Toughness')
 	if (tough) {
 		k -= tough
@@ -404,6 +411,11 @@ function freeBearer(g: Game) {
 		g.inst[i.uid] = i
 		i.ctl = g.first
 		if (i.zone !== 'play') continue
+		if (t.guarded) {
+			i.exhausted = false
+			log(g, `💍 The Ring-bearer is free: ${pname(g, g.first)} gains control of ${nameOf(g, i.uid)}.`)
+			continue
+		}
 		i.exhausted = true
 		i.damage = 1
 		log(g, `💍 ${pname(g, g.first)} takes control of ${nameOf(g, i.uid)}, exhausted with 1 damage.`)
@@ -950,6 +962,7 @@ const numberNow = (g: Game, a: Amt, job: Job): number => {
 	R.about.that = job.that
 	R.about.attacker = job.attack
 	R.about.lost = job.lost
+	R.about.placed = job.placed
 	R.about.gone = job.gone
 	R.about.found = g.found ?? []
 	return fromCard(g, job, (u) => R.amountOf(g, u, a))
@@ -958,7 +971,7 @@ const numberNow = (g: Game, a: Amt, job: Job): number => {
 function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 	const key = String(job.i)
 	// numbers that depend on the table are worked out now
-	const s = ('n' in s0 && typeof s0.n === 'object' ? { ...s0, n: Math.max(numberNow(g, s0.n as Amt, job), 'what' in s0 || s0.s === 'threat' ? -999 : 0) } : s0) as Fixed
+	const s = ('n' in s0 && typeof s0.n === 'object' ? { ...s0, n: Math.max(numberNow(g, s0.n as Amt, job), 'what' in s0 || s0.s === 'threat' || s0.s === 'mod' ? -999 : 0) } : s0) as Fixed
 	const und = !!job.undefended
 	switch (s.s) {
 		case 'note':
@@ -1844,11 +1857,12 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			let uid = Object.values(g.inst).find((i) => bareName(nameOf(g, i.uid)) === want && i.attachedTo == null)?.uid
 			if (uid == null) {
 				const id = takeNamed(g, s.name)
-				if (!id) {
+				// it moves from another card (The One Ring, back to the Ring-bearer)
+				uid = id ? addInst(g, id, 'attached', null, null) : Object.values(g.inst).find((i) => bareName(nameOf(g, i.uid)) === want)?.uid
+				if (uid == null) {
 					log(g, `(${s.name} not found.)`)
 					return 'ok'
 				}
-				uid = addInst(g, id, 'attached', null, null)
 			}
 			g.inst[uid].zone = 'attached'
 			g.inst[uid].attachedTo = us[0]
@@ -2378,6 +2392,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					if (x?.s === 'flip') return !!twoFaced(g, x.to === 'Gollum' ? 'Smeagol' : 'Gollum')
 					// 1 for each threat dial at most
 					if (x?.s === 'grey' && x.do === 'fear') return !fearOf(g, facingIt(g, job)) && !!g.piles['Set aside']?.some((id) => card(id).name === FEAR)
+					if (x?.s === 'ungol' && x.do === 'hand') return g.players[job.player].hand.length >= 3
 					if (x?.s === 'assign') return Object.keys(g.inst).some((u) => matches(g, Number(u), x.f, job.player, job))
 					if (x?.s === 'endPhase') return g.phase === 'staging'
 					const deep = x?.s === 'after' ? x.then[0] : x
@@ -2675,6 +2690,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			return 'ok'
 		}
+		case 'ungol':
+			return ungol(g, s.do, job, key)
 		case 'pelennor':
 			return pelennor(g, s.do, job, key)
 		case 'grey':
@@ -2713,7 +2730,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 	}
 }
-const STAT_LABEL: Record<Stat, string> = { will: '[willpower]', atk: '[attack]', def: '[defense]', hp: 'hit points', threat: '[threat]' }
+const STAT_LABEL: Record<Stat | 'eng', string> = { eng: 'engagement cost', will: '[willpower]', atk: '[attack]', def: '[defense]', hp: 'hit points', threat: '[threat]' }
 const fits = (id: string, want: string) => {
 	const c = card(id)
 	const w = want.replace(/^(a|an|1) /, '').replace(/^(different|non-unique|unique) /, '')
@@ -2881,6 +2898,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				if ('player' in ev && ev.player != null) job.who = ev.player
 				if ('foe' in ev) job.attack = ev.foe
 				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')), threat: isEnemy(g, uid) ? stat(g, uid, 'threat') : 0 }
+				if (ev.k === 'progress') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
 				if (!(GOING.has(ev.k) && i.uid === uid)) job.alive = true
@@ -3371,7 +3389,7 @@ function settle(g: Game) {
 		}
 		const qp = questPoints(g, q.uid)
 		const wait = /do not advance to stage \d+ until the end of the quest phase/i.test(plain(sideDef(g, q.uid).text)) && (g.phase === 'quest' || g.phase === 'staging')
-		if (qp != null && q.progress >= qp && (qp > 0 || q.progress > 0 || caught(g, q.uid) || emptied(g, q.uid)) && !stageBlocked(g) && !wait) defeatStage(g)
+		if (qp != null && q.progress >= qp && (qp > 0 || q.progress > 0 || caught(g, q.uid) || emptied(g, q.uid) || /This stage cannot be defeated while .+? is in play/i.test(plain(sideDef(g, q.uid).text))) && !stageBlocked(g) && !wait) defeatStage(g)
 	}
 }
 /** "Players cannot defeat this stage while X is in play / unless they have N victory points." */
@@ -3418,7 +3436,10 @@ export function stageBlocked(g: Game): string | null {
 		if (!Object.values(g.inst).some((i) => isCharacter(g, i.uid) && bareName(nameOf(g, i.uid)) === bareName(both[1]))) return `${both[1]} has to be in play.`
 		if (!g.victory.some((id) => bareName(card(id).name) === bareName(both[2]))) return `${both[2]} has to be in the victory display.`
 	}
-	const m = /cannot (?:defeat|advance past) this stage (?:while|if) (.+?) (?:is|are) in play/i.exec(t)
+	// Fighting in the Tower: "This stage cannot be defeated unless Topmost Chamber is in the victory display."
+	const got = /This stage cannot be defeated unless ([^.]+?) is in the victory display/i.exec(t)
+	if (got && !g.victory.some((id) => bareName(card(id).name) === bareName(got[1]))) return `${got[1]} has to be in the victory display.`
+	const m = /(?:cannot (?:defeat|advance past) this stage|this stage cannot be defeated) (?:while|if) ([^.]+?) (?:is|are) in play/i.exec(t)
 	if (m) {
 		const want = bareName(m[1])
 		if (Object.values(g.inst).some((i) => bareName(nameOf(g, i.uid)) === want)) return `${m[1]} is in play.`
@@ -3546,7 +3567,12 @@ export function canPayTravel(g: Game, uid: number): boolean {
 		const only = /While (.+?) is in the staging area, players cannot travel to locations not named (.+?)\.(?:$| )/i.exec(plain(sideDef(g, i.uid).text))
 		if (only && bareName(nameOf(g, uid)) !== bareName(only[2]) && staging(g).some((x) => bareName(nameOf(g, x.uid)) === bareName(only[1]))) return false
 	}
+	// Topmost Chamber: "The players cannot travel here unless there is at least 18 progress on stage 2B."
+	const far = /players cannot travel here unless there is at least (\d+) progress on stage (\d)B?/i.exec(plain(sideDef(g, uid).text))
+	if (far && !(g.quest != null && g.stage === Number(far[2]) && g.inst[g.quest].progress >= Number(far[1]))) return false
 	const tr = R.abilitiesOf(g, uid).find((a) => a.kind === 'travel')
+	// Winding Stairs
+	if (tr && /^Each player exhausts a character he controls to travel here/i.test(tr.body)) return active(g).every((p) => characters(g, p).some((i) => !i.exhausted))
 	const on = tr && /^Place \d+ resources? on (.+?) to travel here/i.exec(tr.body)
 	if (on) return Object.values(g.inst).some((i) => bareName(nameOf(g, i.uid)) === bareName(on[1]))
 	// The Stone of Erech
@@ -3855,10 +3881,11 @@ function sysJob(g: Game, k: SysJob) {
 			const atk = stat(g, k.enemy, 'atk')
 			// "During the 'determine combat damage' step of an attack made by an enemy with Phantom, if any damage would be dealt by the attack,
 			// it is cancelled and the defending player raises his threat by an equal amount instead."
-			if (hasKw(g, k.enemy, 'Phantom') && !e.solid && (k.defender == null || g.inst[k.defender])) {
+			const eyes = /deals any amount of damage, cancel the damage and raise the defending player's threat by X instead/i.test(plain(sideDef(g, k.enemy).text)) // The Two Watchers
+			if (((hasKw(g, k.enemy, 'Phantom') && !e.solid) || eyes) && (k.defender == null || g.inst[k.defender])) {
 				const dmg = k.defender == null ? atk : R.forbidden(g, 'damage', k.defender) ? 0 : Math.max(0, atk - stat(g, k.defender, 'def') - kwNum(g, k.defender, 'Toughness'))
-				log(g, `👻 ${nameOf(g, k.enemy)} attacks ${pname(g, k.player)}${k.defender == null ? ', undefended' : `, ${nameOf(g, k.defender)} defends`}: ${dmg} damage becomes threat (Phantom).`)
-				if (dmg) raiseThreat(g, k.player, dmg, 'Phantom')
+				log(g, `👻 ${nameOf(g, k.enemy)} attacks ${pname(g, k.player)}${k.defender == null ? ', undefended' : `, ${nameOf(g, k.defender)} defends`}: ${dmg} damage becomes threat${eyes ? '' : ' (Phantom)'}.`)
+				if (dmg) raiseThreat(g, k.player, dmg, eyes ? nameOf(g, k.enemy) : 'Phantom')
 				if (g.ended) return
 			} else if (k.defender != null && g.inst[k.defender]) {
 				const dmg = Math.max(0, atk - stat(g, k.defender, 'def'))
@@ -3947,7 +3974,8 @@ function sysJob(g: Game, k: SysJob) {
 			if (g.ended) return
 			const old = g.first
 			// "Do not pass the first player token."
-			const keep = g.keepFirst || g.quest != null && g.inst[g.quest] && /Do not pass the first player token/i.test(plain(sideDef(g, g.quest).text))
+			// Last of the Company: "You cannot lose control of the first player token."
+			const keep = g.keepFirst || Object.values(g.inst).some((i) => i.zone === 'attached' && /You cannot lose control of the first player token/i.test(plain(sideDef(g, i.uid).text))) || g.quest != null && g.inst[g.quest] && /Do not pass the first player token/i.test(plain(sideDef(g, g.quest).text))
 			if (!keep) g.first = nextPlayer(g, g.first)
 			if (old !== g.first) log(g, `${pname(g, g.first)} is now the first player.`)
 			for (const i of Object.values(g.inst)) {
@@ -4011,7 +4039,7 @@ function mustDefend(g: Game, enemy: number, p: number): number | null {
 }
 /** "Poisoned characters cannot be declared as attackers or defenders against Attercop." */
 export function shuns(g: Game, enemy: number, uid: number): boolean {
-	const no = /Allies cannot be declared as attackers or defenders against (.+?)\./i.exec(plain(sideDef(g, enemy).text))
+	const no = /Allies cannot (?:be declared as attackers or defenders|attack or defend) against (.+?)\./i.exec(plain(sideDef(g, enemy).text))
 	if (no && bareName(no[1]) === bareName(nameOf(g, enemy)) && /Ally/.test(typeOf(g, uid))) return true
 	const m = /^(\w+) characters cannot be declared as attackers or defenders against (.+?)\.?$/im.exec(sentences(plain(sideDef(g, enemy).text)).join('\n'))
 	if (!m || bareName(m[2]) !== bareName(nameOf(g, enemy))) return false
@@ -4898,6 +4926,76 @@ function pelennor(g: Game, what: Extract<Step, { s: 'pelennor' }>['do'], job: Jo
 				break
 			}
 			if (job.src != null) removeInst(g, job.src, 'victory')
+			return 'ok'
+		}
+	}
+}
+
+/** The Tower of Cirith Ungol. */
+function ungol(g: Game, what: Extract<Step, { s: 'ungol' }>['do'], job: Job, key: string): 'ok' | 'wait' {
+	switch (what) {
+		case 'chamber': {
+			// "The first player loses control of the Ring-bearer, places it faceup under Topmost Chamber as a guarded objective. Then, the first player
+			// attaches Last of the Company to a hero he controls and attaches The One Ring to that hero."
+			const u = ringBearer(g)
+			const named = (x: string) => Object.values(g.inst).find((i) => bareName(nameOf(g, i.uid)) === bareName(x))
+			const us = chooseCards(g, job, key, heroes(g, g.first).filter((h) => h.uid !== u).map((h) => h.uid), 1, g.first, 'Choose the hero for Last of the Company: he carries The One Ring until the Ring-bearer is free.')
+			if (!us) return 'wait'
+			const by = named('Topmost Chamber')
+			if (u != null && by) {
+				g.taken = { by: by.uid, cards: [g.inst[u]], guarded: true }
+				delete g.inst[u]
+				log(g, `💍 ${card(g.taken.cards[0].id).name} is a prisoner under ${nameOf(g, by.uid)}.`)
+			}
+			for (const i of us.length ? [named('Last of the Company'), named('The One Ring')] : []) {
+				if (!i) continue
+				Object.assign(i, { zone: 'attached', attachedTo: us[0], ctl: g.first })
+				log(g, `${nameOf(g, i.uid)} is attached to ${nameOf(g, us[0])}.`)
+			}
+			return 'ok'
+		}
+		case 'copy': {
+			// "If there is a copy of that enemy in the staging area, discard that copy as well. If there is not, add the discarded enemy to the staging area."
+			const id = g.found?.pop()
+			g.found = []
+			if (!id) return 'ok'
+			const twin = staging(g).find((i) => isEnemy(g, i.uid) && nameOf(g, i.uid) === card(id).name)
+			if (twin) {
+				log(g, `There is a ${card(id).name} in the staging area: it is discarded as well.`)
+				removeInst(g, twin.uid, 'discard')
+				return 'ok'
+			}
+			const k = g.encDiscard.lastIndexOf(id)
+			if (k < 0) return 'ok'
+			g.encDiscard.splice(k, 1)
+			comeIn(g, id, 'staging', g.first)
+			return 'ok'
+		}
+		case 'flip': {
+			const i = job.src != null ? g.inst[job.src] : undefined
+			if (!i || i.side === 'B') return 'ok'
+			Object.assign(i, { side: 'B', damage: 0, progress: 0, res: 0, mods: [], used: {} })
+			log(g, `🔄 ${nameOf(g, i.uid)} awake: the enemy side is faceup.`)
+			toStaging(g, i.uid)
+			fire(g, { k: 'staged', uid: i.uid })
+			return 'ok'
+		}
+		case 'turn': {
+			const p = g.combat?.player ?? job.player
+			const hit = g.jobs.find((j) => j.sys?.k === 'attackDamage' && j.sys.enemy === job.attack)
+			const foes = engaged(g, p).filter((i) => i.uid !== job.attack).map((i) => i.uid)
+			if (!foes.length || hit?.sys?.k !== 'attackDamage') return 'ok'
+			const us = chooseCards(g, job, key, foes, 1, p, 'Choose the enemy this attack is resolved against.')
+			if (!us) return 'wait'
+			hit.sys.defender = us[0]
+			log(g, `The attack is resolved against ${nameOf(g, us[0])}.`)
+			return 'ok'
+		}
+		case 'hand': {
+			const P = g.players[job.player]
+			log(g, `${pname(g, job.player)} discards ${P.hand.length} cards.`)
+			tally(g, 'discard', P.hand.length)
+			P.discard.push(...P.hand.splice(0))
 			return 'ok'
 		}
 	}

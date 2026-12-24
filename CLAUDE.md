@@ -118,6 +118,9 @@ npm run fetch   # scripts/fetch-cards.mjs (DragnCards plugin 1 + RingsDB) then n
   `emptied()` (stage 2 with X = 0 is over), `isAssault()` / `besieged()` (Assault: no progress by questing or player cards, a lost quest damages Minas Tirith), City Wall in `dealDamage()`, `progress.first`
   (any active location, then here), `goneThreat` (`Job.gone.threat`), `g.struck` (characters this enemy attack damaged: `attachSelf.struck`), damage on enemies from questing (stage 4) in `onQuest()`,
   `onlyEngaged()`, Fire-filled Trench in the `cancel` step, `token.max`. Tests: `pelennor.test.ts`.
+  The Tower of Cirith Ungol: `ungol` step (`ungol()`); the Ring-bearer under Topmost Chamber = `g.taken` with `guarded` (back unhurt when it leaves play), `watching()` (The Two Watchers' enemy side counts as engaged with
+  each player, from the quest card), their damage becomes threat in `attackDamage`, a stage with 0 quest points is over once what blocks it is gone (`settle()`), counts `placed` (`Job.placed`: progress just placed) and
+  `hostStat`, `mod` can lower engagement costs (negative X used to be cut off at 0), `attachNamed` also moves a card that is attached elsewhere. Tests: `cirith-ungol.test.ts`.
   Known misreading: in the older sentence tables of dsl.ts an X nobody defined is read as 1 (`num(…) ?? 1`: “Place X progress”, “Reveal X cards”, “remove X progress”); fixed for “deal X damage”. The checker doesn't see it.
   Saga tests: `saga.test.ts`; Hobbit tests: `hobbit.test.ts`.
 - `src/engine/triggers.ts` — reads “After an enemy engages you” into a `Trig` (table `T`) and matches it with an `Ev`.

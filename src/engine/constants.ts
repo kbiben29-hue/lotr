@@ -46,6 +46,10 @@ export type Count =
 	| { o: 'hpLeft' }
 	/** The [threat] an enemy had when it left play. */
 	| { o: 'goneThreat' }
+	/** Progress just placed ("After progress is placed on the quest, …"). */
+	| { o: 'placed' }
+	/** This stat of the card it is attached to. */
+	| { o: 'hostStat'; stat: StatKey }
 	| { o: 'attacking'; trait: string }
 export type Target = 'self' | 'attached' | 'active' | 'quest' | 'stage' | Filter
 export type Act =
@@ -466,7 +470,7 @@ export function effects(s0: string, verb: string): Eff[] | null {
 			s = s.slice(m[0].length)
 			continue
 		}
-		if ((m = /^an? \[(\w+)\] (?:resource )?icon/i.exec(s))) {
+		if ((m = /^an? \[(\w+)\] (?:resource )?icon/i.exec(s) ?? /^the \[(\w+)\] sphere/i.exec(s))) {
 			out.push({ e: 'icon', sphere: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })
 			s = s.slice(m[0].length)
 			continue
@@ -552,6 +556,9 @@ export function readConstant(sentence: string, name: string): Rule[] | null {
 }
 function read(t: string, cond: C[]): Rule[] | null {
 	let m: RegExpExecArray | null
+	// The Two Watchers' enemy side, on stages 1B and 3B (that it counts as engaged: `farEngaged()` in engine.ts)
+	if ((m = /^While (.+?) is in the staging area \(enemy side faceup\), it (gets \+(\d+) \[threat\] and \+(\d+) \[defense\] and )?is considered to be engaged with each player$/i.exec(t)))
+		return [{ cond, t: { type: 'enemy', zone: 'staging', name: m[1] }, eff: m[2] ? [{ e: 'stat', stat: 'threat', n: { base: Number(m[3]) } }, { e: 'stat', stat: 'def', n: { base: Number(m[4]) } }] : [] }]
 	if (/^while attached(?: to .+?)?, (?:~ )?counts as an? /i.test(t)) t = t.replace(/^while attached(?: to .+?)?, /i, '')
 	// "If A, or if B, …": a rule for each
 	const or = /^(If .+?), or if (.+)$/i.exec(t)

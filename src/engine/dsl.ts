@@ -120,7 +120,7 @@ export type Step =
 	| { s: 'heal'; to: Ref; n: Amt | 'all' }
 	| { s: 'ready'; to: Ref }
 	| { s: 'exhaust'; to: Ref; alt?: number }
-	| { s: 'mod'; to: Ref; stat: Stat; n: Amt; until: 'phase' | 'round' | 'game'; alt?: Amt }
+	| { s: 'mod'; to: Ref; stat: Stat | 'eng'; n: Amt; until: 'phase' | 'round' | 'game'; alt?: Amt }
 	/** `bypass`: straight on the quest; otherwise the active location comes first. */
 	| { s: 'progress'; to: Ref; n: Amt; bypass?: boolean; /** On any active location first, then here. */ first?: boolean }
 	| { s: 'unprogress'; to: Ref; n: Amt | 'all' }
@@ -344,6 +344,8 @@ export type Step =
 	| { s: 'cancel'; what: 'wr' | 'shadow' }
 	/** The Battle of the Pelennor Fields: `pelennor()` in engine.ts. */
 	| { s: 'pelennor'; do: 'esquires' | 'retreat' | 'home' | 'orc' | 'fleet' }
+	/** The Tower of Cirith Ungol (engine.ts `ungol()`): the Ring-bearer under Topmost Chamber, the enemy just discarded and its copy, The Two Watchers' other side, the attack turned on another enemy, the whole hand discarded. */
+	| { s: 'ungol'; do: 'chamber' | 'copy' | 'flip' | 'turn' | 'hand' }
 
 export interface Ctx {
 	/** The card's name (its own references become "this"). */
@@ -920,6 +922,24 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		for (const x of flat(a)) if (x.s === 'progress') x.bypass = true
 		return a
 	}
+	// The Tower of Cirith Ungol
+	const ungol = (x: string) => flat(out).some((y) => y.s === 'ungol' && y.do === x)
+	if (/^The first player loses control of the Ring-bearer, places it faceup under Topmost Chamber as a guarded objective\.?$/i.test(s)) return [{ s: 'ungol', do: 'chamber' }]
+	if (/^(?:Then, )?the first player attaches Last of the Company to a hero he controls and attaches The One Ring to that hero\.?$/i.test(s) && ungol('chamber')) return []
+	if ((m = /^Shuffle the encounter discard pile into the encounter deck and discard cards until (\d+) (enem(?:y|ies)|locations?|treacher(?:y|ies)) (?:is|are) discarded\.?$/i.exec(s)))
+		return [{ s: 'shuffleDiscardIn' }, { s: 'until', f: { type: /^e/i.test(m[2]) ? 'enemy' : /^l/i.test(m[2]) ? 'location' : 'treachery' }, n: Number(m[1]) }]
+	if (/^If there is a copy of that enemy in the staging area, discard that copy as well\.?$/i.test(s)) return [{ s: 'ungol', do: 'copy' }]
+	if (/^If there is not, add the discarded enemy to the staging area\.?$/i.test(s) && ungol('copy')) return []
+	// (stageBlocked() and freeBearer() keep to these)
+	if (/^This stage cannot be defeated unless .+ is in the victory display\.?$/i.test(s) || /^When the Ring-bearer is free of encounters, the first player gains control of it\.?$/i.test(s)) return []
+	if ((m = /^The first player moves (.+?) from the victory display to the staging area \((?:location|(enemy)) side faceup\)\.?$/i.exec(s)) && isCardName(m[1])) return [{ s: 'addNamed', name: m[1], to: 'staging', vp: true, ...(m[2] ? { side: 'B' as const } : {}) }]
+	if ((m = /^flip (.+?) to its enemy side and move it to the staging area\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'ungol', do: 'flip' }]
+	if (/^If you are engaged with another enemy, resolve this attack against that enemy\.?$/i.test(s) && ctx.shadow) return [{ s: 'ungol', do: 'turn' }]
+	if (/^Each player must choose: either discard your hand \(with at least 3 cards in it\), or he reveals an encounter card\.?$/i.test(s))
+		return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'options', labels: ['discard your hand (at least 3 cards)', 'reveal an encounter card'], opts: [[{ s: 'ungol', do: 'hand' }], [{ s: 'reveal', n: 1 }]] }] }]
+	if ((m = /^(.+?) gets -X engagement cost until the end of the round\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'mod', to: { r: 'self' }, stat: 'eng', n: { base: 0, mul: -1, of: { o: 'placed' } }, until: 'round' }]
+	if (/^X is the amount of progress just placed\.?$/i.test(s) && /"placed"/.test(JSON.stringify(out))) return []
+	if (/^Until the end of the phase, that enemy gets -X \[threat\], where X is the attached hero's \[willpower\]\.?$/i.test(s)) return [{ s: 'mod', to: { r: 'that' }, stat: 'threat', n: { base: 0, mul: -1, of: { o: 'hostStat', stat: 'will' } }, until: 'phase' }]
 	// The Battle of the Pelennor Fields
 	if (/^The players may attach Esquire of Rohan and Esquire of Gondor to different heroes\.?$/i.test(s)) return [{ s: 'pelennor', do: 'esquires' }]
 	if ((m = /^Each player adds 1 set aside (.+?) to the staging area and reveals an encounter card\.?$/i.exec(s))) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'addNamed', name: m[1], to: 'staging' }, { s: 'reveal', n: 1 }] }]
