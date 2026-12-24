@@ -1,3 +1,4 @@
+import { InviteBox } from './Invite'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMotion } from './motion'
 import { useLongPress } from './look'
@@ -1352,12 +1353,8 @@ function Menu({ g, me, dispatch, close, openSearch, onExit, link }: { g: Game; m
 				</div>
 				{link && (
 					<>
-						<h4>Your friend's invite link</h4>
-						<div className="invite-link">{link}</div>
-						<div className="btns">
-							<button onClick={() => navigator.clipboard?.writeText(link)}>📋 Copy</button>
-							{!!navigator.share && <button onClick={() => navigator.share({ url: link, title: 'Join my LotR LCG game' }).catch(() => {})}>📤 Share</button>}
-						</div>
+						<h3>Invite your friend (back)</h3>
+						<InviteBox link={link} />
 					</>
 				)}
 				<h4>The game</h4>

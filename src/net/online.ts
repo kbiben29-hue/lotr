@@ -28,6 +28,11 @@ export function joinCodeFromUrl(): string | null {
 	const c = new URLSearchParams(window.location.search).get('join')
 	return c && /^[a-z0-9]{4,16}$/.test(c) ? c : null
 }
+/** The game code in something a friend pasted: the invite link (with or without text around it) or just the code. */
+export function parseJoinCode(text: string): string | null {
+	const m = /[?&]join=([a-z0-9]{4,16})(?![a-z0-9])/i.exec(text) ?? /^\s*([a-z0-9]{4,16})\s*$/i.exec(text)
+	return m ? m[1].toLowerCase() : null
+}
 export function clearJoinFromUrl() {
 	const u = new URL(window.location.href)
 	u.searchParams.delete('join')

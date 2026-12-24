@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { card, starterDeck, type PlayerDeck } from '../data/data'
 import { cardImg } from './Card'
 import { DeckPicker } from './Screens'
+import { InviteBox } from './Invite'
+import { parseJoinCode } from '../net/online'
 
 /** Host: waiting for the friend to open the invite link. */
 export function Lobby({ title, link, status, onCancel }: { title: string; link: string; status: string; onCancel: () => void }) {
-	const [copied, setCopied] = useState(false)
-	const canShare = typeof navigator !== 'undefined' && !!navigator.share
 	return (
 		<div className="screen lobby">
 			<div className="row-between">
@@ -18,25 +18,45 @@ export function Lobby({ title, link, status, onCancel }: { title: string; link: 
 			</div>
 			<section className="panel">
 				<h3>{title}</h3>
-				<p>Send your friend this link. When they open it, they pick their name and deck, and the game starts on both screens.</p>
-				<div className="invite-link">{link}</div>
-				<div className="btns">
-					{canShare && (
-						<button className="primary" onClick={() => navigator.share({ title: 'Play The Lord of the Rings LCG with me', text: `Join my game: ${title}`, url: link }).catch(() => {})}>
-							📤 Share the link
-						</button>
-					)}
-					<button
-						className={canShare ? '' : 'primary'}
-						onClick={() => {
-							navigator.clipboard?.writeText(link).then(() => setCopied(true))
-						}}
-					>
-						{copied ? '✓ Copied' : '📋 Copy the link'}
-					</button>
-				</div>
+				<p>When your friend scans the code or opens the link, they pick their name and deck, and the game starts on both screens.</p>
+				<InviteBox link={link} title={title} />
 				<p className="status">{status}</p>
 				<p className="sub">Keep this screen open until your friend joins. You can both close the game and come back later: open it from “Your games” and it reconnects.</p>
+			</section>
+		</div>
+	)
+}
+
+/** Home → Play with a friend: start a game and invite them, or join theirs. */
+export function FriendScreen({ onHost, onJoin, onBack }: { onHost: () => void; onJoin: (code: string) => void; onBack: () => void }) {
+	const [text, setText] = useState('')
+	const code = parseJoinCode(text)
+	return (
+		<div className="screen join">
+			<div className="row-between">
+				<button className="ghost" onClick={onBack}>
+					← Back
+				</button>
+				<h2>Play with a friend</h2>
+				<span />
+			</div>
+			<section className="panel">
+				<h3>Invite a friend</h3>
+				<p>Choose a scenario and your deck. You then get a QR code they can scan and a link you can send. They play on their own device with their own deck.</p>
+				<button className="primary big" onClick={onHost}>
+					🤝 Start a game
+				</button>
+			</section>
+			<section className="panel">
+				<h3>Join a friend's game</h3>
+				<p>Scan their QR code with your camera or open their link. You can also paste the link here.</p>
+				<input value={text} placeholder="Paste the invite link" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => setText(e.target.value)} />
+				{text.trim() && !code && <p className="status">That doesn't look like an invite link.</p>}
+				<div className="btns">
+					<button disabled={!code} onClick={() => code && onJoin(code)}>
+						Join
+					</button>
+				</div>
 			</section>
 		</div>
 	)

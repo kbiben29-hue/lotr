@@ -1773,3 +1773,18 @@ button.link {
 .pick-row .hand-note img {
 	height: 0.9em;
 }
+/* invite: QR code beside (or above) the link */
+.invite-box {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+	gap: 16px;
+}
+.invite-box > div {
+	min-width: 0;
+}
+.qr {
+	display: block;
+	width: min(100%, 260px);
+	margin: 8px auto;
+	border-radius: 10px;
+}

@@ -6,7 +6,8 @@
   Defend (or Take the damage) then its abilities — `bubbleActions()`, each greyed with the reason when it can't be done now; these only
   pick — the commit / attack / defend / undefended prompts in the tray also show the choices as cards (`row()` in `PromptPanel`), and
   nothing happens until Confirm), `Screens.tsx` (home, box → quest → mode, players and decks,
-  RingsDB import / browse / file upload, play style), `Online.tsx` (lobby with invite link, join screen),
+  RingsDB import / browse / file upload, play style), `Online.tsx` (“Play with a friend” screen, lobby, join screen), `Invite.tsx` (QR code and invite link,
+  in the lobby and the ☰ menu),
   `Card.tsx`, `motion.ts`, `look.ts`, `styles.css`. `src/store.ts`: saved games (with `style`, `online`) and decks.
 - `src/net/` — online play like Afterlife: `transport.ts` (PeerJS from a CDN; `?net=local` = BroadcastChannel
   between tabs for testing), `online.ts` (messages; host is the referee and sends the whole Game after every

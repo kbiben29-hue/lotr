@@ -8,7 +8,7 @@ import { newDeckId, type SavedGame } from '../store'
 
 // ───────────────────────────── home ─────────────────────────────
 
-export function Home({ games, onNew, onDecks, onOpen, onDelete }: { games: SavedGame[]; onNew: () => void; onDecks: () => void; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
+export function Home({ games, onNew, onFriend, onDecks, onOpen, onDelete }: { games: SavedGame[]; onNew: () => void; onFriend: () => void; onDecks: () => void; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
 	return (
 		<div className="screen home">
 			<header className="hero">
@@ -19,6 +19,9 @@ export function Home({ games, onNew, onDecks, onOpen, onDelete }: { games: Saved
 			</header>
 			<button className="primary big" onClick={onNew}>
 				⚔ New game
+			</button>
+			<button className="big" onClick={onFriend}>
+				🤝 Play with a friend
 			</button>
 			<button className="big" onClick={onDecks}>
 				🂠 My decks
@@ -68,13 +71,13 @@ const STYLES: { k: PlayStyle; label: string; text: string }[] = [
 	{ k: 'solo', label: 'Solo', text: 'One deck, one player.' },
 	{ k: 'twoHanded', label: 'Two-handed', text: 'You play two decks yourself; the table follows whichever deck has to act.' },
 	{ k: 'local', label: 'Same device', text: '2–4 players passing one phone or tablet around.' },
-	{ k: 'online', label: 'Invite a friend', text: 'Your friend plays on their own phone, tablet or computer. You get a link to send them; they pick their own deck.' },
+	{ k: 'online', label: 'Invite a friend', text: 'Your friend plays on their own phone, tablet or computer. You get a QR code to scan and a link to send; they pick their own deck.' },
 ]
 
 const MODES: ('easy' | 'normal' | 'nightmare')[] = ['easy', 'normal', 'nightmare']
 const MODE_TEXT = { easy: 'Easy: the scenario without its nastiest encounter cards, and each hero starts with 1 extra resource.', normal: 'The standard game.', nightmare: 'Nightmare: the scenario plus its Nightmare deck.' }
 
-export function NewGame({ decks, onSaveDeck, onDeleteDeck, onStart, onBack }: { decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => boolean; onDeleteDeck: (id: string) => void; onStart: (s: NewGameSetup) => void; onBack: () => void }) {
+export function NewGame({ withFriend, decks, onSaveDeck, onDeleteDeck, onStart, onBack }: { /** came from “Play with a friend” */ withFriend?: boolean; decks: PlayerDeck[]; onSaveDeck: (d: PlayerDeck) => boolean; onDeleteDeck: (id: string) => void; onStart: (s: NewGameSetup) => void; onBack: () => void }) {
 	const [box, setBox] = useState<number | null>(null)
 	const [quest, setQuest] = useState<number | null>(null)
 	const [mode, setMode] = useState<'easy' | 'normal' | 'nightmare'>('normal')
@@ -97,6 +100,10 @@ export function NewGame({ decks, onSaveDeck, onDeleteDeck, onStart, onBack }: { 
 	const [seats, setPlayers] = useState<{ name: string; deck: PlayerDeck | null }[]>([0, 1, 2, 3].map((k) => ({ name: `Player ${k + 1}`, deck: k === 0 ? starterDeck('coreLeadership') : null })))
 	// a deck changed in the deck builder changes for every hand that plays it
 	const players = seats.map((p) => (p.deck?.id ? { ...p, deck: decks.find((d) => d.id === p.deck!.id) ?? p.deck } : p))
+	useEffect(() => {
+		if (withFriend) pickStyle('online')
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [])
 	const [choosing, setChoosing] = useState<number | null>(null)
 	const B = box != null ? BOXES[box] : null
 	const Q = B && quest != null ? B.quests[quest] : null
@@ -131,7 +138,7 @@ export function NewGame({ decks, onSaveDeck, onDeleteDeck, onStart, onBack }: { 
 				<button className="ghost" onClick={box == null ? onBack : quest == null ? () => setBox(null) : () => setQuest(null)}>
 					← Back
 				</button>
-				<h2>New game</h2>
+				<h2>{style === 'online' ? 'Play with a friend' : 'New game'}</h2>
 				<span />
 			</div>
 			{box == null ? (
@@ -200,7 +207,7 @@ export function NewGame({ decks, onSaveDeck, onDeleteDeck, onStart, onBack }: { 
 							<li key={k} className="panel">
 								{!(style === 'online' && k === 1) && <input value={p.name} onChange={(e) => setPlayers(players.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)))} />}
 								{style === 'online' && k === 1 ? (
-									<p className="sub">🤝 Your friend picks their name and deck when they open your invite link.</p>
+									<p className="sub">🤝 Your friend picks their name and deck when they scan your QR code or open your invite link.</p>
 								) : p.deck ? (
 									<button className="deck-line" onClick={() => setChoosing(k)}>
 										<span className="heroes-row">

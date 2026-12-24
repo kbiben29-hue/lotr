@@ -3,7 +3,7 @@ import { newGame, migrate, tryApply } from './engine/engine'
 import type { Game, Intent } from './engine/types'
 import { Board } from './ui/Board'
 import { DeckPicker, Home, NewGame, type NewGameSetup } from './ui/Screens'
-import { JoinScreen, Lobby } from './ui/Online'
+import { FriendScreen, JoinScreen, Lobby } from './ui/Online'
 import { useLongPress } from './ui/look'
 import { card, type PlayerDeck } from './data/data'
 import { cardImg } from './ui/Card'
@@ -27,7 +27,7 @@ function LookLayer() {
 	)
 }
 
-type Screen = { s: 'home' } | { s: 'new' } | { s: 'decks' } | { s: 'game'; id: string } | { s: 'lobby'; code: string } | { s: 'join'; code: string }
+type Screen = { s: 'home' } | { s: 'new'; friend?: boolean } | { s: 'friend' } | { s: 'decks' } | { s: 'game'; id: string } | { s: 'lobby'; code: string } | { s: 'join'; code: string }
 
 export default function App() {
 	const [games, setGames] = useState<SavedGame[]>(() => loadGames())
@@ -140,7 +140,7 @@ export default function App() {
 			hostRef.current = { code, host: h }
 			h.onConnection((c) => attachGuest(c, code))
 			h.onError((e) => setNetStatus(e))
-			setNetStatus('Waiting for your friend to open the link…')
+			setNetStatus('Waiting for your friend to scan the code or open the link…')
 		} catch (e) {
 			setNetStatus((e as Error).message)
 		}
@@ -270,15 +270,17 @@ export default function App() {
 	const online = current?.online
 	return (
 		<>
-			{screen.s === 'home' && <Home games={games} onNew={() => setScreen({ s: 'new' })} onDecks={() => setScreen({ s: 'decks' })} onOpen={(id) => (setHistory([]), setScreen({ s: 'game', id }))} onDelete={(id) => (deleteGame(id), setGames(loadGames()))} />}
+			{screen.s === 'home' && <Home games={games} onNew={() => setScreen({ s: 'new' })} onFriend={() => setScreen({ s: 'friend' })} onDecks={() => setScreen({ s: 'decks' })} onOpen={(id) => (setHistory([]), setScreen({ s: 'game', id }))} onDelete={(id) => (deleteGame(id), setGames(loadGames()))} />}
 			{screen.s === 'decks' && <DeckPicker decks={decks} onSaveDeck={keepDeck} onDeleteDeck={dropDeck} onBack={() => setScreen({ s: 'home' })} />}
+			{screen.s === 'friend' && <FriendScreen onHost={() => setScreen({ s: 'new', friend: true })} onJoin={(code) => (setNetStatus(''), setScreen({ s: 'join', code }))} onBack={() => setScreen({ s: 'home' })} />}
 			{screen.s === 'new' && (
 				<NewGame
+					withFriend={screen.friend}
 					decks={decks}
 					onSaveDeck={keepDeck}
 					onDeleteDeck={dropDeck}
 					onStart={start}
-					onBack={() => setScreen({ s: 'home' })}
+					onBack={() => setScreen({ s: screen.friend ? 'friend' : 'home' })}
 				/>
 			)}
 			{screen.s === 'lobby' && (
@@ -290,7 +292,7 @@ export default function App() {
 						hostRef.current?.host.destroy()
 						hostRef.current = null
 						pending.current = null
-						setScreen({ s: 'new' })
+						setScreen({ s: 'new', friend: true })
 					}}
 				/>
 			)}

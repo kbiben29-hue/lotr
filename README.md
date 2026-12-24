@@ -16,7 +16,7 @@ players on one device, with the rules run by the game. It's a fan project with n
   on Demand, ALeP), then a quest, in **Easy**, **Normal** or **Nightmare** where it exists. The scenario is laid out
   the way DragnCards prepares it: quest deck, encounter deck, setup cards in the staging area, set-aside cards.
 - **How you play**: **Solo**, **Two-handed** (you run two decks; the table follows whichever deck has to act),
-  **Same device** (2–4 players passing a phone or tablet), or **Invite a friend**: you get a link to send them,
+  **Same device** (2–4 players passing a phone or tablet), or **Invite a friend**: you get a QR code to scan and a link to send them,
   they pick their name and deck on their own phone, tablet or computer, and you play the same table together
   (your browser is the referee; the connection goes directly between you through PeerJS). Close the game and
   reopen it from “Your games” and it reconnects.
