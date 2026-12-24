@@ -153,6 +153,8 @@ export interface Job {
 	attack?: number
 	/** The shadow card with a Wizardry effect that set it off (Saruman, Wolf of Isengard). */
 	wizard?: string
+	/** Who took part in the attack that destroyed it (Merry). */
+	by?: number[]
 	/** System job. */
 	sys?: SysJob
 	/** Part of another effect ("each player …"): goes on counting with it. */

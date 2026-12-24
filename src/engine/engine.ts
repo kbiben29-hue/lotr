@@ -483,7 +483,7 @@ function checkDeaths(g: Game, by: number[] = []) {
 		const hp = stat(g, i.uid, 'hp')
 		if (i.damage <= 0 || hp <= 0 || i.damage < hp) continue
 		// Dori may still take that damage
-		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && JSON.stringify(j.steps).includes('takeDamage'))) continue
+		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && /takeDamage|"unharmed"/.test(JSON.stringify(j.steps)))) continue
 		if (i.captive) {
 			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
 			tally(g, 'kill')
@@ -1049,7 +1049,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const us = refs(g, s.to, job, key, 'add resources to')
 			if (!us) return 'wait'
 			for (const u of us) {
-				if (g.inst[u].ctl != null && R.barred(g, 'gain', g.inst[u].ctl!)) {
+				if (R.forbidden(g, 'gain', u) || (g.inst[u].ctl != null && R.barred(g, 'gain', g.inst[u].ctl!))) {
 					log(g, `${nameOf(g, u)} can't gain resources.`)
 					continue
 				}
@@ -3391,6 +3391,10 @@ function collect(g: Game, ev: Ev): Job[] {
 				if (ev.k === 'damaged') Object.assign(job, { placed: (ev.now ?? 0) - (ev.was ?? 0), hurt: ev.uid })
 				if (ev.k === 'progress') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
 				if (ev.k === 'alone') job.placed = ev.excess
+				if (ev.k === 'destroyed') job.by = ev.by
+				// Merry: nobody to ready, nothing to ask
+				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
+				if (ev.k === 'justRevealed') job.wizard = ev.id
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
 				if (!(GOING.has(ev.k) && i.uid === uid)) job.alive = true
@@ -3403,7 +3407,7 @@ function collect(g: Game, ev: Ev): Job[] {
 		}
 	}
 	// Peril: only the player who revealed the card may respond
-	const peril = (ev.k === 'wr' || ev.k === 'revealed') && /\bPeril\b/.test(`${card(ev.id).kw ?? ''} ${card(ev.id).text ?? ''}`) ? ev.player : null
+	const peril = (ev.k === 'wr' || ev.k === 'revealed' || ev.k === 'justRevealed') && /\bPeril\b/.test(`${card(ev.id).kw ?? ''} ${card(ev.id).text ?? ''}`) ? ev.player : null
 	for (const p of active(g)) {
 		if ((peril != null && p !== peril) || g.players[p].noPlay === `${g.round}:${g.phase}`) continue
 		const top = topUsed(g, p) ? undefined : topCard(g, p)
@@ -3677,6 +3681,8 @@ function reveal(g: Game, p: number, engages = false) {
 		log(g, `${c.name} has surge.`)
 		jobs.push(sys({ k: 'reveal', player: p }, p))
 	}
+	// Frodo, before anything the card does (not for a card that's immune, can't be canceled or is guarding)
+	if (!proof && !/cannot be canceled/i.test(plain(c.text)) && !R.barred(g, 'cancel', p) && (uid == null || (g.inst[uid] && g.inst[uid].guards == null && !immuneTo(g, uid, { srcId: 'player' } as Job)))) jobs.unshift(...collect(g, { k: 'justRevealed', id, player: p, ...(uid != null ? { uid } : {}) }))
 	g.jobs.splice(0, 0, ...jobs)
 }
 
@@ -4322,6 +4328,9 @@ function sysJob(g: Game, k: SysJob) {
 			g.lastQuest = { will, threat, result }
 			log(g, `Quest: ${will} ${STAT_LABEL[questStat(g)]} vs ${threat} [threat].`)
 			const after: Job[] = []
+			// Bilbo (Mount Gundabad): "If the players quest successfully, deal 1 damage to that enemy"
+			if (result > 0) after.push(...(g.delayed ?? []).filter((d) => d.at === 'questOk').map((d) => d.job))
+			g.delayed = g.delayed?.filter((d) => d.at !== 'questOk')
 			if (result !== 0) {
 				after.push(...collect(g, { k: result > 0 ? 'questOk' : 'questFail' }))
 				for (const i of Object.values(g.inst)) if (i.committed && isCharacter(g, i.uid)) after.push(...collect(g, { k: 'quested', uid: i.uid, ok: result > 0 }))
@@ -4977,6 +4986,9 @@ const titlesFor = (g: Game, uid: number, p: number) => {
 	}).map((c) => c.id)
 }
 /** Aragorn, Gimli, Legolas and Boromir. */
+/** Merry: the other exhausted characters that took part in the attack. */
+const rallied = (g: Game, self: number | null, by: number[] = []) => [...new Set(by)].filter((u) => u !== self && g.inst[u]?.exhausted && isCharacter(g, u) && !R.forbidden(g, 'ready', u))
+
 function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const self = job.src != null && g.inst[job.src] ? job.src : null
@@ -5021,6 +5033,72 @@ function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: strin
 				g.inst[u].exhausted = false
 				log(g, `${nameOf(g, u)} is readied.`)
 			}
+			return 'ok'
+		}
+		case 'rally': {
+			const got = chooseCards(g, job, key, rallied(g, self, job.by), 1, p, `${job.title}: choose a character to ready.`)
+			if (!got) return 'wait'
+			for (const u of got) {
+				g.inst[u].exhausted = false
+				log(g, `${nameOf(g, u)} is readied.`)
+				fire(g, { k: 'ready', uid: u })
+			}
+			return 'ok'
+		}
+		case 'unharmed': {
+			if (self == null) return 'ok'
+			const k = Math.min(job.placed ?? 0, g.inst[self].damage)
+			if (!k) return 'ok'
+			g.inst[self].damage -= k
+			log(g, `${nameOf(g, self)}: ${k} damage cancelled.`)
+			raiseThreat(g, p, k, job.title)
+			return 'ok'
+		}
+		case 'bilbo': {
+			;(g.delayed ??= []).push({ at: 'questOk', job: { title: job.title, steps: [{ s: 'hero', do: 'bilboHit' }], i: 0, src: job.src, srcId: job.srcId, player: p, that: job.that.slice(), picks: {} } })
+			return 'ok'
+		}
+		case 'bilboHit': {
+			for (const u of job.that) if (g.inst[u] && isEnemy(g, u)) dealDamage(g, u, g.inst[u].guards != null ? 2 : 1, job.title, self != null ? [self] : [])
+			checkDeaths(g, self != null ? [self] : [])
+			return 'ok'
+		}
+		case 'sam': {
+			if (job.picks[key] || self == null) return 'ok'
+			const P = g.players[p]
+			const traits = traitsOf(g, self).map(bareName)
+			const fit = P.deck.slice(0, 5).filter((id) => {
+				const c = card(id)
+				return c.type === 'Ally' && !allyFull(g, p) && !(c.unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === c.name)) && (c.traits ?? '').split('.').some((t) => t.trim() && traits.includes(bareName(t.trim())))
+			})
+			// "that ally" is nobody until one comes into play
+			job.that = []
+			if (!fit.length) {
+				P.deck = shuffle(P.deck, g.rng)
+				log(g, `${job.title}: no ally among the top 5 cards shares a Trait.`)
+				return 'ok'
+			}
+			g.queue.push({ kind: 'search', player: p, title: `${job.title}: put an ally into play`, cards: fit, from: 'deck', pick: 1, to: 'play', key, rest: 'shuffle' })
+			return 'wait'
+		}
+		case 'unreveal': {
+			const id = job.wizard
+			if (!id) return 'ok'
+			const uid = job.that.find((u) => g.inst[u]?.id === id)
+			const at = g.encDiscard.lastIndexOf(id)
+			if (uid == null && at < 0) return 'ok'
+			const name = card(id).name
+			const had = g.jobs.some((j) => j !== job && j.fx === 'wr' && j.srcId === id)
+			g.jobs = g.jobs.filter((j) => j === job || !((j.fx === 'wr' && j.srcId === id) || j.title === `Riddle: ${name}`))
+			if (had) fire(g, { k: 'canceled', id, player: p })
+			if (uid != null) removeInst(g, uid, 'deckShuffle')
+			else {
+				g.encDiscard.splice(at, 1)
+				g.encounter = shuffle([...g.encounter, id], g.rng)
+			}
+			log(g, `${name} is canceled and shuffled back into the encounter deck.`)
+			// after the card's surge and doomed, which still happen
+			g.jobs.splice(1, 0, sys({ k: 'reveal', player: p }, p))
 			return 'ok'
 		}
 		case 'nurn': {
@@ -5882,7 +5960,9 @@ function step(g: Game, it: Intent): string | null {
 					if (k >= 0) P.deck.splice(k, 1)
 					if (h.to === 'hand') P.hand.push(id)
 					else {
-						fire(g, { k: 'enter', uid: addInst(g, id, 'play', h.player, h.player) })
+						const uid = addInst(g, id, 'play', h.player, h.player)
+						if (g.jobs[0]) g.jobs[0].that = [uid]
+						fire(g, { k: 'enter', uid })
 					}
 					log(g, `${P.name} takes ${card(id).name}.`)
 				}

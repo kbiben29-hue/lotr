@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**63 of 272 jobs done. 1900 of 5229 cards (36%) need nothing more.**
+**64 of 272 jobs done. 1913 of 5229 cards (37%) need nothing more.**
 
 For Claude, each time:
 
@@ -101,12 +101,12 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
-## 5. Heroes (1/9)
+## 5. Heroes (2/9)
 
 Best known first.
 
 - [x] **H-1** ~~Aragorn, Gandalf, Legolas, Gimli, Boromir~~
-- [ ] **H-2** Frodo, Sam, Merry, Pippin, Bilbo · 17
+- [x] **H-2** ~~Frodo, Sam, Merry, Pippin, Bilbo~~
 - [ ] **H-3** Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir · 8
 - [ ] **H-4** Théoden, Éowyn, Éomer, Théodred and Rohan · 6
 - [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 9
@@ -125,7 +125,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 18
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 39
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 43
-- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 37
+- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 36
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 40
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 21

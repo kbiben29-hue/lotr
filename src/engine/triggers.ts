@@ -12,6 +12,8 @@ export type Ev =
 	| { k: 'time'; at: 'start' | 'end'; of: TimeOf }
 	| { k: 'commit'; uid: number }
 	| { k: 'commitDone'; player: number | null }
+	/** An encounter card just revealed, while its effects can still be cancelled (Frodo). */
+	| { k: 'justRevealed'; uid?: number; id: string; player: number }
 	/** 'questDone': after the quest resolves, whoever won. */
 	| { k: 'questOk' | 'questFail' | 'questDone' }
 	/** A character that was committed when the quest resolved. */
@@ -209,7 +211,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) enters (?:play|your play area)(?: under your control)?$/, (m) => [{ k: 'enter', who: W(m[1]) }]],
 	[/^(.+?) (?:enters|is added to|is revealed and added to) the staging area$/, (m) => [{ k: 'staged', who: W(m[1]) }]],
 	[/^(.+?) (?:leaves play|is discarded from play)$/, (m) => [{ k: 'leaves', who: W(m[1]) }]],
-	[/^(.+?) is revealed(?: from the encounter deck)?$/, (m) => [{ k: 'revealed', who: W(m[1]) }]],
+	[/^(.+?) is revealed(?: from (?:the top of )?the encounter deck)?$/, (m) => [{ k: 'revealed', who: W(m[1]) }]],
 	[new RegExp(`^${PLAYER} draws? (?:any number of cards|1 or more cards|a card|cards?)$`), (m) => [{ k: 'drawn', p: playerOf(m[1]) }]],
 	[/^(.+?) is added to the victory display$/, (m) => [{ k: 'victory', who: W(m[1]) }]],
 	[/^(.+?) (?:readies|is readied)$/, (m) => [{ k: 'ready', who: W(m[1]) }]],
@@ -238,6 +240,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 	if (!a.timing) {
 		const b = a.body
 		if (a.kind === 'response' && /^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card/i.test(b)) return [{ k: 'wr', who: /treachery/i.test(b.slice(0, 70)) ? { type: 'treachery' } : 'any' }]
+		if (a.kind === 'response' && /^cancel the effect of an encounter card just revealed/i.test(b)) return [{ k: 'justRevealed' }]
 		if (a.kind === 'response' && /^cancel (?:a|the) shadow effect/i.test(b)) return [{ k: 'shadowFx' }]
 		return null
 	}

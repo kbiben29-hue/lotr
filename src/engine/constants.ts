@@ -510,6 +510,7 @@ const ACTS: [RegExp, Act][] = [
 	[/^(?:ready|be readied)$/, 'ready'],
 	[/^(?:take damage|be damaged|be dealt damage)$/, 'damage'],
 	[/^be healed(?: by (?:player )?card effects)?$/, 'heal'],
+	[/^gain resources from (?:non-treasure cards|player card effects)$/, 'gain'],
 	[/^be optionally engaged$/, 'optEngage'],
 	[/^be engaged$/, 'engage'],
 	[/^leave the staging area$/, 'leaveStaging'],
@@ -562,6 +563,8 @@ export function readConstant(sentence: string, name: string): Rule[] | null {
 	if (hit !== undefined) return hit
 	// "+1 [willpower], +1 [attack] +1 [defense]" (a missing "and")
 	let t = bare(sentence).trim().replace(/\s+/g, ' ').replace(/(\[\w+\]) ([+-]\d+ \[\w+\])(?=\.?$)/, '$1 and $2')
+	// Bilbo: the quest that deals him sees to the hero limit; there are no boons outside campaign mode
+	t = t.replace(/does not count against the hero limit and /i, '').replace(/ and can trigger action and response effects on cards in the boons area/i, '')
 	const nm = bare(name).trim()
 	if (nm.length > 1) t = t.replace(new RegExp(`(?:\\b[Tt]he )?(?<![\\w])${esc(nm.replace(/^The /, ''))}(?![\\w])`, 'g'), '~')
 	// Escort from Edoras: "While committed to a quest, ~ gets …"

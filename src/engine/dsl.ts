@@ -396,7 +396,7 @@ export type Step =
 	/** A resource icon until the end of the phase. */
 	| { s: 'icon'; sphere: string }
 	/** Famous heroes' own abilities (`heroStep()` in engine.ts). `name`: "If that hero is Legolas". */
-	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn'; name?: string; stat?: Stat; n?: number }
+	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn' | 'rally' | 'unharmed' | 'bilbo' | 'bilboHit' | 'sam' | 'unreveal'; name?: string; stat?: Stat; n?: number }
 	/** Bombur: -1 [threat] on a location (none at all on an Underground one). */
 	| { s: 'quiet' }
 	/** Longbeard Elder, after looking at the top encounter card. */
@@ -587,6 +587,10 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^ready a Title attachment with a printed cost of 1 attached to this$/i, () => ({ s: 'hero', do: 'readyTitle' })],
 	[/^deal (\d+) damage to each enemy engaged with a single player$/i, (m) => ({ s: 'hero', do: 'sweep', n: Number(m[1]) })],
 	[/^reduce your threat to your starting threat level$/i, () => ({ s: 'hero', do: 'startThreat' })],
+	// the Hobbit heroes: Merry, Frodo (Spirit), Bilbo (Mount Gundabad)
+	[/^ready another character that participated in that attack$/i, () => ({ s: 'hero', do: 'rally' })],
+	[/^cancel the damage and instead raise your threat by the amount of damage (?:he|she) would have been dealt$/i, () => ({ s: 'hero', do: 'unharmed' })],
+	[/^if the players quest successfully, deal 1 damage to that enemy \(2 damage instead if it is guarding a card\)$/i, () => ({ s: 'hero', do: 'bilbo' })],
 	// "that character's controller …" (Lieutenant of Orthanc), "its owner …" (Ring-wall): the player the event names
 	[/^(?:that (?:character|hero|ally)'s controller|its owner) (?:must )?(discards .+)$/i, (m, c) => {
 		const a = parseSentence(m[1].replace(/^discards/i, 'Discard').replace(/\bhis\b/g, 'your').replace(/\ba random card\b/i, '1 random card'), c)
@@ -1032,11 +1036,27 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 	return out
 }
 
+/** Sentences of the Hobbit heroes that are more than one step. */
+const HOBBITS: [RegExp, () => Step[]][] = [
+	[/^until the end of the round, that enemy does not make engagement checks\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'check' }], until: 'round' }]],
+	// Sam Gamgee
+	[/^he gets \+1 \[willpower\] \+1 \[attack\] and \+1 \[defense\] until the end of the round\.?$/i, () => (['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))],
+	[/^search the top 5 cards of your deck for an ally that shares a Trait with .+ and put it into play\.?$/i, () => [{ s: 'hero', do: 'sam' }]],
+	[/^at the end of the round, if that ally is still in play, add it to your hand\.?$/i, () => [{ s: 'delay', at: 'refresh', steps: [{ s: 'toHand', to: { r: 'that' } }] }]],
+	// Frodo (The Black Riders, The Road Darkens)
+	[/^cancel the effect of an encounter card just revealed from the encounter deck\.?$/i, () => [{ s: 'hero', do: 'unreveal' }]],
+	[/^shuffle that card back into the encounter deck and reveal another encounter card\.?$/i, () => []],
+	[/^target the attacking enemy\.?$/i, () => []],
+	[/^then, this attack deals no damage and each player raises his threat by 2\.?$/i, () => [{ s: 'noHarm' }, { s: 'threat', who: 'each', n: 2 }]],
+]
+
 /** Steps inside "each player …" and conditions too. */
 const flat = (out: Step[]): Step[] => out.flatMap((x) => (x.s === 'perPlayer' ? flat(x.steps) : x.s === 'when' || x.s === 'if' || x.s === 'buy' ? [x, ...flat(x.then)] : [x]))
 /** Sentences that change the step before them, or read as a few steps at once. [] = taken care of. */
 function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	let m: RegExpExecArray | null
+	const hob = HOBBITS.find(([re]) => re.test(s))
+	if (hob) return hob[1]()
 	// "Reveal 3 encounter cards per player. Bilbo Baggins may spend X resources to reduce the total number … by X."
 	if (/^Bilbo Baggins may spend X resources to reduce the (?:total )?number of encounter cards revealed by X\.?$/i.test(s)) {
 		const r = flat(out).filter((x) => x.s === 'reveal').pop()
