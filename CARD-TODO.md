@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**61 of 272 jobs done. 1871 of 5229 cards (36%) need nothing more.**
+**62 of 272 jobs done. 1892 of 5229 cards (36%) need nothing more.**
 
 For Claude, each time:
 
@@ -88,7 +88,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-mount_doom** ~~Mount Doom (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
-## 4. The decks on the start screen (7/8)
+## 4. The decks on the start screen (8/8)
 
 The ready-made decks, so a game out of the box works best first.
 
@@ -99,7 +99,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-dwarves_of_durin** ~~Starter deck: Dwarves of Durin~~
 - [x] **D-elves_of_lorien** ~~Starter deck: Elves of Lórien~~
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
-- [ ] **D-riders_of_rohan** Starter deck: Riders of Rohan · 24
+- [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
 ## 5. Heroes (0/9)
 
@@ -128,15 +128,15 @@ The cards you build decks with, by sphere.
 - [ ] **P-tactics-allies-a-k** Tactics allies A-K · 37
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 40
-- [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 23
+- [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 21
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 31
-- [ ] **P-tactics-events-l-z** Tactics events L-Z · 32
+- [ ] **P-tactics-events-l-z** Tactics events L-Z · 30
 - [ ] **P-spirit-allies-a-k** Spirit allies A-K · 41
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 31
-- [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 25
+- [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 24
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 24
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 32
-- [ ] **P-spirit-events-l-z** Spirit events L-Z · 36
+- [ ] **P-spirit-events-l-z** Spirit events L-Z · 35
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 35
 - [ ] **P-lore-allies-l-z** Lore allies L-Z · 25
 - [ ] **P-lore-attachments-a-k** Lore attachments A-K · 23

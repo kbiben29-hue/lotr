@@ -84,6 +84,10 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Riders of Rohan: stat() (War Axe, Spear of the Mark), payers() (The Muster of Rohan)
+	[/gets? \+1 \[attack\] for each attachment it has with the restricted keyword/i, () => true],
+	[/\(\+2 \[attack\] instead if attacking an enemy in the staging area\)/i, () => true],
+	[/^while paying for .+, each \w+ hero you control is considered to have an? \[\w+\] icon\.?$/i, () => true],
 	// Elves of Lórien: the commit intent, payers(), stat()
 	[/^allies you control do not exhaust to commit to the quest during the round they enter play\.?$/i, () => true],
 	[/^you may spend resources from (elrond|~)'s resource pool to pay for/i, () => true],

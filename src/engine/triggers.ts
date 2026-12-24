@@ -41,6 +41,8 @@ export type Ev =
 	/** An attack by an enemy or a character: before it resolves, and after. */
 	| { k: 'attacks'; uid: number; after: boolean; player: number }
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
+	/** A character that attacked by itself, and the damage the enemy didn't need. */
+	| { k: 'alone'; uid: number; excess: number; player: number }
 	/** Attackers were declared against this enemy (once, however many). */
 	| { k: 'attacked'; uid: number; player: number }
 	/** A location sank: as many mire tokens as its Mire X. */
@@ -173,6 +175,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is healed(?: by .+)?$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
 	[/^(.+?) (?:attacks|makes an attack)(?: (?:against )?(?:you|a player))?$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
 	[/^(.+?) is (?:declared an as|declared as an|declared an) attacker(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
+	[/^(.+?) attacks alone$/, (m) => [{ k: 'alone', who: W(m[1]) }]],
 	[/^(.+?) declares an attack$/, (m) => [{ k: 'attacker', who: W(m[1]) }]],
 	[/^(.+?) is declared as a defender(?: against (.+))?$/, (m) => [{ k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
 	[/^(.+?) is declared as an attacker or(?: a)? defender(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }, { k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],

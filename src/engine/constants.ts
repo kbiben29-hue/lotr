@@ -564,6 +564,8 @@ export function readConstant(sentence: string, name: string): Rule[] | null {
 	let t = bare(sentence).trim().replace(/\s+/g, ' ').replace(/(\[\w+\]) ([+-]\d+ \[\w+\])(?=\.?$)/, '$1 and $2')
 	const nm = bare(name).trim()
 	if (nm.length > 1) t = t.replace(new RegExp(`(?:\\b[Tt]he )?(?<![\\w])${esc(nm.replace(/^The /, ''))}(?![\\w])`, 'g'), '~')
+	// Escort from Edoras: "While committed to a quest, ~ gets …"
+	t = t.replace(/^while committed to (a|the) quest, ~ (.+?)\.?$/i, '~ $2 while ~ is committed to $1 quest')
 	const out = read(t.replace(/(?<!["'])\.$/, ''), [])
 	memo.set(key, out)
 	return out

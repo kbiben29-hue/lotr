@@ -64,6 +64,8 @@ function one(p: string): Step[] | null {
 	if ((m = /^discard (\d+) random cards? from each player's hand$/i.exec(t))) return [{ s: 'discardRandom', who: 'each', n: Number(m[1]) }]
 	// Zigil Miner: the number is named as it happens
 	if (/^exhaust this and name a number$/i.test(t)) return [{ s: 'exhaust', to: { r: 'self' } }]
+	// Fastred: once the attack is over
+	if (/^return that enemy to the staging area$/i.test(t)) return [{ s: 'after', then: [{ s: 'toStaging', to: { r: 'attacker' } }] }]
 	if ((m = /^exhaust (.+)$/i.exec(t))) {
 		const to = refOf(m[1])
 		return to && [{ s: 'exhaust', to }]

@@ -42,6 +42,8 @@ export interface Inst {
 	/** Encounter cards dealt face down as shadow cards (card ids). */
 	shadows: string[]
 	committed?: boolean
+	/** Riddermark Knight: discarded once this attack is over. */
+	spent?: boolean
 	mods: Mod[]
 	/** Resource icons gained until the end of the phase (Narvi's Belt). */
 	icons?: string[]
@@ -307,6 +309,12 @@ export interface Game {
 	waiting?: { on: string; id: string }[]
 	/** Encounter cards the first player reveals on top of the usual ones this round (Drums in the Deep). */
 	moreReveals?: number
+	/** Wait no Longer: encounter cards not revealed this round. */
+	fewer?: { round: number; n: number }
+	/** Oath of Eorl: who attacks before the enemies do this round. */
+	oath?: { round: number; players: number[] }
+	/** Forth Eorlingas!: the phase in which Rohan heroes reach the staging area. */
+	forth?: string
 	/** Separate staging areas: the one in focus, the others' quest / active location, and who is still to play this phase. */
 	split?: { here: number; solo: boolean; todo: number[]; areas: Record<number, { quest: number | null; stage: number; active: number | null; active2: number | null; current: number | null }> }
 	/** Enemies' engagement costs are 0 until the end of the engagement phase. */

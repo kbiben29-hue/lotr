@@ -7,6 +7,8 @@ export interface Ability {
 	/** "Planning Action", "Combat Action"… → the phase it's limited to. */
 	phase?: string
 	/** "After Aragorn commits to a quest" (responses / forced effects). */
+	/** “Valour …”: only at 40 threat or more. */
+	valour?: boolean
 	timing?: string
 	/** "Exhaust Denethor" (paid before the effect). */
 	cost?: string
@@ -202,6 +204,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			if (k === 'last gasp') a.timing = 'When this enemy is destroyed'
 			if (k === 'resolution') a.timing = 'When this stage is defeated'
 			if (mk.phase && mk.phase !== 'Valour') a.phase = mk.phase.toLowerCase()
+			if (mk.phase === 'Valour') a.valour = true
 			const lim = /\(Limit (once|twice|\d+ times?) per (phase|round|game)[^)]*\)\.?/i.exec(a.body) ?? /(?<=\. )Limit (once|twice|\d+ times?) per (phase|round|game)\.?$/i.exec(a.body)
 			if (lim) {
 				a.limit = lim[2].toLowerCase() as Ability['limit']

@@ -47,6 +47,7 @@ const extraStages = (g: Game) => Object.values(g.inst).filter((i) => isExtraStag
 const riddleStage = (g: Game, uid: number) => isExtraStage(g, uid) && /except by answering riddles/i.test(plain(sideDef(g, uid).text))
 export const attachments = (g: Game, uid: number) => Object.values(g.inst).filter((i) => i.attachedTo === uid)
 
+const PER_RESTRICTED = /gets? \+1 \[attack\] for each attachment (?:it|he|she) has with the restricted keyword/i
 const ATTACH_MOD = /attached (hero|character|ally|enemy|location)(?: \([^)]*\))? gets ([+-−]\d+) \[(willpower|attack|defense|threat)\](?:,? (?:and )?([+-−]\d+) \[(willpower|attack|defense|threat)\])?(?:,? (?:and )?([+-−]\d+) \[(willpower|attack|defense|threat)\])?(?: and ([+-−]\d+) hit points?)?/i
 const HP_MOD = /attached (?:hero|character|ally|enemy)(?: \([^)]*\))? gets ([+-−]\d+) hit points?/i
 const STATN: Record<string, Stat> = { willpower: 'will', attack: 'atk', defense: 'def', threat: 'threat' }
@@ -69,7 +70,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 		if (R.isBlank(g, a)) continue
 		// wordings constants.ts can't read whole: at least the numbers
 		const t = sentences(plain(card(a.id).text))
-			.filter((x) => /^attached/i.test(x) && !readConstant(x, card(a.id).name))
+			.filter((x) => /^attached/i.test(x) && !readConstant(x, card(a.id).name) && !PER_RESTRICTED.test(x))
 			.join(' ')
 		if (!t) continue
 		const m = ATTACH_MOD.exec(t)
@@ -89,6 +90,13 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// Bow of the Galadhrim: "+2 [attack] instead if attacking an enemy not engaged with you"
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy not engaged with you/i.test(plain(card(a.id).text))).length
+	// War Axe: one for each restricted attachment
+	if (s === 'atk')
+		for (const a of attachments(g, uid))
+			if (!R.isBlank(g, a) && PER_RESTRICTED.test(plain(card(a.id).text))) v += attachments(g, uid).filter((x) => /\bRestricted\b/.test(`${card(x.id).kw ?? ''} ${plain(card(x.id).text)}`)).length
+	// Spear of the Mark: "+2 [attack] instead if attacking an enemy in the staging area"
+	if (s === 'atk' && g.fight?.defender != null && g.inst[g.fight.defender]?.zone === 'staging' && g.fight.attackers.includes(uid))
+		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy in the staging area/i.test(plain(card(a.id).text))).length
 	// Uruk-hai Tracker: "+2 [attack] against characters with 2 or fewer printed hit points"
 	if (s === 'atk' && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid)) {
 		const m = /gets \+(\d+) \[attack\] against characters with (\d+) or fewer printed hit points/i.exec(plain(d.text))
@@ -3083,6 +3091,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'gondor':
 			return gondor(g, s.do, job, key)
+		case 'rohan':
+			return rohan(g, s.do, job, key)
 		case 'lorien':
 			return lorien(g, s.do, job, key)
 		case 'peekShadow': {
@@ -3354,6 +3364,11 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (!ts) continue
 			const mine = i.ctl ?? i.owner ?? g.first
 			if (!ts.some((t) => trigMatches(t, ev, i.uid, mine, L))) continue
+			if (a.valour && !valiant(g, mine)) continue
+			// Horn of the Mark: judged while the character is still there
+			if (/^if that character shares at least one trait with the attached hero/i.test(a.body) && (i.exhausted || uid == null || i.attachedTo == null || !isCharacter(g, uid) || uid === i.attachedTo || !shareTrait(g, uid, i.attachedTo))) continue
+			// Firefoot: only with somewhere for the damage to go
+			if (ev.k === 'alone' && !spillTargets(g, mine).length) continue
 			const key = limitKey(i, line, a)
 			if (a.limit && i.used?.[key]) continue
 			// "Any player may trigger this response.": each is asked, until one does
@@ -3372,6 +3387,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')), threat: isEnemy(g, uid) ? stat(g, uid, 'threat') : 0 }
 				if (ev.k === 'damaged') Object.assign(job, { placed: (ev.now ?? 0) - (ev.was ?? 0), hurt: ev.uid })
 				if (ev.k === 'progress') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
+				if (ev.k === 'alone') job.placed = ev.excess
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
 				if (!(GOING.has(ev.k) && i.uid === uid)) job.alive = true
@@ -4144,7 +4160,8 @@ function nextPhase(g: Game, to: Phase) {
 		settle(g)
 		g.phase = now
 	}
-	const due = (g.delayed ?? []).filter((d) => d.at === ending)
+	// (committing → staging is still the quest phase)
+	const due = to === 'staging' ? [] : (g.delayed ?? []).filter((d) => d.at === ending)
 	if (due.length) {
 		g.delayed = g.delayed!.filter((d) => d.at !== ending)
 		g.jobs.unshift(...due.map((d) => d.job), ...evs.flatMap((ev) => collect(g, ev)), sys({ k: 'phase', to, done: true }))
@@ -4200,16 +4217,18 @@ function phaseBody(g: Game, p: Phase) {
 			}
 			const order = active(g)
 			const fi = order.indexOf(g.first)
+			let skip = g.fewer?.round === g.round ? g.fewer.n : 0
+			const show = (q: number) => (skip > 0 ? void skip-- : void g.jobs.push(sys({ k: 'reveal', player: q }, q)))
 			for (let k = 0; k < order.length; k++) {
 				const q = order[(fi + k) % order.length]
 				// The Battle of the Morannon: "the first player … reveals 1 encounter card for each resource on The Black Gate"
 				const times = q === g.first && questSays(g, /the first player does not reveal an encounter card as normal\. Instead, he reveals 1 encounter card for each resource on The Black Gate/i) ? blackGate(g) : 1
-				for (let t = 0; t < times; t++) g.jobs.push(sys({ k: 'reveal', player: q }, q))
+				for (let t = 0; t < times; t++) show(q)
 			}
 			const lead = order.includes(g.first) ? g.first : order[0]
-			for (let k = R.extra(g, 'reveal', lead) + (g.moreReveals ?? 0); k > 0; k--) g.jobs.push(sys({ k: 'reveal', player: lead }, lead))
+			for (let k = R.extra(g, 'reveal', lead) + (g.moreReveals ?? 0); k > 0; k--) show(lead)
 			// "During the quest phase, reveal 1 additional encounter card for each player in the game."
-			if (questSays(g, /reveal 1 additional encounter card for each player in the game/i)) for (let k = 0; k < alive(g).length; k++) g.jobs.push(sys({ k: 'reveal', player: lead }, lead))
+			if (questSays(g, /reveal 1 additional encounter card for each player in the game/i)) for (let k = 0; k < alive(g).length; k++) show(lead)
 			g.jobs.push(sys({ k: 'questResolve' }))
 			return
 		}
@@ -4368,8 +4387,10 @@ function sysJob(g: Game, k: SysJob) {
 				if (opts.length) g.queue.push({ kind: 'assign', player: g.first, n: arch, title: `Archery: assign ${arch} damage among characters${allies.length ? ' (allies first)' : ''}`, options: opts, ...(allies.length ? { first: allies } : {}) })
 			}
 			const jobs: Job[] = []
+			const early = g.oath?.round === g.round ? turnOrder(g).filter((q) => g.oath!.players.includes(q)) : []
+			for (const q of early) jobs.push(sys({ k: 'playerAttacks', player: q }, q))
 			for (const q of turnOrder(g)) for (const e of engaged(g, q).sort((a, b) => stat(g, b.uid, 'eng') - stat(g, a.uid, 'eng'))) jobs.push(sys({ k: 'enemyAttack', enemy: e.uid, player: q }, q))
-			for (const q of turnOrder(g)) jobs.push(sys({ k: 'playerAttacks', player: q }, q))
+			for (const q of turnOrder(g)) if (!early.includes(q)) jobs.push(sys({ k: 'playerAttacks', player: q }, q))
 			jobs.push(sys({ k: 'phase', to: 'refresh' }))
 			g.jobs.push(...jobs)
 			return
@@ -4494,10 +4515,13 @@ function sysJob(g: Game, k: SysJob) {
 			const def = past ? 0 : stat(g, k.enemy, 'def')
 			log(g, `${who.map((u) => nameOf(g, u)).join(' + ')} attack ${nameOf(g, k.enemy)}: ${atk} [attack] vs ${def} [defense].`)
 			const after = who.flatMap((u) => collect(g, { k: 'attacks', uid: u, after: true, player: k.player }))
+			const excess = who.length === 1 ? Math.max(0, atk - def - Math.max(0, stat(g, k.enemy, 'hp') - g.inst[k.enemy].damage)) : 0
 			dealDamage(g, k.enemy, Math.max(0, atk - def), 'attack', who)
 			g.fight = undefined
 			checkDeaths(g, who)
+			if (excess && g.inst[who[0]]) after.push(...collect(g, { k: 'alone', uid: who[0], excess, player: k.player }))
 			g.jobs.unshift(...after)
+			for (const u of who) if (g.inst[u]?.spent) removeInst(g, u, 'discard')
 			return
 		}
 		case 'refresh': {
@@ -4605,6 +4629,8 @@ const onlyEngaged = (g: Game, uid: number) => /Only the engaged player can decla
 /** Dúnhere: "can target enemies in the staging area when he attacks alone. When doing so, he gets +1 [attack]." */
 const loner = (g: Game, uid: number) => /can target enemies in the staging area when (?:he|she|it) attacks alone/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid])
 /** In the staging area, and not counted as engaged with anybody. */
+/** Forth Eorlingas!: a Rohan hero that may attack into the staging area. */
+const rider = (g: Game, uid: number) => g.forth === phaseKey(g) && isHero(g, uid) && traitsOf(g, uid).includes('Rohan')
 const aloof = (g: Game, enemy: number) => g.inst[enemy].zone === 'staging' && !exposed(g, enemy) && !farEngaged(g).some((i) => i.uid === enemy)
 /** The attack these characters make on this enemy, with everything that only counts while they do. */
 export function attackTotal(g0: Game, who: number[], enemy: number): number {
@@ -4618,7 +4644,7 @@ function targetsOf(g: Game, p: number, uid: number): number[] {
 		.filter((i) => isEnemy(g, i.uid) && ((i.zone === 'engaged' && active(g).includes(i.ctl!)) || i.zone === 'staging'))
 		.map((i) => i.uid)
 		.filter((e) => p === g.first || !/only the first player can declare attackers against/i.test(plain(sideDef(g, e).text)))
-		.filter((e) => facing(g, e, p) || exposed(g, e) || (!onlyEngaged(g, e) && (aloof(g, e) ? loner(g, uid) : hasKw(g, uid, 'Ranged'))))
+		.filter((e) => facing(g, e, p) || exposed(g, e) || (!onlyEngaged(g, e) && (aloof(g, e) ? loner(g, uid) || rider(g, uid) : hasKw(g, uid, 'Ranged'))))
 		.filter((e) => !R.forbidden(g, 'beAttacked', e) && !shuns(g, e, uid))
 }
 const strikers = (g: Game, p: number): number[] => (g.noAttacks === g.round ? [] : characters(g, p).filter((c) => !c.exhausted && !c.ko && !R.forbidden(g, 'attack', c.uid) && targetsOf(g, p, c.uid).length).map((c) => c.uid))
@@ -4632,9 +4658,9 @@ function farTargets(g: Game, p: number, uid: number, where: 'away' | 'staging'):
 }
 /** Enemies a player can attack: engaged with them, or with anyone (needs a Ranged character). */
 export function attackable(g: Game, p: number): number[] {
-	const rider = characters(g, p).some((c) => !c.exhausted && !R.forbidden(g, 'attack', c.uid) && loner(g, c.uid))
+	const reach = characters(g, p).some((c) => !c.exhausted && !R.forbidden(g, 'attack', c.uid) && (loner(g, c.uid) || rider(g, c.uid)))
 	return (Object.values(g.inst)
-		.filter((i) => ((i.zone === 'engaged' && active(g).includes(i.ctl!)) || farEngaged(g).includes(i) || (i.zone === 'staging' && (rider || exposed(g, i.uid)))) && isEnemy(g, i.uid) && !i.used?.[hitKey(g, i.uid, p)])
+		.filter((i) => ((i.zone === 'engaged' && active(g).includes(i.ctl!)) || farEngaged(g).includes(i) || (i.zone === 'staging' && (reach || exposed(g, i.uid)))) && isEnemy(g, i.uid) && !i.used?.[hitKey(g, i.uid, p)])
 		.filter((i) => p === g.first || !/only the first player can declare attackers against/i.test(plain(sideDef(g, i.uid).text)))
 		.filter((i) => facing(g, i.uid, p) || exposed(g, i.uid) || !onlyEngaged(g, i.uid))
 		.filter((i) => facing(g, i.uid, p) || exposed(g, i.uid) || aloof(g, i.uid) || characters(g, p).some((c) => !c.exhausted && hasKw(g, c.uid, 'Ranged')))
@@ -4660,7 +4686,10 @@ export function payers(g: Game, p: number, id: string): number[] {
 	const mine = (card(id).traits ?? '').split('.').map((t) => t.trim()).filter(Boolean)
 	const devoted = /\bDevoted\b/.test(`${card(id).kw ?? ''} ${card(id).text ?? ''}`) && hs.filter((h) => !/Baggins|Fellowship/.test(sphereOf(h.id))).every((h) => traitsOf(g, h.uid).some((t) => mine.includes(t)))
 	const elrond = (uid: number) => card(id).type === 'Ally' && /Spirit|Leadership|Tactics/.test(sp) && /resource pool to pay for \[spirit\], \[leadership\], and \[tactics\] allies/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid])
-	return hs.filter((h) => sp === 'Neutral' || devoted || hasIcon(g, h.uid, sp) || elrond(h.uid)).map((h) => h.uid)
+	// The Muster of Rohan
+	const lent = /While paying for .+?, each (\w+) hero you control is considered to have an? \[(\w+)\] icon/i.exec(plain(card(id).text))
+	const lends = (uid: number) => !!lent && lent[2].toLowerCase() === sp.toLowerCase() && traitsOf(g, uid).includes(lent[1])
+	return hs.filter((h) => sp === 'Neutral' || devoted || hasIcon(g, h.uid, sp) || elrond(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
@@ -4957,6 +4986,178 @@ function springTraps(g: Game, uid: number) {
 }
 /** Ithilien Pit: "Any character may choose attached enemy as the target of an attack." */
 const exposed = (g: Game, enemy: number) => attachments(g, enemy).some((a) => /Any character may choose attached enemy as the target of an attack/i.test(plain(card(a.id).text)))
+/** “Valour …”: 40 threat or more (80 in a Dire quest). */
+const valiant = (g: Game, p: number) => g.players[p].threat >= (isDire(g) ? 80 : 40)
+const shareTrait = (g: Game, a: number, b: number) => traitsOf(g, a).some((t) => traitsOf(g, b).includes(t))
+/** Enemies a player could pull to them. */
+const awayFrom = (g: Game, p: number) => Object.values(g.inst).filter((i) => isEnemy(g, i.uid) && (i.zone === 'staging' || (i.zone === 'engaged' && active(g).includes(i.ctl!))) && !facing(g, i.uid, p) && canEngage(g, i.uid)).map((i) => i.uid)
+const spillTargets = (g: Game, p: number) => engaged(g, p).filter((i) => !card(i.id).unique && !hasKw(g, i.uid, 'Immune to player card effects')).map((i) => i.uid)
+/** Could this ally come into play now? */
+const canEnter = (g: Game, p: number, id: string) => card(id).type === 'Ally' && !allyFull(g, p) && !R.barred(g, 'enterAlly', p) && !(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === card(id).name))
+/** Riders of Rohan. */
+function rohan(g: Game, what: Extract<Step, { s: 'rohan' }>['do'], job: Job, key: string): 'ok' | 'wait' {
+	const p = job.player
+	const P = g.players[p]
+	/** Cards picked from a list: null while waiting. */
+	const pick = (cards: string[], from: 'deck' | 'hand' | 'encounter', k: number, note: string): string[] | null => {
+		if (!job.picks[key]) {
+			g.queue.push({ kind: 'search', player: p, title: job.title, cards, from, pick: k, to: 'name', key, rest: 'keep', note })
+			return null
+		}
+		return (g.picked ?? []).map((x) => cards[x]).filter(Boolean)
+	}
+	switch (what) {
+		case 'arrow': {
+			const a = (job.asked ??= {})
+			if (!a.gone) {
+				a.gone = 1
+				if (job.src != null && g.inst[job.src]) removeInst(g, job.src, 'victory')
+			}
+			const can = P.deck.slice(0, 5).filter((id) => canEnter(g, p, id))
+			const got = can.length ? pick(can, 'deck', 1, 'Tap an ally to put into play, or take nothing.') : []
+			if (!got) return 'wait'
+			for (const id of got) enterFree(g, P.deck.splice(P.deck.indexOf(id), 1)[0], p)
+			P.deck = shuffle(P.deck, g.rng)
+			return 'ok'
+		}
+		case 'hirgon': {
+			const price = (id: string) => {
+				const c = costOf(g, p, id)
+				return c === 'X' ? 0 : Math.max(Math.min(c, 1), c - 1)
+			}
+			const a = (job.asked ??= {})
+			if (a.uid === undefined) {
+				const can = P.hand.filter((id) => canEnter(g, p, id) && sphereOf(id) === 'Tactics' && payers(g, p, id).reduce((t, u) => t + g.inst[u].res, 0) >= price(id))
+				const got = can.length ? pick(can, 'hand', 1, 'Tap a [tactics] ally to play for 1 less, or take nothing.') : []
+				if (!got) return 'wait'
+				const id = got[0]
+				if (!id) return 'ok'
+				const k = price(id)
+				if (pay(g, p, id, k)) return 'ok'
+				P.hand.splice(P.hand.indexOf(id), 1)
+				P.played = [...(P.played ?? []), id]
+				log(g, `${P.name} plays ${card(id).name} (${k}).`)
+				const uid = addInst(g, id, 'play', p, p)
+				a.uid = uid
+				startsWith(g, uid)
+				fire(g, { k: 'enter', uid })
+				fire(g, { k: 'played', uid, id, player: p })
+			}
+			const uid = Number(a.uid)
+			if (!g.inst[uid]) return 'ok'
+			if (a.up === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `Raise your threat by 1 to give ${nameOf(g, uid)} +1 [attack] and +1 [defense] this round?`, player: p, key: 'up', yes: 'Raise it', no: 'Not now' })
+				return 'wait'
+			}
+			if (a.up) {
+				raiseThreat(g, p, 1, job.title)
+				g.inst[uid].mods.push({ stat: 'atk', n: 1, until: 'round' }, { stat: 'def', n: 1, until: 'round' })
+			}
+			return 'ok'
+		}
+		case 'wait': {
+			const can = g.encounter.slice(0, 5).filter((id) => card(id).type === 'Enemy')
+			if (can.length && !job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'encounter', pick: 1, to: 'name', key, rest: 'keep', must: 'put into play engaged with you' })
+				return 'wait'
+			}
+			const id = can.length ? can[g.picked?.[0] ?? 0] : undefined
+			if (id) {
+				g.encounter.splice(g.encounter.indexOf(id), 1)
+				g.fewer = { round: g.round, n: (g.fewer?.round === g.round ? g.fewer.n : 0) + 1 }
+			} else log(g, `${job.title}: no enemy among the top 5 cards.`)
+			g.encounter = shuffle(g.encounter, g.rng)
+			if (id) comeIn(g, id, 'engaged', p)
+			return 'ok'
+		}
+		case 'oath':
+			g.oath = { round: g.round, players: [...(g.oath?.round === g.round ? g.oath.players : []), p] }
+			log(g, `${P.name} attacks before the enemies do.`)
+			return 'ok'
+		case 'lothiriel': {
+			if (job.src == null || !g.inst[job.src]) return 'ok'
+			const mine = traitsOf(g, job.src)
+			const can = P.hand.filter((id) => canEnter(g, p, id) && (card(id).traits ?? '').split('.').some((t) => mine.includes(t.trim())))
+			const got = can.length ? pick(can, 'hand', 1, 'Tap an ally to put into play, questing, or take nothing.') : []
+			if (!got) return 'wait'
+			const id = got[0]
+			if (!id) return 'ok'
+			P.hand.splice(P.hand.indexOf(id), 1)
+			const uid = addInst(g, id, 'play', p, p)
+			startsWith(g, uid)
+			Object.assign(g.inst[uid], { exhausted: true, committed: true })
+			log(g, `${card(id).name} joins the quest.`)
+			fire(g, { k: 'enter', uid })
+			;(g.delayed ??= []).push({ at: 'quest', job: { title: job.title, steps: [{ s: 'rohan', do: 'home' }], i: 0, src: null, player: p, that: [uid], picks: {} } })
+			return 'ok'
+		}
+		case 'home':
+			for (const u of job.that) if (g.inst[u]?.zone === 'play') removeInst(g, u, 'deckShuffle')
+			return 'ok'
+		case 'muster': {
+			const top = P.deck.slice(0, 10).filter((id) => canEnter(g, p, id) && /\bRohan\b/.test(card(id).traits ?? ''))
+			const got = top.length ? pick(top, 'deck', 4, 'Tap up to 4 Rohan allies to put into play.') : []
+			if (!got) return 'wait'
+			const came: number[] = []
+			for (const id of got)
+				if (canEnter(g, p, id)) {
+					came.push(g.next)
+					enterFree(g, P.deck.splice(P.deck.indexOf(id), 1)[0], p)
+				}
+			P.deck = shuffle(P.deck, g.rng)
+			// the refresh phase is the last of the round
+			if (came.length) (g.delayed ??= []).push({ at: 'refresh', job: { title: job.title, steps: [{ s: 'rohan', do: 'leave' }], i: 0, src: null, player: p, that: came, picks: {} } })
+			return 'ok'
+		}
+		case 'leave':
+			for (const u of job.that) if (g.inst[u]?.zone === 'play') removeInst(g, u, 'discard')
+			return 'ok'
+		case 'swap': {
+			const old = g.active
+			if (old == null || !g.inst[old]) return 'ok'
+			const got = chooseCards(g, job, key, staging(g).filter((i) => isLocation(g, i.uid) && !hasKw(g, i.uid, 'Immune to player card effects')).map((i) => i.uid), 1, p, `${job.title}: choose the location that becomes active.`)
+			if (!got) return 'wait'
+			const u = got[0]
+			if (u == null) return 'ok'
+			g.inst[u].zone = 'active'
+			g.active = u
+			toStaging(g, old)
+			log(g, `${nameOf(g, u)} is the active location.`)
+			fire(g, { k: 'active', uid: u })
+			return 'ok'
+		}
+		case 'forth':
+			g.forth = phaseKey(g)
+			log(g, 'Rohan heroes can attack into the staging area this phase.')
+			return 'ok'
+		case 'outrider': {
+			const got = chooseCards(g, job, key, awayFrom(g, p), 1, p, `${job.title}: choose the enemy to engage.`)
+			if (!got) return 'wait'
+			if (got[0] != null) engage(g, got[0], p)
+			return 'ok'
+		}
+		case 'spill': {
+			const got = chooseCards(g, job, key, spillTargets(g, p), 1, p, `${job.title}: choose the enemy that takes the excess damage.`)
+			if (!got) return 'wait'
+			const by = g.inst[job.src ?? -1]?.attachedTo
+			if (got[0] != null && job.placed) {
+				dealDamage(g, got[0], job.placed, job.title, by != null ? [by] : [])
+				checkDeaths(g, by != null ? [by] : [])
+			}
+			return 'ok'
+		}
+		case 'spent':
+			if (job.src != null && g.inst[job.src]) g.inst[job.src].spent = true
+			return 'ok'
+		case 'charge':
+			for (const i of Object.values(g.inst)) {
+				if (i.zone !== 'play' || !isCharacter(g, i.uid) || !traitsOf(g, i.uid).includes('Rohan') || !attachments(g, i.uid).some((a) => /\bMount\b/.test(card(a.id).traits ?? ''))) continue
+				i.mods.push({ stat: 'atk', n: 3, until: 'phase' })
+				log(g, `${nameOf(g, i.uid)} gets +3 [attack] until the end of the phase.`)
+			}
+			return 'ok'
+	}
+}
 function lorien(g: Game, what: Extract<Step, { s: 'lorien' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -5150,6 +5351,8 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (/Use this action only if you are playing campaign mode/i.test(a.body)) return 'Only in campaign mode.'
 	if (a.phase && a.phase !== g.phase) return `Use it in the ${a.phase} phase.`
 	const by = a.each ? p : i.ctl ?? p
+	if (a.valour && !valiant(g, by)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
+	if (/^Choose an enemy not engaged with you\. Engage/i.test(a.body) && !awayFrom(g, by).length) return 'There is no enemy to engage.'
 	if (/^If you have not engaged an enemy this round, exhaust .+ to declare him as an attacker/i.test(a.body)) {
 		if (g.players[by].engagedRound === g.round) return 'You have engaged an enemy this round.'
 		if (i.exhausted || R.forbidden(g, 'attack', uid) || g.noAttacks === g.round || !farTargets(g, by, uid, 'away').length) return 'No enemy to attack right now.'
@@ -5460,7 +5663,7 @@ function step(g: Game, it: Intent): string | null {
 				if (it.enemy != null && shuns(g, it.enemy, u)) return `${nameOf(g, u)} can't attack ${nameOf(g, it.enemy)}.`
 				if (i.ctl !== p && onlyEngaged(g, it.enemy)) return `Only ${pname(g, p)}'s characters can attack ${nameOf(g, it.enemy)}.`
 				if (i.ctl !== p && !hasKw(g, u, 'Ranged')) return `${nameOf(g, u)} isn't yours.`
-				if (aloof(g, it.enemy) && !(i.ctl === p && it.attackers.length === 1 && loner(g, u))) return `${nameOf(g, it.enemy)} is in the staging area: only ${characters(g, p).filter((c) => loner(g, c.uid)).map((c) => nameOf(g, c.uid)).join(' or ')} can attack it, alone.`
+				if (aloof(g, it.enemy) && !(i.ctl === p && (rider(g, u) || (it.attackers.length === 1 && loner(g, u))))) return `${nameOf(g, it.enemy)} is in the staging area: only ${characters(g, p).filter((c) => loner(g, c.uid)).map((c) => nameOf(g, c.uid)).join(' or ')} can attack it, alone.`
 				if (!aloof(g, it.enemy) && !facing(g, it.enemy, p) && !exposed(g, it.enemy) && !hasKw(g, u, 'Ranged')) return `Only Ranged characters can attack enemies engaged with another player.`
 			}
 			if (it.attackers.length > 1 && R.forbidden(g, 'gang', it.enemy)) return `${nameOf(g, it.enemy)} can only be attacked by one character at a time.`

@@ -409,6 +409,7 @@ export type Step =
 	| { s: 'tale' }
 	/** Erebor Guard: discard from your deck to play it for less? */
 	| { s: 'offerLess'; id: string }
+	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' }
 
 export interface Ctx {
 	/** The card's name (its own references become "this"). */
@@ -885,6 +886,19 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^that enemy cannot attack you until the end of the round\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'attack' }], until: 'round' }]],
 	[/^Choose a hero you control and discard all tokens from it\. Select a different .+ hero from your collection .+ Swap those heroes, moving all eligible attachments to the hero from your collection\.?$/i, () => [{ s: 'gondor', do: 'helm' }]],
 	[/^choose an enemy with a Trap attachment\. Until the end of the phase, .+ gets \+X \[willpower\], where X is the chosen enemy's printed \[threat\]\.?$/i, () => [{ s: 'gondor', do: 'emyn' }]],
+	// Riders of Rohan
+	[/^add .+? to the victory display to search the top 5 cards of your deck for an ally and put it into play\.?$/i, () => [{ s: 'rohan', do: 'arrow' }]],
+	[/^play a \[tactics\] ally from your hand, reducing its cost by 1 \(to a minimum of 1\)\. Then, you may raise your threat by 1 to give that ally \+1 \[attack\] and \+1 \[defense\]\s+until the end of the round\.?$/i, () => [{ s: 'rohan', do: 'hirgon' }]],
+	[/^search the top 5 cards of the encounter deck for an enemy and put it into play engaged with you\. Then, reveal (?:one|1) (?:less|fewer) encounter card this phase \(to a minimum of 0\)\. Shuffle the encounter deck\.?$/i, () => [{ s: 'rohan', do: 'wait' }]],
+	[/^you resolve the step in which you attack enemies before resolving enemy attacks this phase\./i, () => [{ s: 'rohan', do: 'oath' }]],
+	[/^choose an ally in your hand\. If that ally shares a Trait with her, put that ally into play exhausted and committed to the quest\. At the end of the phase, if that ally is still in play, shuffle it into your deck\.?$/i, () => [{ s: 'rohan', do: 'lothiriel' }]],
+	[/^if that character shares at least one trait with the attached hero, exhaust .+? to draw 1 card\.?$/i, () => [{ s: 'exhaust', to: { r: 'self' } }, { s: 'draw', who: 'you', n: 1 }]],
+	[/^Search the top 10 cards of your deck for up to 4 Rohan allies and put them into play\. Shuffle your deck\. If any of those allies are still in play at the end of the round, discard them\.?$/i, () => [{ s: 'rohan', do: 'muster' }]],
+	[/^switch the active location with any other location in the staging area\.?$/i, () => [{ s: 'rohan', do: 'swap' }]],
+	[/^Each Rohan hero can be declared as an attacker against enemies in the staging area this phase\.?$/i, () => [{ s: 'rohan', do: 'forth' }]],
+	[/^Choose an enemy not engaged with you\. Engage the chosen enemy\.?$/i, () => [{ s: 'rohan', do: 'outrider' }]],
+	[/^Choose a non-unique enemy engaged with you\. Excess damage dealt by this attack is assigned to the chosen enemy\.?$/i, () => [{ s: 'rohan', do: 'spill' }]],
+	[/^Until the end of the phase, each Rohan character with a Mount attachment gets \+3 \[attack\]\.?$/i, () => [{ s: 'rohan', do: 'charge' }]],
 	// Elves of Lórien
 	[/^Return each Silvan ally you control to your hand\. Then, play each of those allies from your hand one at a time at no cost\.?$/i, () => [{ s: 'lorien', do: 'host' }]],
 	[/^that ally gets \+1 \[willpower\] \+1 \[attack\] and \+1 \[defense\] until the end of the round\.?$/i, () => (['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'that' }, stat, n: 1, until: 'round' }))],
@@ -1102,6 +1116,8 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	if (/^that card's controller draws (\d+) cards?\.?$/i.test(s)) return [{ s: 'draw', who: 'that', n: Number(/\d+/.exec(s)![0]) }]
 	if ((m = /^All (\w+) characters also get (.+) until the end of the (phase|round)\.?$/i.exec(s))) return parseSentence(`Until the end of the ${m[3]}, each ${m[1]} character gets ${m[2]}`, ctx)
 	if (/^Ready all characters? cards in play\.?$/i.test(s)) return [{ s: 'ready', to: { r: 'each', f: { type: 'character' } } }]
+	// Riddermark Knight
+	if ((m = /^At the end of this attack, discard (.+?)\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'rohan', do: 'spent' }]
 	if ((m = /^At the end of the phase, if that (?:ally|character|card) is still in play, (?:(return it to (?:your|its owner's) hand)|discard it(?: from play)?)\.?$/i.exec(s))) return [{ s: 'delay', at: 'phase', steps: [{ s: m[1] ? 'toHand' : 'discard', to: { r: 'that' } }] }]
 	if (/^You may move that card to the bottom of the deck\.?$/i.test(s) && out[out.length - 1]?.s === 'peekEnc') return ((out[out.length - 1] as { mayBottom: boolean }).mayBottom = true), []
 	if ((m = /^Heal up to (\d+) damage (?:on|from) (?:any )?(?:1|a|an|one) (hero|character|ally)\.?$/i.exec(s))) return [{ s: 'heal', to: { r: 'choose', f: { type: m[2].toLowerCase() as 'hero' }, n: 1 }, n: Number(m[1]) }]
