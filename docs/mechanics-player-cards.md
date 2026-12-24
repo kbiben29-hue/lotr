@@ -1,0 +1,13 @@
+# Player card mechanics: Core Set, Dwarves, Elves, Rohan, Spirit and Tactics
+
+  Core Set decks: `payX` (events that cost X: `Job.x`), `Ability.times` (“Limit 3 times per phase”, `limitKey()`), “Put X into play from your hand” is offered like an event (`fromHand()`), `delay` at `'phase'` (Sneak Attack), `lookTop`, `fromDiscard`,
+  `peekShadow`, `them` (paying with the card itself keeps “that enemy”), “choose a player … that player” = `perPlayer` who `that`, `R.about.at` (“each player … he controls” is counted for that player). Tests: `core-decks.test.ts`.
+  Dwarves of Durin: `fromDeck()` / `decked()` (“discarded from your deck”, `DECKED`), whole-text effects `WHOLE` in dsl.ts, `offerLess` (Erebor Guard, asked in play()), `Inst.icons`,
+  Dori saves a dying hero (`Job.hurt`, checkDeaths() waits). Tests: `dwarves.test.ts`.
+  Elves of Lórien: `lorien` steps (`lorien()` in engine.ts), `quickStrike` with `self` / `that` / `where` (`farTargets()`: Haldir, Hands Upon the Bow), `freePlayable()`, `Inst.came` (Galadriel),
+  `Inst.named` (Wingfoot, in `reveal()`), `Player.cheaper` / `once` / `engagedRound`. Tests: `elves.test.ts`.
+  Riders of Rohan: `rohan` steps (`rohan()` in engine.ts), `Ability.valour` (40 threat, 80 when Dire), event `alone` (Firefoot’s excess damage), `rider()` / `g.forth` (Forth
+  Eorlingas!), `g.oath`, `g.fewer`, `Inst.spent`; delayed “phase” effects from commitment now wait until the quest has resolved. Fastred’s enemy goes back once its attack is over. Tests: `rohan.test.ts`.
+  Spirit and Tactics: `Ability.each` (Éowyn: any player uses it, limit per player: `limitKey(…, p)`), `fromPile` (a card chosen from discard piles, `inPiles()`: without the event being played; `x` = its cost was paid),
+  `discardIn`, `giveSelf`, `together` / `g.together` (Stand Together: `defend` with `more`, prompt `undefended` with `among`), `truce` / `g.truce` (Feint, Thicket of Spears), `quickStrike` (`strikers()`, `targetsOf()`),
+  `loner()` / `aloof()` (Dúnhere attacks the staging area), `attackTotal()` (an attack's strength, with what only counts against that enemy; the UI shows it too), condition `foe`, Thalin in `reveal()`.
