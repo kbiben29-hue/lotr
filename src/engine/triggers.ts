@@ -35,6 +35,8 @@ export type Ev =
 	| { k: 'destroyed'; uid: number; by: number[]; player?: number }
 	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number; /** A location with as much damage as its quest points (City Wall). */ full?: boolean }
 	| { k: 'healed' | 'ready' | 'exhaust'; uid: number; player?: number }
+	/** A card effect has given this character resources. */
+	| { k: 'gained'; uid: number }
 	| { k: 'engaged'; uid: number; player: number; optional?: boolean }
 	/** An attack by an enemy or a character: before it resolves, and after. */
 	| { k: 'attacks'; uid: number; after: boolean; player: number }
@@ -167,6 +169,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is (?:damaged|assigned any amount of damage)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
 	[/^(?:any amount of )?damage is placed on (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]) }]],
 	[/^placing the (\d+)(?:st|nd|rd|th) damage(?: token)? here$/, (m) => [{ k: 'damaged', who: 'self', n: Number(m[1]) }]],
+	[/^(.+?) gains (?:any number of )?resources from a card effect$/, (m) => [{ k: 'gained', who: W(m[1]) }]],
 	[/^(.+?) is healed(?: by .+)?$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
 	[/^(.+?) (?:attacks|makes an attack)(?: (?:against )?(?:you|a player))?$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
 	[/^(.+?) is (?:declared an as|declared as an|declared an) attacker(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],

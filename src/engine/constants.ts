@@ -388,6 +388,7 @@ export function condition(s0: string): C[] | null {
 		}
 	}
 	if ((m = /^you control ([A-Z].+)$/.exec(s)) && isCardName(m[1])) return [{ x: { c: 'count', of: { o: 'cards', f: { type: 'card', name: m[1], ctl: 'you' } }, op: '>=', n: 1 } }]
+	if ((m = /^attached hero has at least (\d+) resources? in (?:his|her|its) resource pool$/i.exec(s))) return [{ x: { c: 'count', of: { o: 'hostRes' }, op: '>=', n: Number(m[1]) } }]
 	if ((m = /^(~|it|he|she|this location|this enemy|there (?:is|are)) (?:has )?(no|at least \d+|\d+ or more) (resources?(?: tokens?)?|damage(?: tokens?)?|progress(?: tokens?)?)(?: (?:on ~|on (?:it|him|her)|here|in (?:his|her|its) resource pool))?$/i.exec(s))) {
 		const of: Count = { o: /res/i.test(m[3]) ? 'res' : /dam/i.test(m[3]) ? 'damage' : 'progress' }
 		return [{ x: m[2] === 'no' ? { c: 'count', of, op: '<=', n: 0 } : { c: 'count', of, op: '>=', n: Number(/\d+/.exec(m[2])![0]) } }]
@@ -766,6 +767,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 		}
 		return one(who, eff)
 	}
+	if ((m = /^players do not make engagement checks against (attached enemy)$/i.exec(t))) return one('attached', [{ e: 'no', act: 'check' }])
 	if (/^(?:enemies|players) do not make engagement checks$|^no engagement checks are made$/i.test(t)) return one({ type: 'enemy' }, [{ e: 'no', act: 'check' }])
 	if (/^cannot /i.test(t)) t = '~ ' + t[0].toLowerCase() + t.slice(1)
 	// "(+2 [attack] instead if X)"

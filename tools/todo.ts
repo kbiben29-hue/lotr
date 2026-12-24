@@ -223,6 +223,11 @@ for (const re of [
 	/^while .+ is the active location, skip both the encounter phase and combat phase, and ignore the forced effects on stage 1b and the black gate\.?$/i,
 	/^while .+ is the active location, each player may optionally engage an additional enemy during the encounter phase\.?$/i,
 	/^while .+ is the active location, treat each non-objective attachment's text box as if it were blank\.?$/i,
+	// Defenders of Gondor: costOf(), springTraps(), targetsOf() / attackable()
+	/^lower the cost to play \w+ and \w+ attachments on .+ by \d+\.?$/i,
+	/^play .+ into the staging area unattached\.?$/i,
+	/^if unattached, attach .+ to the next eligible enemy that enters the staging area\.?$/i,
+	/^any character may choose attached enemy as the target of an attack\.?$/i,
 	// The Passage of the Marshes: stageBlocked()
 	/^the players cannot (advance|defeat this stage) unless the first player controls smeagol( and there are at least \d+ locations in the victory display)?\.?$/i,
 ]) LIVE_TEXT.push([re, () => true])

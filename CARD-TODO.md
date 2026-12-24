@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**60 of 272 jobs done. 1854 of 5229 cards (35%) need nothing more.**
+**61 of 272 jobs done. 1871 of 5229 cards (36%) need nothing more.**
 
 For Claude, each time:
 
@@ -88,7 +88,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-mount_doom** ~~Mount Doom (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
-## 4. The decks on the start screen (6/8)
+## 4. The decks on the start screen (7/8)
 
 The ready-made decks, so a game out of the box works best first.
 
@@ -98,7 +98,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-tactics** ~~Core Set: Tactics~~
 - [x] **D-dwarves_of_durin** ~~Starter deck: Dwarves of Durin~~
 - [x] **D-elves_of_lorien** ~~Starter deck: Elves of Lórien~~
-- [ ] **D-defenders_of_gondor** Starter deck: Defenders of Gondor · 21
+- [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [ ] **D-riders_of_rohan** Starter deck: Riders of Rohan · 24
 
 ## 5. Heroes (0/9)
@@ -109,7 +109,7 @@ Best known first.
 - [ ] **H-2** Frodo, Sam, Merry, Pippin, Bilbo · 17
 - [ ] **H-3** Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir · 8
 - [ ] **H-4** Théoden, Éowyn, Éomer, Théodred and Rohan · 6
-- [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 10
+- [ ] **H-5** Faramir, Denethor, Imrahil, Beregond and Gondor · 9
 - [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 20
 - [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 25
 - [ ] **H-other-a-k** Every other hero A-K · 34
@@ -121,8 +121,8 @@ The cards you build decks with, by sphere.
 
 - [ ] **P-leadership-allies-a-k** Leadership allies A-K · 30
 - [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 20
-- [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 13
-- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 19
+- [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 12
+- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 18
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 39
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 43
 - [ ] **P-tactics-allies-a-k** Tactics allies A-K · 37
@@ -139,8 +139,8 @@ The cards you build decks with, by sphere.
 - [ ] **P-spirit-events-l-z** Spirit events L-Z · 36
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 35
 - [ ] **P-lore-allies-l-z** Lore allies L-Z · 25
-- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 27
-- [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 29
+- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 23
+- [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 26
 - [ ] **P-lore-events-a-k** Lore events A-K · 52
 - [ ] **P-lore-events-l-z** Lore events L-Z · 39
 - [ ] **P-neutral-allies-a-z** Neutral allies · 19

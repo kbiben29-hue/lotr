@@ -2,7 +2,7 @@
 // Anything it doesn't understand becomes a `manual` step: the game shows the sentence and asks the
 // players to do it by hand with the card tools.
 import { CARDS, type Stat } from '../data/data'
-import { amount, canonTrait, isCardName, isTrait, type Amount, type C, type Eff, type StatKey } from './constants'
+import { condition, amount, canonTrait, isCardName, isTrait, type Amount, type C, type Eff, type StatKey } from './constants'
 import { readCost } from './costs'
 import { readGeneral, ref as anyRef } from './grammar'
 import { abilities, sentences } from './text'
@@ -379,6 +379,8 @@ export type Step =
 	/** Exhaust a character of yours: it attacks an enemy it can reach, right now. */
 	/** `self`: the card itself attacks (Haldir); `that`: the character just exhausted (Hands Upon the Bow); `where`: only enemies not engaged with you / in the staging area. */
 	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number }
+	/** Defenders of Gondor. */
+	| { s: 'gondor'; do: 'pillars' | 'emyn' | 'helm' | 'foehammer' }
 	/** Elves of Lórien. */
 	| { s: 'lorien'; do: 'host' | 'tree' | 'discount' | 'wingfoot' | 'nenya' | 'vilya' | 'archer' }
 	/** Look at the shadow card that enemy was just dealt. */
@@ -871,6 +873,18 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^sear?ch your deck for (Fili|Kili) and put him into play under your control\.(?: Then,? shuffle your deck\.?)?$/i, (m) => [{ s: 'fetchPlay', name: m[1] }]],
 	[/^discard the top 2 cards of your deck\. If at least one of those cards has cost equal to the named number, choose a hero you control\. For each card that matches the named number, add 1 resource to that hero's resource pool\.?$/i, () => [{ s: 'zigil' }]],
 	[/^shuffle your deck and discard the top 5 cards\. Put up to 2 allies discarded by this effect into play under your control\. The total cost of the allies put into play cannot exceed the total cost of the allies exhausted to pay for this effect\.?$/i, () => [{ s: 'tale' }]],
+	// Defenders of Gondor
+	[/^Set your threat to 40\. If this effect raised your threat, draw a card \(draw 4 cards instead if it raised your threat by 10 or more\)\.?$/i, () => [{ s: 'gondor', do: 'pillars' }]],
+	[/^Each player whose threat is 40 or higher readies all characters he controls\.?$/i, () => [{ s: 'ready', to: { r: 'each', f: { type: 'character', threatAtLeast: 40 } } }]],
+	[/^search the top 5 cards of your deck for a Gondor ally and add it to your hand \(any number of Gondor allies instead if your threat is 40 or higher\)\. Shuffle your deck\.?$/i, () => {
+		const take = (n: number): Step => ({ s: 'searchDeck', top: 5, n, what: 'Gondor ally', to: 'hand', who: 'you' })
+		return [{ s: 'when', cond: condition('your threat is 40 or higher')!, then: [take(5)], else: [take(1)] }]
+	}],
+	// (offered as a Gondor character defends: collect() in engine.ts)
+	[/^Ready a defending Gondor character\. That character gets \+1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'ready', to: { r: 'that' } }, { s: 'mod', to: { r: 'that' }, stat: 'def', n: 1, until: 'phase' }]],
+	[/^that enemy cannot attack you until the end of the round\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'attack' }], until: 'round' }]],
+	[/^Choose a hero you control and discard all tokens from it\. Select a different .+ hero from your collection .+ Swap those heroes, moving all eligible attachments to the hero from your collection\.?$/i, () => [{ s: 'gondor', do: 'helm' }]],
+	[/^choose an enemy with a Trap attachment\. Until the end of the phase, .+ gets \+X \[willpower\], where X is the chosen enemy's printed \[threat\]\.?$/i, () => [{ s: 'gondor', do: 'emyn' }]],
 	// Elves of Lórien
 	[/^Return each Silvan ally you control to your hand\. Then, play each of those allies from your hand one at a time at no cost\.?$/i, () => [{ s: 'lorien', do: 'host' }]],
 	[/^that ally gets \+1 \[willpower\] \+1 \[attack\] and \+1 \[defense\] until the end of the round\.?$/i, () => (['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'that' }, stat, n: 1, until: 'round' }))],

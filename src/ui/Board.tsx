@@ -8,6 +8,7 @@ import {
 	attachTargetOk,
 	canPayTravel,
 	cantPlay,
+	unattached,
 	maxThreat,
 	attackTotal,
 	cantUse,
@@ -169,7 +170,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 		const id = P.hand[i]
 		if (!id) return
 		const c = card(id)
-		if (c.type === 'Attachment') {
+		if (c.type === 'Attachment' && !unattached(id)) {
 			if (dropOn != null && !attachTargetOk(g, id, dropOn)) {
 				tryDispatch({ t: 'play', player: me, hand: i, target: dropOn })
 				return
