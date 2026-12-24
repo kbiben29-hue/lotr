@@ -1004,6 +1004,14 @@ select {
 .hcard.glow-play img {
 	box-shadow: 0 0 0 3px #4dff9a, 0 0 16px 3px #36f08aaa;
 }
+/* Gandalf: the top card of your deck, faceup beside the hand */
+.hcard.top-of-deck {
+	margin-right: calc(var(--cw) * 0.3);
+}
+.hcard.top-of-deck img {
+	outline: 2px dashed #e8c15a;
+	outline-offset: 2px;
+}
 .hcard.dragging {
 	opacity: 0.3;
 }

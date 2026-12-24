@@ -8,6 +8,8 @@ import {
 	attachTargetOk,
 	canPayTravel,
 	cantPlay,
+	TOP,
+	topCard,
 	unattached,
 	maxThreat,
 	attackTotal,
@@ -160,14 +162,16 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 
 	const P = g.players[me]
 	const turnOk = !g.ended
-	const playable = (i: number) => !cantPlay(g, me, i) && (!head || head.kind === 'manual' || (head.kind === 'ask' && !!head.window && card(g.players[me].hand[i]).type === 'Event'))
+	const top = topCard(g, me)
+	const inHand = (i: number) => (i === TOP ? top : P.hand[i])
+	const playable = (i: number) => !cantPlay(g, me, i) && (!head || head.kind === 'manual' || (head.kind === 'ask' && !!head.window && card(inHand(i)!).type === 'Event'))
 
 	const tryDispatch = (it: Intent) => {
 		const e = dispatch(it)
 		return e
 	}
 	const playHand = (i: number, dropOn?: number) => {
-		const id = P.hand[i]
+		const id = inHand(i)
 		if (!id) return
 		const c = card(id)
 		if (c.type === 'Attachment' && !unattached(id)) {
@@ -193,7 +197,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 			if (moved) return
 			held = true
 			setLifted(null)
-			setPeek(cardImg(g.players[me].hand[i]))
+			setPeek(cardImg((i === TOP ? g.players[me].deck[0] : g.players[me].hand[i])!))
 		}, 550)
 		const move = (ev: PointerEvent) => {
 			if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 14) return
@@ -514,6 +518,19 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					)}
 				</div>
 				<div className="hand fan" data-anchor={`hand-${me}`} data-look-skip>
+					{top && (
+						<div
+							key="top"
+							className={`hcard top-of-deck ${playable(TOP) ? 'glow-play' : ''} ${drag?.index === TOP ? 'dragging' : ''} ${lifted?.index === TOP ? 'lifted' : ''}`}
+							onPointerDown={(e) => onHandDown(TOP, e)}
+							onContextMenu={(e) => {
+								e.preventDefault()
+								setPeek(cardImg(top))
+							}}
+						>
+							<img src={cardImg(top)} alt={`Top of your deck: ${card(top).name}`} draggable={false} />
+						</div>
+					)}
 					{P.hand.map((id, i) => {
 						const nn = P.hand.length
 						const mid = (nn - 1) / 2
@@ -536,15 +553,15 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					{!P.hand.length && <p className="empty">No cards in hand.</p>}
 					{seat != null && !head && g.phase === 'planning' && g.turn !== seat && <p className="waiting-note">{g.players[g.turn]?.name} is planning…</p>}
 				</div>
-				{drag && P.hand[drag.index] && <img className="drag-ghost" src={cardImg(P.hand[drag.index])} style={{ left: drag.x, top: drag.y }} alt="" />}
-				{lifted && P.hand[lifted.index] && !drag && (
+				{drag && inHand(drag.index) && <img className="drag-ghost" src={cardImg(inHand(drag.index)!)} style={{ left: drag.x, top: drag.y }} alt="" />}
+				{lifted && inHand(lifted.index) && !drag && (
 					<Floating className="bubble hand-tip" x={lifted.x} y={lifted.y - 70}>
-						<b>{card(P.hand[lifted.index]).name}</b>
+						<b>{card(inHand(lifted.index)!).name}</b>
 						<p className="sub">
 							{(() => {
 								const why = cantPlay(g, me, lifted.index)
 								if (why) return why
-								return card(P.hand[lifted.index]).type === 'Attachment' ? 'Drag it onto the card to attach it to.' : 'Drag it up onto the table to play it.'
+								return card(inHand(lifted.index)!).type === 'Attachment' ? 'Drag it onto the card to attach it to.' : 'Drag it up onto the table to play it.'
 							})()}
 						</p>
 						{playable(lifted.index) && (

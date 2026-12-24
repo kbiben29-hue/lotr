@@ -3,7 +3,7 @@
 // in `g.jobs` (`runJobs`), stopping only when a player has to decide something.
 import { cardPool } from '../data/builder'
 import { focus, GONE, hide, leftOf, moveToArea, show } from './split'
-import { card, DECKS, n, sideOf, type PlayerDeck, type Side, type Stat } from '../data/data'
+import { card, CARDS, DECKS, n, sideOf, type PlayerDeck, type Side, type Stat } from '../data/data'
 import { filterOf, parseEffect, type Amt, type Attr, type Filter, type Fixed, type Ref, type Step, type Who, type Breaking } from './dsl'
 import { readCost } from './costs'
 import { condition, readAttach, readConstant, readPlayIf, type Amount, type C, type StatKey, type Tally } from './constants'
@@ -1506,6 +1506,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			log(g, `${job.title} is attached to ${nameOf(g, us[0])}.`)
 			return 'ok'
 		}
+		case 'hero':
+			return heroStep(g, s, job, key)
 		case 'when': {
 			const ok = s.cond.every((c) => jobCond(g, job, c))
 			const next = ok ? s.then : s.else
@@ -2404,7 +2406,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'offer': {
 			const P = g.players[job.player]
-			s.ids = s.ids.filter((id) => P.hand.includes(id) && (card(id).type === 'Ally' || canAfford(g, job.player, id)))
+			const top = topUsed(g, job.player) ? undefined : topCard(g, job.player)
+			s.ids = s.ids.filter((id) => (P.hand.includes(id) && (card(id).type === 'Ally' || canAfford(g, job.player, id))) || (id === top && (card(id).type === 'Ally' || affordsTop(g, job.player, id))))
 			if (job.picks[key] || !s.ids.length) return 'ok'
 			g.queue.push({ kind: 'offer', player: job.player, title: job.title, cards: s.ids })
 			return 'wait'
@@ -3403,12 +3406,13 @@ function collect(g: Game, ev: Ev): Job[] {
 	const peril = (ev.k === 'wr' || ev.k === 'revealed') && /\bPeril\b/.test(`${card(ev.id).kw ?? ''} ${card(ev.id).text ?? ''}`) ? ev.player : null
 	for (const p of active(g)) {
 		if ((peril != null && p !== peril) || g.players[p].noPlay === `${g.round}:${g.phase}`) continue
-		const ids = [...new Set(g.players[p].hand)].filter((id) => {
+		const top = topUsed(g, p) ? undefined : topCard(g, p)
+		const ids = [...new Set([...g.players[p].hand, ...(top ? [top] : [])])].filter((id) => {
 			const c = card(id)
 			// Brok Ironfist: "Response: After …, put Brok Ironfist into play from your hand."
 			if (c.type === 'Ally') return !allyFull(g, p) && !(c.unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === c.name)) && abilities(c.text).some((a) => a.kind === 'response' && fromHand(a, c.name) && triggersOf(a, c.name)?.some((t) => trigMatches(t, ev, null, p, L)))
 			if (c.type !== 'Event' || offeredOnly(id)) return false
-			return canAfford(g, p, id) && abilities(c.text).some((a) => a.kind === 'response' && triggersOf(a, c.name)?.some((t) => trigMatches(t, ev, null, p, L)) && costSteps(g, a.cost, null, p, c.name).ok)
+			return (id === top && !g.players[p].hand.includes(id) ? affordsTop(g, p, id) : canAfford(g, p, id)) && abilities(c.text).some((a) => a.kind === 'response' && triggersOf(a, c.name)?.some((t) => trigMatches(t, ev, null, p, L)) && costSteps(g, a.cost, null, p, c.name).ok)
 		})
 		// Foe-hammer and Behind Strong Walls carry their own `that`: the Weapons of the hero who won, the defender
 		for (const id of new Set(g.players[p].hand)) {
@@ -4670,6 +4674,12 @@ export function attackable(g: Game, p: number): number[] {
 function afterMulligans(g: Game) {
 	log(g, '— Setup —')
 	startQuestDeck(g)
+	// Aragorn (Blood in the Isen): "Setup: Search your collection for a Title attachment …"
+	for (const i of Object.values(g.inst)) {
+		if (i.zone !== 'play' || i.ctl == null || i.enc) continue
+		const a = abilities(card(i.id).text).find((x) => x.kind === 'setup' && /^Search your collection for a Title/i.test(x.body))
+		if (a) g.jobs.push(effJob(g, `Setup: ${card(i.id).name}`, a.body, i.uid, i.ctl, {}))
+	}
 	g.jobs.push(sys({ k: 'phase', to: 'resource' }))
 }
 
@@ -4677,7 +4687,20 @@ function afterMulligans(g: Game) {
 
 export const sphereOf = (id: string) => card(id).sphere ?? 'Neutral'
 /** Does this hero have the sphere (printed, or a gained resource icon)? */
-const hasIcon = (g: Game, uid: number, sp: string) => sphereOf(g.inst[uid].id) === sp || !!g.inst[uid].icons?.includes(sp) || R.icons(g, uid).includes(sp) || attachments(g, uid).some((a) => !R.isBlank(g, a) && sentences(plain(card(a.id).text)).some((x) => !readConstant(x, card(a.id).name) && new RegExp(`gains? an? \\[${sp}\\] resource icon`, 'i').test(x)))
+const hasIcon = (g: Game, uid: number, sp: string) => sphereOf(g.inst[uid].id) === sp || (/gains a resource icon matching each Title attachment/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid]) && attachments(g, uid).some((a) => /\bTitle\b/.test(card(a.id).traits ?? '') && sphereOf(a.id) === sp)) || !!g.inst[uid].icons?.includes(sp) || R.icons(g, uid).includes(sp) || attachments(g, uid).some((a) => !R.isBlank(g, a) && sentences(plain(card(a.id).text)).some((x) => !readConstant(x, card(a.id).name) && new RegExp(`gains? an? \\[${sp}\\] resource icon`, 'i').test(x)))
+/** `hand` in a play intent: the top card of your deck (Gandalf, The Road Darkens). */
+export const TOP = -1
+const playsTop = (g: Game, uid: number) => /Play with the top card of your deck faceup/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid])
+/** The top card of his deck, while Gandalf shows it. */
+export function topCard(g: Game, p: number): string | undefined {
+	return heroes(g, p).some((h) => playsTop(g, h.uid)) ? g.players[p].deck[0] : undefined
+}
+const topUsed = (g: Game, p: number) => !!g.players[p].once?.includes(`top:${phaseKey(g)}`)
+/** The card being played from the deck: Gandalf has all four icons for it (also while an X cost is paid). */
+function fromTop(g: Game, p: number, id: string): boolean {
+	const P = g.players[p]
+	return P.top?.id === id && P.top.at === phaseKey(g) && (!!P.top.held || !P.hand.includes(id))
+}
 /** Heroes that can pay for a card of this sphere. */
 export function payers(g: Game, p: number, id: string): number[] {
 	const sp = sphereOf(id)
@@ -4689,7 +4712,7 @@ export function payers(g: Game, p: number, id: string): number[] {
 	// The Muster of Rohan
 	const lent = /While paying for .+?, each (\w+) hero you control is considered to have an? \[(\w+)\] icon/i.exec(plain(card(id).text))
 	const lends = (uid: number) => !!lent && lent[2].toLowerCase() === sp.toLowerCase() && traitsOf(g, uid).includes(lent[1])
-	return hs.filter((h) => sp === 'Neutral' || devoted || hasIcon(g, h.uid, sp) || elrond(h.uid) || lends(h.uid)).map((h) => h.uid)
+	return hs.filter((h) => sp === 'Neutral' || devoted || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
@@ -4714,6 +4737,15 @@ export function canAfford(g: Game, p: number, id: string): boolean {
 	const c = costOf(g, p, id)
 	const k = c === 'X' ? 0 : c
 	return payers(g, p, id).reduce((s, u) => s + g.inst[u].res, 0) >= k
+}
+function affordsTop(g: Game, p: number, id: string): boolean {
+	const P = g.players[p]
+	const was = P.top
+	P.top = { id, at: phaseKey(g), held: true }
+	const ok = canAfford(g, p, id)
+	if (was) P.top = was
+	else delete P.top
+	return ok
 }
 function pay(g: Game, p: number, id: string, k: number): string | null {
 	const ps = payers(g, p, id)
@@ -4778,6 +4810,23 @@ export function eventAbility(id: string): Ability | undefined {
 const offeredOnly = (id: string) => /attached to that hero|Ready a defending \w+ character/i.test(plain(card(id).text))
 /** Why a card in hand can't be played now (null = it can). */
 export function cantPlay(g: Game, p: number, index: number, free = false): string | null {
+	if (index === TOP) {
+		const top = topCard(g, p)
+		if (!top) return 'No such card.'
+		if (topUsed(g, p)) return 'Only once each phase from the top of your deck.'
+		// look at it as a card in hand, then put everything back
+		const P = g.players[p]
+		const was = P.top
+		P.top = { id: top, at: phaseKey(g), held: true }
+		P.deck.shift()
+		P.hand.push(top)
+		const why = cantPlay(g, p, P.hand.length - 1, free)
+		P.hand.pop()
+		P.deck.unshift(top)
+		if (was) P.top = was
+		else delete P.top
+		return why
+	}
 	const id = g.players[p].hand[index]
 	if (!id) return 'No such card.'
 	if (g.ended) return 'The game is over.'
@@ -4914,6 +4963,79 @@ function freePlayable(g: Game, p: number, id: string): boolean {
 	const why = cantPlay(g, p, hand.length - 1, true)
 	hand.pop()
 	return !why
+}
+/** Cards that can go on this hero from outside the game: "a Title attachment with a printed cost of 1". */
+const isTitle = (id: string) => card(id).type === 'Attachment' && card(id).cost === 1 && /\bTitle\b/.test(card(id).traits ?? '')
+const titlesFor = (g: Game, uid: number, p: number) => {
+	const seen = new Set<string>()
+	return Object.values(CARDS).filter((c) => {
+		if (!isTitle(c.id) || c.back !== 'player' || seen.has(c.name)) return false
+		if (c.unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === c.name)) return false
+		if (attachTargetOk(g, c.id, uid, p)) return false
+		seen.add(c.name)
+		return true
+	}).map((c) => c.id)
+}
+/** Aragorn, Gimli, Legolas and Boromir. */
+function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: string): 'ok' | 'wait' {
+	const p = job.player
+	const self = job.src != null && g.inst[job.src] ? job.src : null
+	switch (s.do) {
+		case 'namesake':
+			for (const u of job.that) if (g.inst[u] && bareName(nameOf(g, u)) === bareName(s.name!)) g.inst[u].mods.push({ stat: s.stat!, n: s.n!, until: 'phase' })
+			return 'ok'
+		case 'startThreat': {
+			const P = g.players[p]
+			const start = P.start ?? P.heroes.reduce((t, id) => t + n(card(id).cost), 0)
+			if (P.threat > start) raiseThreat(g, p, start - P.threat, job.title)
+			return 'ok'
+		}
+		case 'sweep': {
+			const ps = whoList(g, 'choose', job)
+			if (!ps) return 'wait'
+			for (const e of engaged(g, ps[0])) dealDamage(g, e.uid, s.n!, job.title, self != null ? [self] : [])
+			checkDeaths(g)
+			return 'ok'
+		}
+		case 'title': {
+			if (self == null) return 'ok'
+			if (!job.picks[key]) {
+				const cards = titlesFor(g, self, p)
+				if (!cards.length) return 'ok'
+				g.queue.push({ kind: 'search', player: p, title: `${job.title}: choose a Title`, cards, from: 'deck', pick: 1, to: 'name', key, rest: 'keep', must: `attach to ${nameOf(g, self)}` })
+				return 'wait'
+			}
+			const id = g.found?.[0]
+			if (!id) return 'ok'
+			const uid = addInst(g, id, 'attached', p, p)
+			g.inst[uid].attachedTo = self
+			log(g, `${card(id).name} is attached to ${nameOf(g, self)}.`)
+			fire(g, { k: 'enter', uid })
+			return 'ok'
+		}
+		case 'readyTitle': {
+			const opts = self == null ? [] : attachments(g, self).filter((a) => a.exhausted && isTitle(a.id)).map((a) => a.uid)
+			const got = chooseCards(g, job, key, opts, 1, p, `${job.title}: choose a Title to ready.`)
+			if (!got) return 'wait'
+			for (const u of got) {
+				g.inst[u].exhausted = false
+				log(g, `${nameOf(g, u)} is readied.`)
+			}
+			return 'ok'
+		}
+		case 'nurn': {
+			const got = refs(g, { r: 'choose', f: { type: 'location', zone: 'staging' }, n: 1 }, job, key, 'lower its threat')
+			if (!got) return 'wait'
+			const k = self != null ? Math.max(0, stat(g, self, 'will')) : 0
+			for (const u of got) {
+				const before = stat(g, u, 'threat')
+				g.inst[u].mods.push({ stat: 'threat', n: -k, until: 'phase' })
+				log(g, `${nameOf(g, u)} gets -${k} threat until the end of the phase.`)
+				if (before > 0 && stat(g, u, 'threat') <= 0) addProgress(g, u, 1)
+			}
+			return 'ok'
+		}
+	}
 }
 function gondor(g: Game, what: Extract<Step, { s: 'gondor' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
@@ -5273,12 +5395,30 @@ function lorien(g: Game, what: Extract<Step, { s: 'lorien' }>['do'], job: Job, k
 		}
 	}
 }
+/** Moves the top card into the hand to be played or offered from there; counts as this phase's one. */
+function takeTop(g: Game, p: number): string {
+	const P = g.players[p]
+	const id = P.deck.shift()!
+	P.top = { id, at: phaseKey(g), held: true }
+	P.once = [...(P.once ?? []), `top:${phaseKey(g)}`]
+	P.hand.push(id)
+	return id
+}
 /** `freeFor`: played for 0 cost; the card belongs to this player. */
 function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, less?: number): string | null {
 	const why = cantPlay(g, it.player, it.hand, freeFor != null)
 	const own = freeFor ?? it.player
 	if (why) return why
 	const P = g.players[it.player]
+	if (it.hand === TOP) {
+		const top = takeTop(g, it.player)
+		const err = play(g, { ...it, hand: P.hand.length - 1 }, freeFor, 0)
+		if (P.top) P.top.held = false
+		return err
+			? (P.hand.splice(P.hand.lastIndexOf(top), 1), P.deck.unshift(top), P.once!.pop(), delete P.top, err)
+			: null
+	}
+	if (!P.top?.held) delete P.top
 	const id = P.hand[it.hand]
 	const c = card(id)
 	if (c.type === 'Attachment' && !unattached(id)) {
@@ -5432,7 +5572,7 @@ function step(g: Game, it: Intent): string | null {
 		}
 		case 'play':
 			// a Fortitude test has an action window: events can be played there
-			if (h && h.kind !== 'manual' && !(isWindow(h) && card(g.players[it.player].hand[it.hand] ?? '').type === 'Event')) return 'Finish the open prompt first.'
+			if (h && h.kind !== 'manual' && !(isWindow(h) && card((it.hand === TOP ? g.players[it.player].deck[0] : g.players[it.player].hand[it.hand]) ?? '').type === 'Event')) return 'Finish the open prompt first.'
 			{
 				const test = g.jobs[0]
 				const err = play(g, it)
@@ -5526,6 +5666,9 @@ function step(g: Game, it: Intent): string | null {
 				return null
 			}
 			if (!h.cards.includes(it.id)) return 'Pick one of these events.'
+			if (!g.players[h.player].hand.includes(it.id) && !topUsed(g, h.player) && topCard(g, h.player) === it.id) {
+				takeTop(g, h.player)
+			} else delete g.players[h.player].top
 			const hand = g.players[h.player].hand.indexOf(it.id)
 			if (hand >= 0 && card(it.id).type === 'Ally') {
 				g.queue.shift()
@@ -5542,6 +5685,7 @@ function step(g: Game, it: Intent): string | null {
 			if (err) return err
 			g.queue.shift()
 			g.players[h.player].hand.splice(hand, 1)
+			if (g.players[h.player].top) g.players[h.player].top!.held = false
 			g.players[h.player].discard.push(it.id)
 					tally(g, 'discard')
 			g.players[h.player].played = [...(g.players[h.player].played ?? []), it.id]

@@ -395,6 +395,8 @@ export type Step =
 	| { s: 'takeOne' }
 	/** A resource icon until the end of the phase. */
 	| { s: 'icon'; sphere: string }
+	/** Famous heroes' own abilities (`heroStep()` in engine.ts). `name`: "If that hero is Legolas". */
+	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn'; name?: string; stat?: Stat; n?: number }
 	/** Bombur: -1 [threat] on a location (none at all on an Underground one). */
 	| { s: 'quiet' }
 	/** Longbeard Elder, after looking at the top encounter card. */
@@ -578,6 +580,13 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 }
 
 const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][] = [
+	// Aragorn, Gimli, Legolas, Boromir
+	[/^if that hero is (Legolas|Gimli), he gets \+1 ?\[(willpower|attack)\] until the end of the phase$/i, (m) => ({ s: 'hero', do: 'namesake', name: m[1], stat: STAT[m[2].toLowerCase()], n: 1 })],
+	[/^choose an enemy not engaged with you and engage that enemy$/i, () => ({ s: 'engage', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 }, who: 'you' })],
+	[/^search your collection for a Title attachment with a printed cost of 1 and attach it to this$/i, () => ({ s: 'hero', do: 'title' })],
+	[/^ready a Title attachment with a printed cost of 1 attached to this$/i, () => ({ s: 'hero', do: 'readyTitle' })],
+	[/^deal (\d+) damage to each enemy engaged with a single player$/i, (m) => ({ s: 'hero', do: 'sweep', n: Number(m[1]) })],
+	[/^reduce your threat to your starting threat level$/i, () => ({ s: 'hero', do: 'startThreat' })],
 	// "that character's controller …" (Lieutenant of Orthanc), "its owner …" (Ring-wall): the player the event names
 	[/^(?:that (?:character|hero|ally)'s controller|its owner) (?:must )?(discards .+)$/i, (m, c) => {
 		const a = parseSentence(m[1].replace(/^discards/i, 'Discard').replace(/\bhis\b/g, 'your').replace(/\ba random card\b/i, '1 random card'), c)
@@ -862,6 +871,7 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	[/^choose a location in the staging area\. Until the end of the phase, that location gets -X \[threat\], where X is .+?'s \[willpower\]\. If this effect reduces the location's \[threat\] to 0, place 1 progress on it\./i, () => [{ s: 'hero', do: 'nurn' }]],
 	[/^put it into play under your control\.?$/i, () => [{ s: 'decked', do: 'play' }]],
 	[/^add 2 resources to the resource pool of a hero you control\.?$/i, () => [{ s: 'decked', do: 'cache' }]],
 	[/^place that card on the bottom of your deck\.?$/i, () => [{ s: 'decked', do: 'pipe' }]],

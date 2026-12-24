@@ -20,6 +20,7 @@ const FILE = new URL('../CARD-TODO.md', import.meta.url)
 
 /** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
 const HANDLED: Record<string, string> = {
+	'3e055edf-4540-4cf1-94ce-afbf5fc28f82': 'Gandalf: topCard() / takeTop() in engine.ts, shown beside the hand',
 	'51223bd0-ffd1-11df-a976-1801204c9045': 'Great Cavern Room: forcedTravel() in engine.ts makes it the only travel choice once the condition holds',
 	'00008179-c6a7-46d0-be2f-b4b3b748afc2': 'Searching the Woods: splitUp() / takeFirst() / reveal() in engine.ts',
 	'f4e81861-8cf6-41e7-b347-af7879fa8b06': 'Guard the Hobbits: splitUp() / takeFirst() / reveal() in engine.ts',
@@ -84,6 +85,8 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Aragorn (Blood in the Isen): hasIcon()
+	[/^(aragorn|~|this) gains a resource icon matching each title attachment attached to (him|aragorn)\.?$/i, () => true],
 	// Riders of Rohan: stat() (War Axe, Spear of the Mark), payers() (The Muster of Rohan)
 	[/gets? \+1 \[attack\] for each attachment it has with the restricted keyword/i, () => true],
 	[/\(\+2 \[attack\] instead if attacking an enemy in the staging area\)/i, () => true],

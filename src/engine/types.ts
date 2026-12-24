@@ -110,6 +110,8 @@ export interface Player {
 	cheaper?: { at: string; n: number }
 	/** “Only 1 copy each phase” cards played (`name:round:phase`). */
 	once?: string[]
+	/** The card last played from the top of the deck (Gandalf); `held` while it passes through the hand. */
+	top?: { id: string; at: string; held?: boolean }
 	/** Cards played this round (ids). */
 	played?: string[]
 	/** Failed a Hide test: round and phase. */
