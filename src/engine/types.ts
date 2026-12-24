@@ -39,6 +39,8 @@ export interface Inst {
 	shadows: string[]
 	committed?: boolean
 	mods: Mod[]
+	/** Resource icons gained until the end of the phase (Narvi's Belt). */
+	icons?: string[]
 	/** Keywords gained ("Sentinel", "Ranged", "Surge"…), for the phase. */
 	gains?: string[]
 	/** Limit once per phase / round: ability index → used. */
@@ -110,6 +112,10 @@ export interface Player {
 
 /** An effect being carried out (card text the engine runs step by step). */
 export interface Job {
+	/** Cards an effect discarded and still speaks of (A Very Good Tale). */
+	cards?: string[]
+	/** The character whose damage set this off (Dori). */
+	hurt?: number
 	title: string
 	steps: Step[]
 	i: number
@@ -200,7 +206,7 @@ export type Prompt =
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[]; /** The attack was defended by all of these: one of them takes the damage. */ among?: boolean }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[]; /** These have to be assigned all they can take before the others get any (Plain of Isengard). */ first?: number[] }
-	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** What the card is for; one has to be picked. */ must?: string; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
+	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** Instructions, when the usual ones don't fit. */ note?: string; /** What the card is for; one has to be picked. */ must?: string; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
 	/** Play one of these events from your hand now? */
 	| { kind: 'offer'; player: number; title: string; cards: string[] }
 	| { kind: 'action'; why: string; next: string }

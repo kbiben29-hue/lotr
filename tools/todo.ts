@@ -11,7 +11,7 @@ import { BOXES, CARDS, DECKS, STARTERS, type CardDef, type Side } from '../src/d
 import { parseEffect } from '../src/engine/dsl'
 import { readAttach, readConstant, readPlayIf } from '../src/engine/constants'
 import { readCost } from '../src/engine/costs'
-import { MILLED, setupLeft } from '../src/engine/engine'
+import { DECKED, MILLED, setupLeft } from '../src/engine/engine'
 import { definesX } from '../src/engine/rules'
 import { triggersOf, type Trig } from '../src/engine/triggers'
 import { abilities, keywordsIn, plain, sentences, type Ability } from '../src/engine/text'
@@ -223,7 +223,7 @@ for (const re of [
 ]) LIVE_TEXT.push([re, () => true])
 
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */
-const FINE = /^(limit \d+( cop(y|ies))? (per|of .* per) deck|\(|unique|setup: |victory \d|you are playing|campaign mode only|[\d\W]*$|do not read|note:|begin with the standard|its effect remains|finally, flip|flip this (setup )?card over)/i
+const FINE = /^(limit \d+( cop(y|ies))? (per|of .* per) deck|limit 1 per hero and 1 per deck|\(|unique|setup: |victory \d|you are playing|campaign mode only|[\d\W]*$|do not read|note:|begin with the standard|its effect remains|finally, flip|flip this (setup )?card over)/i
 
 /** Is this trigger ever announced for this card? (All kinds are fired by engine.ts; "self" only for cards that can do it.) */
 function canHappen(t: Trig, c: CardDef, s: Side): boolean {
@@ -285,10 +285,10 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 		const body = a.kind === 'travel' ? a.body.replace(/\s*to travel here\.?$/i, '.') : a.body
 		for (const t of deepManual(parseEffect(body, { ...ctx, shadow: a.kind === 'shadow' }))) add(null, 'by hand', t)
 		if (a.kind === 'response' && s.type === 'Event') {
-			if (!triggersOf(a, s.name)) add('event', 'never offered', a.timing ?? a.body)
+			if (!DECKED.test(a.timing ?? '') && !triggersOf(a, s.name)) add('event', 'never offered', a.timing ?? a.body)
 		}
 		else if (a.kind === 'response' || a.kind === 'forced') {
-			const fires = MILLED.test(a.timing ?? '') || !(quest && side === 'A') && s.type !== 'Event' && !!triggersOf(a, s.name)?.some((t) => canHappen(t, c, s))
+			const fires = DECKED.test(a.timing ?? '') || MILLED.test(a.timing ?? '') || !(quest && side === 'A') && s.type !== 'Event' && !!triggersOf(a, s.name)?.some((t) => canHappen(t, c, s))
 			if (!fires) add('trigger', 'never triggers', a.timing ?? a.body)
 		}
 		if (a.cost && !readCost(a.cost, s.name)) add('cost', 'cost by hand', a.cost)

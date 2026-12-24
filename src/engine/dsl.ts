@@ -382,6 +382,28 @@ export type Step =
 	| { s: 'peekShadow' }
 	/** "Put X into play from your hand": offered while it is in your hand (engine.ts `collect()`). */
 	| { s: 'putSelf' }
+	/** Dwarves of Durin (engine.ts `decked()`): what a card does when it is discarded from your deck. */
+	| { s: 'decked'; do: 'play' | 'cache' | 'pipe'; ids?: string[] }
+	/** Dori: the damage a hero was just assigned moves here. */
+	| { s: 'takeDamage' }
+	/** King Under the Mountain: 1 of the top 2 cards to hand, discard the other. */
+	| { s: 'takeOne' }
+	/** A resource icon until the end of the phase. */
+	| { s: 'icon'; sphere: string }
+	/** Bombur: -1 [threat] on a location (none at all on an Underground one). */
+	| { s: 'quiet' }
+	/** Longbeard Elder, after looking at the top encounter card. */
+	| { s: 'elder' }
+	/** Choose a card in your discard pile and shuffle it into your deck. */
+	| { s: 'shuffleBack' }
+	/** Fili and Kili: search your deck for him and put him into play. */
+	| { s: 'fetchPlay'; name: string }
+	/** Zigil Miner: name a number. */
+	| { s: 'zigil' }
+	/** A Very Good Tale. */
+	| { s: 'tale' }
+	/** Erebor Guard: discard from your deck to play it for less? */
+	| { s: 'offerLess'; id: string }
 
 export interface Ctx {
 	/** The card's name (its own references become "this"). */
@@ -831,6 +853,25 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 	return null
 }
 
+const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
+/** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
+const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	[/^put it into play under your control\.?$/i, () => [{ s: 'decked', do: 'play' }]],
+	[/^add 2 resources to the resource pool of a hero you control\.?$/i, () => [{ s: 'decked', do: 'cache' }]],
+	[/^place that card on the bottom of your deck\.?$/i, () => [{ s: 'decked', do: 'pipe' }]],
+	[/^place that damage on Dori instead\.?$/i, () => [{ s: 'takeDamage' }]],
+	[/^look at the top 2 cards of your deck\. Add 1 to your hand and discard the other\.?$/i, () => [{ s: 'takeOne' }]],
+	[/^give attached hero an? \[leadership\], \[lore\], \[tactics\],? or \[spirit\] icon until the end of the phase\.?$/i, () => [{ s: 'options', labels: ICON.map((x) => `${x} icon`), opts: ICON.map((sphere) => [{ s: 'icon', sphere }]) }]],
+	[/^(?:choose a location\. )?That location gets -1 \[threat\] until the end of the phase\.? ?\(That location does not contribute its \[threat\] instead if it is an Underground location\.?\)\.?$/i, () => [{ s: 'quiet' }]],
+	[/^look at the top card of the encounter deck\. If that card is a location, place 1 progress token on the current quest\. Otherwise, Longbeard Elder gets -1 \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'peekEnc', n: 1, mayBottom: false }, { s: 'elder' }]],
+	[/^discard the top 3 cards of your deck\. Then, choose and shuffle 1 card from your discard pile back into your deck\.?$/i, () => [{ s: 'discardTop', who: 'you', n: 3 }, { s: 'shuffleBack' }]],
+	[/^sear?ch your deck for (Fili|Kili) and put him into play under your control\.(?: Then,? shuffle your deck\.?)?$/i, (m) => [{ s: 'fetchPlay', name: m[1] }]],
+	[/^discard the top 2 cards of your deck\. If at least one of those cards has cost equal to the named number, choose a hero you control\. For each card that matches the named number, add 1 resource to that hero's resource pool\.?$/i, () => [{ s: 'zigil' }]],
+	[/^shuffle your deck and discard the top 5 cards\. Put up to 2 allies discarded by this effect into play under your control\. The total cost of the allies put into play cannot exceed the total cost of the allies exhausted to pay for this effect\.?$/i, () => [{ s: 'tale' }]],
+	// Erebor Guard: offered as it is played (engine.ts play())
+	[/^reduce its cost by 2\.?$/i, () => []],
+]
+
 /** A whole effect → steps; sentences it can't read become manual steps (in order). */
 export function parseEffect(text: string, ctx: Ctx): Step[] {
 	// "After Gandalf enters play, (choose 1): …"
@@ -844,6 +885,10 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 	if (rid) {
 		const on = (['type', 'cost', 'sphere', 'title', 'trait'] as const).filter((x) => new RegExp(`\\b${x}\\b`, 'i').test(rid[2]))
 		return [...(rid[1].trim() ? parseEffect(rid[1], ctx) : []), { s: 'riddle', on, top: Number(rid[3] ?? 1) }, ...(rid[4].trim() ? parseEffect(rid[4], ctx) : [])]
+	}
+	for (const [re, make] of WHOLE) {
+		const m = re.exec(t.trim())
+		if (m) return make(m)
 	}
 	if (/!/.test(ctx.name)) t = t.split(ctx.name).join('this card')
 	t = t.replace(/ instead if undefended\.\)/g, ' instead if this attack is undefended.)')

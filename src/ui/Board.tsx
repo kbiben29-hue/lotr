@@ -1152,7 +1152,7 @@ function Search1({ g, head, dispatch }: { g: Game; head: Extract<Prompt, { kind:
 		<div className="panel prompt">
 			<h3>{head.title}</h3>
 			<p className="sub">
-				{head.must ? `Tap the card to ${head.must}.` : head.to === 'name' ? (head.from === 'hand' ? `Tap ${head.pick === 1 ? 'the card' : `${head.pick} cards`} to discard, or let the attempt fail.` : 'Tap the card you want to name.') : head.to === 'discard' ? `Tap the ${head.pick === 1 ? 'card' : `${head.pick} cards`} to discard.` : head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
+				{head.note ? head.note : head.must ? `Tap the card to ${head.must}.` : head.to === 'name' ? (head.from === 'hand' ? `Tap ${head.pick === 1 ? 'the card' : `${head.pick} cards`} to discard, or let the attempt fail.` : 'Tap the card you want to name.') : head.to === 'discard' ? `Tap the ${head.pick === 1 ? 'card' : `${head.pick} cards`} to discard.` : head.cards.length ? `Tap up to ${head.pick} card${head.pick === 1 ? '' : 's'} to take (${head.to === 'hand' ? 'into your hand' : head.to === 'staging' ? 'into the staging area' : 'into play'}).` : 'Nothing matches.'}
 			</p>
 			<div className="hand mini pile-list">
 				{head.cards.map((id, k) => (
@@ -1160,7 +1160,7 @@ function Search1({ g, head, dispatch }: { g: Game; head: Extract<Prompt, { kind:
 				))}
 			</div>
 			<button className="primary" disabled={(!!head.must && !sel.length) || (head.to === 'discard' && sel.length < head.pick) || (head.to === 'name' && sel.length > 0 && sel.length < head.pick)} onClick={() => dispatch({ t: 'search', picks: sel })}>
-				{head.must ? 'Confirm' : head.to === 'name' ? (head.from === 'hand' ? (sel.length ? 'Discard' : 'Let it fail') : sel.length ? 'Name it' : 'Name nothing') : head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
+				{head.must ? 'Confirm' : head.note ? (sel.length ? 'Take it' : 'Take nothing') : head.to === 'name' ? (head.from === 'hand' ? (sel.length ? 'Discard' : 'Let it fail') : sel.length ? 'Name it' : 'Name nothing') : head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
 			</button>
 		</div>
 	)

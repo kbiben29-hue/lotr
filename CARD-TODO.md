@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**58 of 272 jobs done. 1814 of 5229 cards (35%) need nothing more.**
+**59 of 272 jobs done. 1834 of 5229 cards (35%) need nothing more.**
 
 For Claude, each time:
 
@@ -88,7 +88,7 @@ Every quest of The Hobbit and of the three books, with their enemies, locations 
 - [x] **Q-mount_doom** ~~Mount Doom (The Lord of the Rings Standalone)~~
 - [x] **Q-the_battle_of_the_pelennor_fields_2** ~~The Battle of the Pelennor Fields (The Lord of the Rings Campaign)~~
 
-## 4. The decks on the start screen (4/8)
+## 4. The decks on the start screen (5/8)
 
 The ready-made decks, so a game out of the box works best first.
 
@@ -96,7 +96,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-lore** ~~Core Set: Lore~~
 - [x] **D-spirit** ~~Core Set: Spirit~~
 - [x] **D-tactics** ~~Core Set: Tactics~~
-- [ ] **D-dwarves_of_durin** Starter deck: Dwarves of Durin · 22
+- [x] **D-dwarves_of_durin** ~~Starter deck: Dwarves of Durin~~
 - [ ] **D-elves_of_lorien** Starter deck: Elves of Lórien · 23
 - [ ] **D-defenders_of_gondor** Starter deck: Defenders of Gondor · 21
 - [ ] **D-riders_of_rohan** Starter deck: Riders of Rohan · 24
@@ -119,33 +119,33 @@ Best known first.
 
 The cards you build decks with, by sphere.
 
-- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 31
+- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 30
 - [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 21
-- [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 15
-- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 21
+- [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 13
+- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 20
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 39
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 43
 - [ ] **P-tactics-allies-a-k** Tactics allies A-K · 38
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
-- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 41
+- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 40
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 23
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 31
-- [ ] **P-tactics-events-l-z** Tactics events L-Z · 33
-- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 43
+- [ ] **P-tactics-events-l-z** Tactics events L-Z · 32
+- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 41
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 31
-- [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 27
+- [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 25
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 24
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 32
 - [ ] **P-spirit-events-l-z** Spirit events L-Z · 36
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 35
 - [ ] **P-lore-allies-l-z** Lore allies L-Z · 25
-- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 28
+- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 27
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 29
 - [ ] **P-lore-events-a-k** Lore events A-K · 52
 - [ ] **P-lore-events-l-z** Lore events L-Z · 39
 - [ ] **P-neutral-allies-a-z** Neutral allies · 19
-- [ ] **P-neutral-attachments-a-z** Neutral attachments · 76
-- [ ] **P-neutral-events-a-z** Neutral events · 39
+- [ ] **P-neutral-attachments-a-z** Neutral attachments · 75
+- [ ] **P-neutral-events-a-z** Neutral events · 38
 - [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 42
 
 ## 7. The other quests (0/120)

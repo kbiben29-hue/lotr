@@ -60,6 +60,8 @@ function one(p: string): Step[] | null {
 	// Blocked Tunnel
 	if ((m = /^exhaust an? character with an? (\w+) attachment$/i.exec(t))) return [{ s: 'exhaust', to: { r: 'choose', f: { type: 'character', ctl: 'you', with: { trait: m[1] } }, n: 1 } }]
 	if ((m = /^discard (\d+) random cards? from each player's hand$/i.exec(t))) return [{ s: 'discardRandom', who: 'each', n: Number(m[1]) }]
+	// Zigil Miner: the number is named as it happens
+	if (/^exhaust this and name a number$/i.test(t)) return [{ s: 'exhaust', to: { r: 'self' } }]
 	if ((m = /^exhaust (.+)$/i.exec(t))) {
 		const to = refOf(m[1])
 		return to && [{ s: 'exhaust', to }]

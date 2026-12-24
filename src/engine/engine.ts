@@ -469,6 +469,8 @@ function checkDeaths(g: Game, by: number[] = []) {
 		if (!g.inst[i.uid]) continue
 		const hp = stat(g, i.uid, 'hp')
 		if (i.damage <= 0 || hp <= 0 || i.damage < hp) continue
+		// Dori may still take that damage
+		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && JSON.stringify(j.steps).includes('takeDamage'))) continue
 		if (i.captive) {
 			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
 			tally(g, 'kill')
@@ -1584,6 +1586,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const named = g.found?.[0]
 			const top = P.deck.splice(0, s.top + more)
 			P.discard.push(...top)
+			decked(g, p, top)
 			const hits = named ? top.filter((id) => same(id, named)).length : 0
 			g.lastRiddle = hits
 			log(g, `Riddle: ${top.map((id) => card(id).name).join(', ') || 'no cards'} – ${hits} match${hits === 1 ? '' : 'es'}.`)
@@ -2522,11 +2525,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (!ps) return 'wait'
 			for (const p of ps) {
 				const P = g.players[p]
-				const top = P.deck.splice(0, s.n)
-				P.discard.push(...top)
-				;(g.found ??= []).push(...top)
-				tally(g, 'discard', top.length)
-				log(g, `${pname(g, p)} discards ${top.map((id) => card(id).name).join(', ') || 'nothing'} from the top of the deck.`)
+				;(g.found ??= []).push(...fromDeck(g, p, s.n))
 			}
 			return 'ok'
 		}
@@ -2807,6 +2806,178 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				const [id] = P.deck.splice(at + g.picked![0], 1)
 				P.deck.splice(at, 0, id)
 			}
+			return 'ok'
+		}
+		case 'decked': {
+			const P = g.players[job.player]
+			if (s.do === 'pipe') {
+				const pipe = job.src != null ? g.inst[job.src] : null
+				const can = (s.ids ?? []).filter((id) => P.discard.includes(id))
+				if (!pipe || !can.length) return 'ok'
+				if (!job.picks[key]) {
+					if (pipe.exhausted) return 'ok'
+					g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: can, from: 'discard', pick: 1, to: 'name', key, rest: 'keep', note: 'Tap a card to put it on the bottom of your deck (Dwarf Pipe is exhausted), or take nothing.' })
+					return 'wait'
+				}
+				const id = g.picked?.length ? can[g.picked[0]] : null
+				if (!id) return 'ok'
+				P.discard.splice(P.discard.lastIndexOf(id), 1)
+				P.deck.push(id)
+				pipe.exhausted = true
+				fire(g, { k: 'exhaust', uid: pipe.uid })
+				log(g, `Dwarf Pipe: ${card(id).name} goes to the bottom of ${P.name}'s deck.`)
+				return 'ok'
+			}
+			const id = job.srcId!
+			if (!P.discard.includes(id)) return 'ok'
+			if (s.do === 'play' && (allyFull(g, job.player) || R.barred(g, 'enterAlly', job.player) || (card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === card(id).name)))) return 'ok'
+			const a = (job.asked ??= {})
+			if (a[key] === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: s.do === 'play' ? `${card(id).name} was discarded from your deck: put it into play?` : `${card(id).name} was discarded from your deck: add 2 resources to a hero?`, player: job.player, key, yes: 'Use it', no: 'Not now' })
+				return 'wait'
+			}
+			if (!a[key]) return 'ok'
+			if (s.do === 'play') {
+				P.discard.splice(P.discard.lastIndexOf(id), 1)
+				enterFree(g, id, job.player)
+				return 'ok'
+			}
+			const us = chooseCards(g, job, `${key}:hero`, heroes(g, job.player).map((h) => h.uid), 1, job.player, 'Choose the hero who gets 2 resources.')
+			if (!us) return 'wait'
+			if (us.length) {
+				g.inst[us[0]].res += 2
+				log(g, `${card(id).name}: ${nameOf(g, us[0])} gets 2 resources.`)
+			}
+			return 'ok'
+		}
+		case 'takeDamage': {
+			const h = g.inst[job.hurt ?? -1]
+			const k = Math.min(job.placed ?? 0, h?.damage ?? 0)
+			if (!k || job.src == null || !g.inst[job.src]) return 'ok'
+			h.damage -= k
+			dealDamage(g, job.src, k, `taken from ${nameOf(g, h.uid)}`)
+			return 'ok'
+		}
+		case 'takeOne': {
+			const P = g.players[job.player]
+			const top = P.deck.slice(0, 2)
+			if (!top.length) return 'ok'
+			if (!job.picks[key]) {
+				g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: top, from: 'deck', pick: 1, to: 'name', key, rest: 'keep', must: 'add to your hand' })
+				return 'wait'
+			}
+			P.hand.push(...P.deck.splice(g.picked![0], 1))
+			if (top.length > 1) fromDeck(g, job.player, 1)
+			return 'ok'
+		}
+		case 'icon': {
+			const i = job.src != null ? g.inst[job.src] : null
+			const h = i?.attachedTo != null ? g.inst[i.attachedTo] : null
+			if (!h) return 'ok'
+			h.icons = [...(h.icons ?? []), s.sphere]
+			log(g, `${nameOf(g, h.uid)} has a [${s.sphere.toLowerCase()}] resource icon until the end of the phase.`)
+			return 'ok'
+		}
+		case 'quiet': {
+			const us = refs(g, { r: 'choose', f: { type: 'location' }, n: 1 }, job, key, 'lower the [threat] of')
+			if (!us) return 'wait'
+			for (const u of us) {
+				const under = (sideDef(g, u).traits ?? '').includes('Underground')
+				g.inst[u].mods.push({ stat: 'threat', n: under ? 0 : -1, until: 'phase', ...(under ? { set: 0 } : {}) })
+				log(g, `${nameOf(g, u)} ${under ? 'adds no [threat]' : 'gets -1 [threat]'} until the end of the phase.`)
+			}
+			return 'ok'
+		}
+		case 'elder': {
+			const top = g.encounter[0]
+			if (!top) return 'ok'
+			if (card(top).type === 'Location') onQuest(g, 1, false, true)
+			else if (job.src != null && g.inst[job.src]) {
+				g.inst[job.src].mods.push({ stat: 'will', n: -1, until: 'phase' })
+				log(g, `${nameOf(g, job.src)} gets -1 [willpower] until the end of the phase.`)
+			}
+			return 'ok'
+		}
+		case 'shuffleBack': {
+			const P = g.players[job.player]
+			if (!P.discard.length) return 'ok'
+			const can = [...P.discard]
+			if (!job.picks[key]) {
+				g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: can, from: 'discard', pick: 1, to: 'name', key, rest: 'keep', must: 'shuffle back into your deck' })
+				return 'wait'
+			}
+			const [id] = P.discard.splice(g.picked![0], 1)
+			P.deck = shuffle([...P.deck, id], g.rng)
+			log(g, `${card(id).name} is shuffled back into ${P.name}'s deck.`)
+			return 'ok'
+		}
+		case 'fetchPlay': {
+			const P = g.players[job.player]
+			const at = P.deck.findIndex((id) => card(id).name === s.name)
+			if (at >= 0 && !allyFull(g, job.player) && !R.barred(g, 'enterAlly', job.player) && !Object.values(g.inst).some((i) => !i.enc && card(i.id).name === s.name && card(i.id).unique)) enterFree(g, P.deck.splice(at, 1)[0], job.player)
+			else log(g, `${job.title}: ${s.name} can't be found.`)
+			P.deck = shuffle(P.deck, g.rng)
+			return 'ok'
+		}
+		case 'zigil': {
+			const a = (job.asked ??= {})
+			const NUMBERS = [0, 1, 2, 3, 4, 5, 6]
+			if (a.n === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'Name a number: the top 2 cards of your deck are discarded, and each one with that cost gives a resource.', player: job.player, key: 'n', options: NUMBERS.map(String) })
+				return 'wait'
+			}
+			const named = NUMBERS[Number(a.n)]
+			const top = (job.picks[`${key}:top`] ??= []) as number[]
+			if (!top.length) top.push(fromDeck(g, job.player, 2).filter((id) => card(id).cost === named).length, 1)
+			if (!top[0]) return 'ok'
+			const us = chooseCards(g, job, `${key}:hero`, heroes(g, job.player).map((h) => h.uid), 1, job.player, `Choose the hero who gets ${top[0]} resource${top[0] === 1 ? '' : 's'}.`)
+			if (!us) return 'wait'
+			if (us.length) {
+				g.inst[us[0]].res += top[0]
+				log(g, `${job.title}: ${nameOf(g, us[0])} gets ${top[0]} resource${top[0] === 1 ? '' : 's'}.`)
+			}
+			return 'ok'
+		}
+		case 'tale': {
+			const P = g.players[job.player]
+			const a = (job.asked ??= {})
+			const k = Number(a.k ?? 0)
+			if (a.left === undefined) {
+				a.left = job.that.reduce((t, u) => t + (g.inst[u] ? n(card(g.inst[u].id).cost) : 0), 0)
+				P.deck = shuffle(P.deck, g.rng)
+				job.cards = fromDeck(g, job.player, 5)
+			}
+			const takePick = job.picks[`${key}:${k}`]
+			const fit = (job.cards ?? []).filter((id) => card(id).type === 'Ally' && n(card(id).cost) <= Number(a.left) && P.discard.includes(id) && !(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === card(id).name)))
+			if (!takePick) {
+				if (k >= 2 || !fit.length || allyFull(g, job.player) || R.barred(g, 'enterAlly', job.player)) return 'ok'
+				g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: fit, from: 'discard', pick: 1, to: 'name', key: `${key}:${k}`, rest: 'keep', note: `Tap an ally to put into play (cost ${a.left} or less), or take nothing.` })
+				return 'wait'
+			}
+			const id = g.picked?.length ? fit[g.picked[0]] : null
+			if (!id) return 'ok'
+			P.discard.splice(P.discard.lastIndexOf(id), 1)
+			job.cards!.splice(job.cards!.indexOf(id), 1)
+			a.left = Number(a.left) - n(card(id).cost)
+			a.k = k + 1
+			enterFree(g, id, job.player)
+			job.i-- // once more
+			return 'ok'
+		}
+		case 'offerLess': {
+			const P = g.players[job.player]
+			const d = discount(g, job.player, s.id)
+			if (!P.hand.includes(s.id) || !d) return 'ok'
+			const full = canAfford(g, job.player, s.id)
+			if (job.asked?.[key] === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `Discard the top ${d.n} cards of your deck to pay ${d.less} less?`, player: job.player, key, options: [`Discard ${d.n}, pay ${d.less} less`, ...(full ? ['Pay the full cost'] : []), 'Keep it in hand'] })
+				return 'wait'
+			}
+			const pickd = Number(job.asked[key])
+			if (pickd === (full ? 2 : 1)) return 'ok'
+			const why = play(g, { t: 'play', player: job.player, hand: P.hand.indexOf(s.id) }, undefined, pickd === 0 ? d.less : 0)
+			if (why) log(g, why)
+			else if (pickd === 0) fromDeck(g, job.player, d.n)
 			return 'ok'
 		}
 		case 'fromDiscard': {
@@ -3105,6 +3276,48 @@ const limitKey = (i: Inst, line: number, a: Ability, p = 0): string => {
 	while (k < a.times && i.used?.[`${line}#${k}:${a.limit}`]) k++
 	return `${line}#${k}:${a.limit}`
 }
+/** Cards leave the top of a player's deck for the discard pile. */
+function fromDeck(g: Game, p: number, k: number): string[] {
+	const P = g.players[p]
+	const top = P.deck.splice(0, k)
+	P.discard.push(...top)
+	tally(g, 'discard', top.length)
+	log(g, `${pname(g, p)} discards ${top.map((id) => card(id).name).join(', ') || 'nothing'} from the top of the deck.`)
+	decked(g, p, top)
+	return top
+}
+/** "After X / a card is discarded from your deck". */
+export const DECKED = /^(?:after|when) .+ is discarded from your deck$/i
+function decked(g: Game, p: number, ids: string[]) {
+	if (!ids.length || g.ended) return
+	const add: Job[] = []
+	const effect = (title: string, a: Ability, name: string) => parseEffect(a.body, { name, players: active(g).length, player: true })
+	for (const id of ids) {
+		const c = card(id)
+		for (const a of abilities(c.text))
+			if (a.kind === 'response' && DECKED.test(a.timing ?? '') && !/^\w+ a card /i.test(a.timing!)) add.push({ title: `Response: ${c.name}`, steps: effect(c.name, a, c.name), i: 0, src: null, srcId: id, player: p, that: [], picks: {} })
+	}
+	for (const i of Object.values(g.inst)) {
+		if (i.enc || i.ctl !== p || i.exhausted || R.isBlank(g, i)) continue
+		for (const a of R.abilitiesOf(g, i.uid))
+			if (a.kind === 'response' && /a card is discarded from your deck$/i.test(a.timing ?? '')) add.push({ title: `Response: ${nameOf(g, i.uid)}`, steps: effect(nameOf(g, i.uid), a, nameOf(g, i.uid)).map((s) => (s.s === 'decked' ? { ...s, ids } : s)), i: 0, src: i.uid, srcId: i.id, player: p, that: [], picks: {} })
+	}
+	if (add.length) g.jobs.splice(running && g.jobs[0] === running ? 1 : 0, 0, ...add)
+}
+/** A card comes into play without being paid for. */
+function enterFree(g: Game, id: string, p: number) {
+	const uid = addInst(g, id, 'play', p, p)
+	startsWith(g, uid)
+	log(g, `${card(id).name} comes into play.`)
+	fire(g, { k: 'enter', uid })
+}
+/** Erebor Guard: "discard the top 2 cards of your deck to reduce its cost by 2." */
+function discount(g: Game, p: number, id: string): { n: number; less: number } | null {
+	const m = /discard the top (\d+) cards of your deck to reduce its cost by (\d+)/i.exec(plain(card(id).text))
+	return m && g.players[p].deck.length >= Number(m[1]) ? { n: Number(m[1]), less: Number(m[2]) } : null
+}
+/** Offered as the card is played, not an ability of the card in play. */
+const whilePlaying = (a: Ability) => /^reduce its cost by \d+/i.test(a.body)
 /** The effects an event sets off: Forced ones run by themselves, Responses ask first, events in hand are offered. */
 function collect(g: Game, ev: Ev): Job[] {
 	if (g.ended || g.jobs.length > 80) return []
@@ -3123,6 +3336,7 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (a.kind !== 'forced' && a.kind !== 'response') continue
 			if (NO_RETURN.test(a.raw)) continue // removeInst()
 			if (fromHand(a, d.name)) continue // only while it's in your hand
+			if (whilePlaying(a)) continue
 			if (a.kind === 'forced' && hushed(g, i.uid)) continue
 			const ts = triggersOf(a, d.name)
 			if (!ts) continue
@@ -3144,7 +3358,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				else if (GOING.has(ev.k) && uid != null && g.inst[uid]?.ctl != null) job.who = g.inst[uid].ctl!
 				if ('foe' in ev) job.attack = ev.foe
 				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')), threat: isEnemy(g, uid) ? stat(g, uid, 'threat') : 0 }
-				if (ev.k === 'damaged') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
+				if (ev.k === 'damaged') Object.assign(job, { placed: (ev.now ?? 0) - (ev.was ?? 0), hurt: ev.uid })
 				if (ev.k === 'progress') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
@@ -3786,6 +4000,7 @@ function endPhaseMods(g: Game) {
 	g.together = undefined
 	for (const i of Object.values(g.inst)) {
 		i.mods = i.mods.filter((m) => m.until !== 'phase')
+		delete i.icons
 		if (i.used) for (const k of Object.keys(i.used)) if (k.endsWith(':phase')) delete i.used[k]
 	}
 }
@@ -4390,7 +4605,7 @@ function afterMulligans(g: Game) {
 
 export const sphereOf = (id: string) => card(id).sphere ?? 'Neutral'
 /** Does this hero have the sphere (printed, or a gained resource icon)? */
-const hasIcon = (g: Game, uid: number, sp: string) => sphereOf(g.inst[uid].id) === sp || R.icons(g, uid).includes(sp) || attachments(g, uid).some((a) => !R.isBlank(g, a) && sentences(plain(card(a.id).text)).some((x) => !readConstant(x, card(a.id).name) && new RegExp(`gains? an? \\[${sp}\\] resource icon`, 'i').test(x)))
+const hasIcon = (g: Game, uid: number, sp: string) => sphereOf(g.inst[uid].id) === sp || !!g.inst[uid].icons?.includes(sp) || R.icons(g, uid).includes(sp) || attachments(g, uid).some((a) => !R.isBlank(g, a) && sentences(plain(card(a.id).text)).some((x) => !readConstant(x, card(a.id).name) && new RegExp(`gains? an? \\[${sp}\\] resource icon`, 'i').test(x)))
 /** Heroes that can pay for a card of this sphere. */
 export function payers(g: Game, p: number, id: string): number[] {
 	const sp = sphereOf(id)
@@ -4464,7 +4679,9 @@ export function attachTargetOk(g: Game, id: string, target: number, p?: number):
 }
 const isRestricted = (id: string) => keywordsIn(card(id).kw, card(id).text).includes('Restricted')
 export function eventAbility(id: string): Ability | undefined {
-	return abilities(card(id).text).find((a) => a.kind === 'action' || a.kind === 'response')
+	const list = abilities(card(id).text)
+	// (Hidden Cache has both: played from hand, it's the Action)
+	return list.find((a) => a.kind === 'action') ?? list.find((a) => a.kind === 'response')
 }
 /** Why a card in hand can't be played now (null = it can). */
 export function cantPlay(g: Game, p: number, index: number, free = false): string | null {
@@ -4516,7 +4733,9 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 			}
 		}
 	}
-	if (!free && !canAfford(g, p, id)) return `Not enough ${sphereOf(id) === 'Neutral' ? '' : sphereOf(id) + ' '}resources.`
+	const d = discount(g, p, id)
+	const cost = costOf(g, p, id)
+	if (!free && !canAfford(g, p, id) && !(d && cost !== 'X' && payers(g, p, id).reduce((t, u) => t + g.inst[u].res, 0) >= cost - d.less)) return `Not enough ${sphereOf(id) === 'Neutral' ? '' : sphereOf(id) + ' '}resources.`
 	return null
 }
 
@@ -4598,7 +4817,7 @@ function council(g: Game, job: Job): 'ok' | 'wait' {
 	return 'ok'
 }
 /** `freeFor`: played for 0 cost; the card belongs to this player. */
-function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number): string | null {
+function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, less?: number): string | null {
 	const why = cantPlay(g, it.player, it.hand, freeFor != null)
 	const own = freeFor ?? it.player
 	if (why) return why
@@ -4610,7 +4829,12 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number): st
 		const bad = attachTargetOk(g, id, it.target, it.player)
 		if (bad) return bad
 	}
-	const k = freeFor != null ? 0 : costOf(g, it.player, id)
+	if (freeFor == null && less === undefined && !g.queue.length && discount(g, it.player, id)) {
+		g.jobs.unshift({ title: c.name, steps: [{ s: 'offerLess', id }], i: 0, src: null, srcId: id, player: it.player, that: [], picks: {} })
+		return null
+	}
+	const full = freeFor != null ? 0 : costOf(g, it.player, id)
+	const k = full === 'X' ? full : Math.max(0, full - (less ?? 0))
 	const err = pay(g, it.player, id, k === 'X' ? 0 : k)
 	if (err) return err
 	P.hand.splice(it.hand, 1)
@@ -4657,6 +4881,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (!i) return 'Not in play.'
 	const a = R.abilitiesOf(g, uid)[line]
 	if (!a) return 'No such ability.'
+	if (whilePlaying(a) || DECKED.test(a.timing ?? '')) return 'It is offered when it happens.'
 	if (g.noTrigger === g.round) return 'No Actions or Responses until the end of the round.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`
