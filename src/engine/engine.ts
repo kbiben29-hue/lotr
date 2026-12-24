@@ -3796,7 +3796,7 @@ export function questPoints(g: Game, uid: number): number | null {
 function settle(g: Game) {
 	if (g.ended) return
 	for (const i of Object.values(g.inst))
-		if (!i.enc && i.zone === 'staging' && typeOf(g, i.uid) === 'Attachment' && !i.used?.['claim:game'] && !isGuarded(g, i.uid)) {
+		if (!i.enc && i.zone === 'staging' && typeOf(g, i.uid) === 'Attachment' && !unattached(i.id) && !i.used?.['claim:game'] && !isGuarded(g, i.uid)) {
 			i.used = { ...(i.used ?? {}), 'claim:game': true }
 			g.jobs.splice(running && g.jobs[0] === running ? 1 : 0, 0, { title: nameOf(g, i.uid), steps: [{ s: 'claim' }], i: 0, src: i.uid, srcId: i.id, player: i.owner ?? g.first, that: [], picks: {} })
 		}

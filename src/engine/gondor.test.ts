@@ -178,3 +178,14 @@ test('Emyn Arnen Ranger gets the trapped enemy’s [threat]', () => {
 	g = settle(move(g, { t: 'commit', player: 0, uids: [r] }))
 	assert.ok(g.log.some((l) => JSON.stringify(l).includes('Emyn Arnen Ranger gets +1 [willpower]')))
 })
+
+test('a trap played from hand stays in the staging area: nobody is asked to take it', () => {
+	let g = table()
+	for (const i of all(g)) if (i.zone === 'play') i.res = 20
+	put(g, Object.values(CARDS).find((c) => c.name === 'Faramir' && c.type === 'Hero')!.id, 'play', { res: 20 })
+	for (const name of ['Ranger Spikes', 'Ithilien Pit']) {
+		g = play(g, name)
+		assert.equal(g.queue.length, 0, name)
+		assert.equal(find(g, name).zone, 'staging', name)
+	}
+})
