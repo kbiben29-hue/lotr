@@ -1436,12 +1436,28 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'searchDeck': {
 			const ps = whoList(g, s.who, job)
 			if (!ps) return 'wait'
+			// "Put the remaining cards back in any order": no shuffle, and orderBack needs to know how many are left
+			const back = !!s.top && job.steps[job.i + 1]?.s === 'orderBack'
+			const rest = back ? 'keep' : 'shuffle'
+			const hosts = (id: string, p: number) => Object.values(g.inst).filter((i) => !attachTargetOk(g, id, i.uid, p)).map((i) => i.uid)
 			for (const p of ps) {
 				const k2 = `${key}:${p}`
-				if (job.picks[k2]) continue
 				const P = g.players[p]
+				if (job.picks[k2]) {
+					// an attachment put into play needs something to go on
+					const got = s.to === 'play' ? g.inst[Number((job.asked ??= {})[`${k2}:uid`] ??= job.that[0] ?? -1)] : undefined
+					if (got && got.zone === 'play' && got.attachedTo == null && card(got.id).type === 'Attachment') {
+						const to = chooseCards(g, job, `${k2}:on`, hosts(got.id, p), 1, p, `${job.title}: attach ${card(got.id).name} to…`)
+						if (!to) return 'wait'
+						if (to.length) Object.assign(got, { zone: 'attached', attachedTo: to[0] })
+					}
+					continue
+				}
 				const pool = s.top ? P.deck.slice(0, s.top) : P.deck.slice()
-				const want = s.what?.replace(/\b(cards?|an?|1)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+				if (back) job.asked = { ...job.asked, deck: P.deck.length, top: pool.length }
+				// "an attachment of cost 3 or less": the cost is judged apart from the words
+				const under = / (?:of|with a)(?: printed)? cost (?:of )?(\d+) or (?:less|lower)/i.exec(s.what ?? '')
+				const want = s.what?.replace(under?.[0] ?? '', '').replace(/\b(cards?|an?|1)\b/gi, ' ').replace(/\s+/g, ' ').trim()
 				// "an ally that matches the sphere of a hero he controls" (Rohan has Come!)
 				if (/^ally that matches the sphere of (?:a )?hero/i.test(want ?? '')) {
 					const own = pool.filter((id) => card(id).type === 'Ally' && purse(g, p, sphereOf(id)).length > 0 && !allyFull(g, p))
@@ -1452,16 +1468,78 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					g.queue.push({ kind: 'search', player: p, title: `${job.title}: put an ally into play`, cards: own, from: 'deck', pick: s.n, to: s.to, key: k2, rest: 'shuffle' })
 					return 'wait'
 				}
-				const fit = (want ? pool.filter((id) => handFits(id, want)) : pool).filter((id) => !(s.to === 'play' && card(id).type === 'Ally' && allyFull(g, p)))
+				const fit = (want ? pool.filter((id) => handFits(id, want)) : pool).filter((id) => (!under || Number(card(id).cost) <= Number(under[1])) && !(s.to === 'play' && card(id).type === 'Ally' && allyFull(g, p)) && !(s.to === 'play' && card(id).type === 'Attachment' && !hosts(id, p).length))
+				if (back && !fit.length) continue
 				if (s.to === 'play' && allyFull(g, p) && !fit.length) {
 					log(g, `${pname(g, p)} can't put another ally into play this round.`)
 					continue
 				}
-				g.queue.push({ kind: 'search', player: p, title: want ? `${job.title}: find ${s.what}` : job.title, cards: fit.length ? fit : pool, from: 'deck', pick: s.n, to: s.to, key: k2, rest: s.top ? 'shuffle' : 'shuffle' })
+				g.queue.push({ kind: 'search', player: p, title: want ? `${job.title}: find ${s.what}` : job.title, cards: fit.length ? fit : pool, from: 'deck', pick: s.n, to: s.to, key: k2, rest })
 				return 'wait'
 			}
 			return 'ok'
 		}
+		case 'orderBack': {
+			const P = g.players[job.player]
+			const a = (job.asked ??= {})
+			const n = Math.max(0, Number(a.top ?? 0) - (Number(a.deck ?? 0) - P.deck.length))
+			for (a.pos ??= 0; n - Number(a.pos) > 1; a.pos = Number(a.pos) + 1) {
+				const at = Number(a.pos)
+				if (!job.picks[`${key}:back${at}`]) {
+					g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: P.deck.slice(at, n), from: 'deck', pick: 1, to: 'name', key: `${key}:back${at}`, rest: 'keep', must: at ? 'put back next' : 'put back on top' })
+					return 'wait'
+				}
+				const [id] = P.deck.splice(at + g.picked![0], 1)
+				P.deck.splice(at, 0, id)
+			}
+			return 'ok'
+		}
+		case 'revealDecks': {
+			if (job.picks[key]) return 'ok'
+			const ps = active(g).filter((p) => g.players[p].deck.length)
+			if (!ps.length) return 'ok'
+			job.picks[key] = [1]
+			const what = ps.map((p) => `${g.players[p].name}: ${card(g.players[p].deck[0]).name}`).join(', ')
+			log(g, `${job.title} reveals the top cards. ${what}.`)
+			g.queue.push({ kind: 'peek', title: job.title, player: job.player, cards: ps.map((p) => g.players[p].deck[0]), mayBottom: false, what: `Top of each deck. ${what}` })
+			return 'wait'
+		}
+		case 'lookShadow': {
+			if (job.picks[`${key}:seen`]) return 'ok'
+			const foes = active(g).flatMap((p) => engaged(g, p)).filter((e) => e.shadows.length).map((e) => e.uid)
+			const to = chooseCards(g, job, key, foes, 1, job.player, `${job.title}: look at the shadow card of which enemy?`)
+			if (!to) return 'wait'
+			if (!to.length) return 'ok'
+			const id = g.inst[to[0]].shadows.at(-1)!
+			job.picks[`${key}:seen`] = [1]
+			job.asked = { ...job.asked, shadow: abilities(undefined, card(id).shadow).some((a) => a.kind === 'shadow') ? 1 : 0 }
+			g.queue.push({ kind: 'peek', title: job.title, player: job.player, cards: [id], mayBottom: false, what: `A shadow card dealt to ${nameOf(g, to[0])}:` })
+			return 'wait'
+		}
+		case 'toll': {
+			const all = () => active(g).flatMap((p) => purse(g, p, s.sphere))
+			// can't pay it all: nothing is spent
+			const short = !job.asked?.[`${key}:paid`] && all().reduce((k, h) => k + h.res, 0) < s.n
+			for (let paid = Number(job.asked?.[`${key}:paid`] ?? 0); paid < s.n; paid++) {
+				const can = all().filter((h) => h.res > 0).map((h) => h.uid)
+				if (!short && !job.picks[`${key}:${paid}`]) {
+					g.queue.push({ kind: 'choose', title: job.title, text: `Tap a hero to spend 1 [${s.sphere.toLowerCase()}] resource${paid ? '' : ', or choose nobody'}.`, options: can, min: paid ? 1 : 0, max: 1, player: g.first, key: `${key}:${paid}` })
+					return 'wait'
+				}
+				const h = short ? undefined : g.inst[job.picks[`${key}:${paid}`][0]]
+				if (!h) {
+					job.steps.splice(job.i + 1, 0, ...structuredClone(s.or))
+					return 'ok'
+				}
+				h.res--
+				log(g, `${nameOf(g, h.uid)} spends 1 resource.`)
+				job.asked = { ...job.asked, [`${key}:paid`]: paid + 1 }
+			}
+			return 'ok'
+		}
+		case 'doomed':
+			for (const q of active(g)) raiseThreat(g, q, s.n, `Doomed ${s.n}: ${job.title}`)
+			return 'ok'
 		case 'searchEnc': {
 			const ps = whoList(g, s.who, job)
 			if (!ps) return 'wait'
@@ -1527,7 +1605,9 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		case 'if': {
 			const k2 = `${key}:if`
-				if (job.asked?.[k2] == null) {
+				// the shadow card just looked at answers for itself
+			if (s.cond === 'that card has a shadow effect' && job.asked?.shadow != null) job.asked[k2] = job.asked.shadow
+			if (job.asked?.[k2] == null) {
 				if (s.cond.startsWith('__may:')) g.queue.push({ kind: 'ask', title: job.title, text: `You may ${s.cond.slice(6)}.`, player: job.player, key: k2, yes: 'Do it', no: 'No' })
 				else if (s.cond.startsWith('__use:')) g.queue.push({ kind: 'ask', title: job.title, text: s.cond.slice(6), player: job.player, key: k2, yes: 'Use it', no: 'Not now' })
 				else g.queue.push({ kind: 'ask', title: job.title, text: `Is this true? “If ${s.cond}…”`, player: job.player, key: k2, yes: 'Yes', no: 'No' })
@@ -1826,6 +1906,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'buy': {
 			if (!canPay(g, s.cost, job.src, job.player)) return 'ok'
+			if (s.then[0]?.s === 'giveSelf' && active(g).length < 2) return 'ok'
 			if (job.asked?.[key] == null) {
 				g.queue.push({ kind: 'ask', title: job.title, text: `You may ${s.text}.`, player: job.player, key, yes: 'Do it', no: 'No' })
 				return 'wait'
@@ -2287,10 +2368,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'putFromHand': {
 			const k2 = `${key}:got`
-			const mine = heroes(g, job.player).map((h) => sideDef(g, h.uid).sphere)
-			const can = g.players[job.player].hand.filter((id) => R.printed(card(id), s.f) && !(card(id).type === 'Ally' && allyFull(g, job.player)) && (!s.ownSphere || mine.includes(card(id).sphere)))
+			const who = s.that ? job.who ?? job.player : job.player
+			const mine = heroes(g, who).map((h) => sideDef(g, h.uid).sphere)
+			const can = g.players[who].hand.filter((id) => R.printed(card(id), s.f) && (s.max == null || Number(card(id).cost) <= s.max) && !(card(id).type === 'Ally' && allyFull(g, who)) && (!s.ownSphere || mine.includes(card(id).sphere)))
 			if (job.picks[k2] || !can.length) return 'ok'
-			g.queue.push({ kind: 'search', player: job.player, title: `${job.title}: put a card into play from your hand`, cards: can, from: 'hand', pick: 1, to: 'play', key: k2, rest: 'keep', ...(s.ownSphere ? { must: 'to put into play' } : {}) })
+			g.queue.push({ kind: 'search', player: who, title: `${job.title}: put a card into play from your hand`, cards: can, from: 'hand', pick: 1, to: 'play', key: k2, rest: 'keep', ...(s.ownSphere ? { must: 'to put into play' } : {}) })
 			return 'wait'
 		}
 		case 'helm': {
@@ -5803,7 +5885,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`
 	if (/Use this action only if you are playing campaign mode/i.test(a.body)) return 'Only in campaign mode.'
 	if (a.phase && a.phase !== g.phase) return `Use it in the ${a.phase} phase.`
-	const by = a.each ? p : i.ctl ?? p
+	const by = a.each || a.anyone ? p : i.ctl ?? p
 	if (a.valour && !valiant(g, by)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
 	if (/^Choose an enemy not engaged with you\. Engage/i.test(a.body) && !awayFrom(g, by).length) return 'There is no enemy to engage.'
 	if (/^If you have not engaged an enemy this round, exhaust .+ to declare him as an attacker/i.test(a.body)) {
@@ -5826,7 +5908,7 @@ function useAbility(g: Game, it: Extract<Intent, { t: 'ability' }>): string | nu
 	if (why) return why
 	const i = g.inst[it.uid]
 	const a = R.abilitiesOf(g, it.uid)[it.line]
-	const p = a.each ? it.player : i.ctl ?? it.player
+	const p = a.each || a.anyone ? it.player : i.ctl ?? it.player
 	if (a.limit) i.used = { ...(i.used ?? {}), [limitKey(i, it.line, a, p)]: true }
 	log(g, `${pname(g, p)} uses ${nameOf(g, it.uid)}.`)
 	const eff = effJob(g, nameOf(g, it.uid), a.body, it.uid, p, {})
@@ -6218,7 +6300,7 @@ function step(g: Game, it: Intent): string | null {
 					}
 					log(g, `${P.name} takes ${card(id).name}.`)
 				}
-				P.deck = shuffle(P.deck, g.rng)
+				if (h.rest !== 'keep') P.deck = shuffle(P.deck, g.rng)
 			} else {
 				for (const id of ids) {
 					let k = g.encounter.indexOf(id)

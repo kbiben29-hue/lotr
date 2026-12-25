@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**71 of 276 jobs done. 1976 of 5229 cards (38%) need nothing more.**
+**72 of 276 jobs done. 1985 of 5229 cards (38%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,17 +115,17 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (0/28)
+## 6. Allies, attachments and events (1/28)
 
 The cards you build decks with, by sphere.
 
-- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 10
+- [x] **P-leadership-allies-a-k** ~~Leadership allies A-K~~
 - [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 12
 - [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 10
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 13
 - [ ] **P-leadership-events-a-k** Leadership events A-K · 20
 - [ ] **P-leadership-events-l-z** Leadership events L-Z · 28
-- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 27
+- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 25
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 16
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 19
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 17
@@ -138,7 +138,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 30
 - [ ] **P-spirit-events-l-z** Spirit events L-Z · 30
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 26
-- [ ] **P-lore-allies-l-z** Lore allies L-Z · 20
+- [ ] **P-lore-allies-l-z** Lore allies L-Z · 19
 - [ ] **P-lore-attachments-a-k** Lore attachments A-K · 13
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
 - [ ] **P-lore-events-a-k** Lore events A-K · 42
@@ -146,7 +146,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-neutral-allies-a-z** Neutral allies · 18
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 37
 - [ ] **P-neutral-events-a-z** Neutral events · 26
-- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 40
+- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 39
 
 ## 7. The other quests (0/100)
 
@@ -300,7 +300,7 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 - [ ] **A-heroes** ALeP heroes · 62
 - [ ] **A-leadership** ALeP Leadership allies, attachments and events · 55
 - [ ] **A-tactics** ALeP Tactics allies, attachments and events · 59
-- [ ] **A-spirit** ALeP Spirit allies, attachments and events · 49
+- [ ] **A-spirit** ALeP Spirit allies, attachments and events · 48
 - [ ] **A-lore** ALeP Lore allies, attachments and events · 54
 - [ ] **A-neutral** ALeP Neutral allies, attachments and events · 51
 - [ ] **A-rest** ALeP player side quests and the rest · 2

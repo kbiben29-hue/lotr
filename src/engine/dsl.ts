@@ -230,7 +230,17 @@ export type Step =
 	| { s: 'asRevealed' }
 	| { s: 'fetchEnc'; f: Filter; discardToo: boolean; /** One has to be picked if there is one. */ must?: boolean; /** The victory display too. */ vp?: boolean; only?: 'discard'; to: 'staging' | 'engaged' | 'active'; /** "a different enemy": not one another player found (`not`). */ differ?: boolean; not?: string[]; /** This card, while it can be found. */ prefer?: string; /** The player chooses which one (else the topmost). */ choose?: boolean; /** "reveal it": its "When Revealed" effects happen. */ reveal?: boolean }
 	/** `ownSphere`: it must match the sphere of a hero you control (and you have to, if able). */
-	| { s: 'putFromHand'; f: Filter; ownSphere?: boolean }
+	| { s: 'putFromHand'; f: Filter; ownSphere?: boolean; /** Highest printed cost. */ max?: number; /** The chosen player's hand. */ that?: boolean }
+	/** After a search of the top cards: the ones not taken go back in any order. */
+	| { s: 'orderBack' }
+	/** The top card of each player's deck is shown. */
+	| { s: 'revealDecks' }
+	/** A look at the shadow card dealt to an engaged enemy; “that card” is then this one. */
+	| { s: 'lookShadow' }
+	/** The players, as a group, spend resources of a sphere, or else. */
+	| { s: 'toll'; n: number; sphere: string; or: Step[] }
+	/** Doomed given by a card's own response. */
+	| { s: 'doomed'; n: number }
 	/** Helm's Deep: `aside` one copy per player (the rest leaves the game), `intoDecks` one copy into each deck, `bypass` stage 1B, `noAttacks` this round. */
 	| { s: 'helm'; do: 'aside' | 'intoDecks' | 'bypass' | 'noAttacks'; name: string }
 	| { s: 'assign'; n: Amt; f: Filter }
@@ -1194,6 +1204,13 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	}
 	if (/^look at that shadow card\.?$/i.test(s)) return [{ s: 'peekShadow' }]
 	if ((m = /^Reduce one player's threat by (\d+), or reduce each player's threat by (\d+)\.?$/i.exec(s))) return [{ s: 'options', labels: [`one player's threat -${m[1]}`, `each player's threat -${m[2]}`], opts: [[{ s: 'threat', who: 'choose', n: -Number(m[1]) }], [{ s: 'threat', who: 'each', n: -Number(m[2]) }]] }]
+	if (/^Put the remaining cards back in any order\.?$/i.test(s)) return [{ s: 'orderBack' }]
+	if (/^reveal the top card of each player's deck\.?$/i.test(s)) return [{ s: 'revealDecks' }]
+	if (/^Look at a facedown shadow card dealt to an engaged enemy\.?$/i.test(s)) return [{ s: 'lookShadow' }]
+	if ((m = /^(?:Then, )?you may give control of (.+?) to another player\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'buy', cost: [], text: `give control of ${m[1]} to another player`, then: [{ s: 'giveSelf' }] }]
+	if ((m = /^discard (.+?) unless the players as a group spend (\d+) \[(\w+)\] resources?\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'toll', n: Number(m[2]), sphere: m[3][0].toUpperCase() + m[3].slice(1), or: [{ s: 'discard', to: { r: 'self' } }] }]
+	if ((m = /^give it doomed (\d+)\.?$/i.exec(s))) return [{ s: 'doomed', n: Number(m[1]) }]
+	if ((m = /^That player may put into play 1 ally from his hand with a printed cost (\d+) or lower\.?$/i.exec(s))) return [{ s: 'putFromHand', f: { type: 'ally' }, max: Number(m[1]), that: true }]
 	if ((m = /^Give control of (.+?) to another player\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'giveSelf' }]
 	if (/^(?:Then, )?discard that card,? and replace it with the next card from the encounter deck\.?$/i.test(s) && out.some((x) => x.s === 'cancel')) return [{ s: 'perPlayer', who: 'that', steps: [{ s: 'reveal', n: 1 }] }]
 	if (ctx.player && (m = /^Remove (.+?) from the game\.?$/i.exec(s)) && (m[1] === ctx.name || /^this (?:card|event)$/i.test(m[1]))) return [{ s: 'discard', to: { r: 'self' }, gone: true }]

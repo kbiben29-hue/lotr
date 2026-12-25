@@ -378,7 +378,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 		}
 		for (const { line, a } of cardAbilities(g, uid)) {
 			// Éowyn: each player may use it
-			const who = a.each ? (seat != null ? [seat] : g.players.map((_, p) => p).filter((p) => !g.players[p].out)) : [g.inst[uid].ctl ?? me]
+			const who = a.each || a.anyone ? (seat != null ? [seat] : g.players.map((_, p) => p).filter((p) => !g.players[p].out)) : [g.inst[uid].ctl ?? me]
 			for (const p of who) out.push({ label: who.length > 1 ? `${g.players[p].name}: ${a.raw}` : a.raw, run: () => tryDispatch({ t: 'ability', player: p, uid, line }), off: cantUse(g, p, uid, line) })
 		}
 		return out

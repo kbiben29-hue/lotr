@@ -146,3 +146,85 @@ test('Andrath Guardsman stops the chosen enemy attacking this round', () => {
 	for (let k = 0; g.queue.length && k < 3; k++) g = tryApply(g, botMove(g)!).g
 	assert.ok(forbidden(g, 'attack', e.uid))
 })
+
+const answer = (g: Game, it: Parameters<typeof tryApply>[1]) => {
+	const r = tryApply(g, it)
+	assert.equal(r.err, null)
+	return r.g
+}
+const run = (g: Game, body: string, src: Inst, name: string) => {
+	g.jobs.push({ title: name, steps: parseEffect(body, { name, players: 1 }), i: 0, src: src.uid, player: 0, that: [], picks: {} })
+	runJobs(g)
+}
+
+test('Galadriel attaches what she finds and the rest go back in the order chosen', () => {
+	let g = start()
+	const gal = put(g, id('Galadriel'))
+	const att = id('Steward of Gondor', 'Attachment')
+	const rest = g.players[0].deck.filter((c) => card(c).type !== 'Attachment')
+	g.players[0].deck = [rest[0], att, rest[1], rest[2], rest[3], ...rest.slice(4)]
+	const size = g.players[0].deck.length
+	run(g, 'Search the top 5 cards of your deck for an attachment of cost 3 or less and put it into play. Put the remaining cards back in any order.', gal, 'Galadriel')
+	assert.equal(g.queue[0].kind, 'search')
+	g = answer(g, { t: 'search', picks: [0] })
+	if (g.queue[0]?.kind === 'choose') g = answer(g, { t: 'choose', uids: [g.queue[0].options[0]] })
+	const got = Object.values(g.inst).find((i) => i.id === att)!
+	assert.ok(got.attachedTo != null)
+	while (g.queue[0]?.kind === 'search') g = answer(g, { t: 'search', picks: [g.queue[0].cards.length - 1] })
+	assert.equal(g.players[0].deck.length, size - 1)
+	assert.deepEqual(g.players[0].deck.slice(0, 4), [rest[3], rest[2], rest[1], rest[0]])
+})
+
+test('Keen-eyed Took shows the top of the deck', () => {
+	const g = start()
+	run(g, "reveal the top card of each player's deck.", put(g, id('Keen-eyed Took')), 'Keen-eyed Took')
+	const h = g.queue[0]
+	assert.ok(h?.kind === 'peek')
+	assert.deepEqual(h.cards, [g.players[0].deck[0]])
+})
+
+test('Eldahir looks at a shadow card and Ceorl has an action', () => {
+	let g = start()
+	const e = put(g, id('Eldahir'))
+	const foe = put(g, id('Dol Guldur Orcs', 'Enemy'), 'engaged', { ctl: 0 })
+	const shadow = Object.values(CARDS).find((c) => c.name === 'Dol Guldur Orcs')!.id
+	foe.shadows = [shadow]
+	const def = stat(g, e.uid, 'def')
+	const a = abilities(card(e.id).text)[0]
+	assert.ok(a.anyone)
+	run(g, a.body, e, 'Eldahir')
+	assert.equal(g.queue[0]?.kind, 'peek')
+	g = answer(g, { t: 'peek', bottom: false })
+	assert.equal(stat(g, e.uid, 'def'), def + 2)
+	const ceorl = abilities(card(id('Ceorl')).text)[0]
+	assert.deepEqual([ceorl.kind, ceorl.anyone, !!readCost(ceorl.cost!, 'Ceorl'), ceorl.limit], ['action', true, true, 'phase'])
+	assert.ok(!parseEffect(ceorl.body, { name: 'Ceorl', players: 2 }).some((s) => s.s === 'manual'))
+})
+
+test('Dwarven Sellsword stays only if a Leadership resource is spent', () => {
+	for (const pays of [true, false]) {
+		let g = start()
+		const d = put(g, id('Dwarven Sellsword'))
+		heroesOf(g).forEach((h) => (h.res = 1))
+		run(g, abilities(card(d.id).text)[0].body, d, 'Dwarven Sellsword')
+		const h = g.queue[0]
+		assert.ok(h?.kind === 'choose')
+		g = answer(g, { t: 'choose', uids: pays ? [h.options[0]] : [] })
+		assert.equal(g.inst[d.uid]?.zone === 'play', pays)
+	}
+})
+
+test('Herald of Anórien takes doomed 2 only with its response', () => {
+	let g = start()
+	const h = put(g, id('Herald of Anórien'))
+	const a = abilities(card(h.id).text)[0]
+	assert.deepEqual([a.kind, a.timing], ['response', 'After you play Herald of Anórien from your hand'])
+	const cheap = Object.values(CARDS).find((c) => c.name === 'Snowbourn Scout')!.id
+	g.players[0].hand = [cheap]
+	const threat = g.players[0].threat
+	run(g, a.body, h, 'Herald of Anórien')
+	assert.equal(g.players[0].threat, threat + 2)
+	assert.equal(g.queue[0]?.kind, 'search')
+	g = answer(g, { t: 'search', picks: [0] })
+	assert.ok(Object.values(g.inst).some((i) => i.id === cheap && i.zone === 'play'))
+})
