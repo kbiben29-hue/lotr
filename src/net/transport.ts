@@ -66,14 +66,21 @@ function loadPeerJs(): Promise<PeerCtor> {
 function wrapPeerConn(c: PeerJsConn): Conn {
 	const msgs: ((m: unknown) => void)[] = []
 	const closes: (() => void)[] = []
-	c.on('data', (d) => msgs.forEach((f) => f(d)))
+	// messages can arrive before anyone listens (the friend says hello straight away): keep them until then
+	let early: unknown[] = []
+	c.on('data', (d) => (msgs.length ? msgs.forEach((f) => f(d)) : early.push(d)))
 	c.on('close', () => closes.forEach((f) => f()))
 	c.on('error', () => closes.forEach((f) => f()))
 	return {
 		send: (m) => {
 			if (c.open) c.send(m)
 		},
-		onMessage: (f) => msgs.push(f),
+		onMessage: (f) => {
+			msgs.push(f)
+			const waiting = early
+			early = []
+			waiting.forEach((m) => f(m))
+		},
 		onClose: (f) => closes.push(f),
 		close: () => c.close(),
 	}
@@ -170,8 +177,13 @@ export async function hostGame(code: string): Promise<Host> {
 			})
 		})
 		peer.on('connection', (c) => {
+			const w = wrapPeerConn(c)
+			// PeerJS sometimes reports the same connection open twice; a second report would make the host
+			// replace (and so close) the friend's only connection
+			let told = false
 			c.on('open', () => {
-				const w = wrapPeerConn(c)
+				if (told) return
+				told = true
 				conns.forEach((f) => f(w))
 			})
 		})
@@ -192,9 +204,10 @@ export async function joinGame(code: string): Promise<Conn> {
 		const timer = window.setTimeout(() => reject(new Error('Couldn’t connect. Your friend’s game may be closed, or a network blocks direct connections.')), 20000)
 		peer.on('open', () => {
 			const c = peer.connect(ID_PREFIX + code, { reliable: true })
+			const w = wrapPeerConn(c)
 			c.on('open', () => {
 				window.clearTimeout(timer)
-				resolve(wrapPeerConn(c))
+				resolve({ ...w, close: () => (w.close(), peer.destroy()) })
 			})
 		})
 		peer.on('error', (e) => {

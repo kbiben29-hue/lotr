@@ -13,3 +13,5 @@
   between tabs for testing), `online.ts` (messages; host is the referee and sends the whole Game after every
   move; `intentPlayer()` decides whose move an intent is; card tools are for anyone). Host = seat 0, guest = seat 1.
   `data.ts` `parseDeckFile()` reads .o8d / text / JSON deck files.
+  PeerJS can fire a connection's `open` twice: `hostGame` reports each connection once (else the host hangs up on the
+  friend). The guest reconnects by itself (up to 4 times) if the host doesn't answer its hello within 4 s.

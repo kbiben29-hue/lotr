@@ -48,6 +48,8 @@ export default function App() {
 	const [connected, setConnected] = useState(false)
 	const [busy, setBusy] = useState(false)
 	const pending = useRef<NewGameSetup | null>(null)
+	/** Guest: still trying to get into the friend's game (until the host answers or we give up). */
+	const joining = useRef(false)
 
 	const current = screen.s === 'game' ? games.find((c) => c.id === screen.id) : undefined
 	if (current) migrate(current.game)
@@ -153,23 +155,28 @@ export default function App() {
 	}, [current?.id])
 
 	// ── guest ──
-	const connectAsGuest = async (code: string, deck: PlayerDeck | null, name: string) => {
+	const connectAsGuest = async (code: string, deck: PlayerDeck | null, name: string, tries = 0) => {
 		setBusy(true)
 		setNetStatus('Connecting to your friend’s game…')
+		joining.current = true
 		try {
 			const c = await joinGame(code)
 			connRef.current = c
 			setConnected(true)
 			setNetStatus('Connected. Waiting for the game to start…')
+			// no answer to our hello (or the link closed first) → drop it and connect again
+			let hello = 0
 			c.onClose(() => {
 				if (connRef.current === c) {
 					connRef.current = null
 					setConnected(false)
-					say('Lost the connection to the host. Open this game again to reconnect.')
+					if (!joining.current) say('Lost the connection to the host. Open this game again to reconnect.')
 				}
 			})
 			c.onMessage((m) => {
 				if (!isHostMsg(m)) return
+				joining.current = false
+				window.clearTimeout(hello)
 				if (m.type === 'error') say(m.message)
 				else if (m.type === 'state') {
 					const id = `j${code}`
@@ -181,6 +188,15 @@ export default function App() {
 				}
 			})
 			c.send({ type: 'hello', name, deck })
+			hello = window.setTimeout(() => {
+				if (!joining.current || (connRef.current && connRef.current !== c)) return
+				connRef.current = null
+				setConnected(false)
+				c.close()
+				if (tries < 4) return void connectAsGuest(code, deck, name, tries + 1)
+				joining.current = false
+				setNetStatus('Connected, but your friend’s game isn’t answering. Ask them to keep it open on screen, then try again.')
+			}, 4000)
 		} catch (e) {
 			setNetStatus((e as Error).message)
 		}
@@ -305,6 +321,10 @@ export default function App() {
 					onDeleteDeck={dropDeck}
 					onJoin={(name, deck) => connectAsGuest(screen.code, deck, name)}
 					onCancel={() => {
+						joining.current = false
+						connRef.current?.close()
+						connRef.current = null
+						setConnected(false)
 						clearJoinFromUrl()
 						setScreen({ s: 'home' })
 					}}
