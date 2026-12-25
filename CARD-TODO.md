@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**71 of 276 jobs done. 1965 of 5229 cards (38%) need nothing more.**
+**71 of 276 jobs done. 1971 of 5229 cards (38%) need nothing more.**
 
 For Claude, each time:
 
@@ -119,7 +119,7 @@ Best known first.
 
 The cards you build decks with, by sphere.
 
-- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 20
+- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 14
 - [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 12
 - [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 10
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 13
@@ -298,7 +298,7 @@ Cards that no quest in the game uses, by the box they came in.
 Unofficial cards by A Long-extended Party. Kris wants these last, after every official card.
 
 - [ ] **A-heroes** ALeP heroes · 62
-- [ ] **A-leadership** ALeP Leadership allies, attachments and events · 56
+- [ ] **A-leadership** ALeP Leadership allies, attachments and events · 55
 - [ ] **A-tactics** ALeP Tactics allies, attachments and events · 59
 - [ ] **A-spirit** ALeP Spirit allies, attachments and events · 49
 - [ ] **A-lore** ALeP Lore allies, attachments and events · 54

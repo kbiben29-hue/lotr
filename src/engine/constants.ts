@@ -37,6 +37,10 @@ export type Count =
 	/** Resources on the card with this name. */
 	| { o: 'resOn'; name: string }
 	/** Facedown cards under this card (or under the one named). */
+	/** Different player cards attached (by name), to a maximum of 3: Guardian of Esgaroth. */
+	| { o: 'kinds' }
+	/** Different spheres among these cards. */
+	| { o: 'spheres'; f: Filter }
 	| { o: 'under'; name?: string }
 	| { o: 'cards'; f: Filter }
 	| { o: 'victory'; f: Filter }
@@ -100,6 +104,10 @@ export type Eff =
 	| { e: 'advance' }
 	/** An enemy that engages the first player by itself. */
 	| { e: 'engageFirst' }
+	/** Ready it as each phase begins (Forlong). */
+	| { e: 'phaseReady' }
+	/** Discard it once its willpower is this low (Denethor). */
+	| { e: 'discardAt'; will: number }
 export type Cond =
 	| { c: 'zone'; t: Target; z: 'attached' | 'staging' | 'active' | 'play' | 'victory' | 'engaged' | 'quest' }
 	| { c: 'is'; t: Target; f: Filter }
@@ -116,6 +124,8 @@ export type Cond =
 	| { c: 'activeAtt' }
 	/** What is being attacked. */
 	| { c: 'foe'; f: Filter }
+	/** The enemy being attacked has a higher engagement cost than your threat. */
+	| { c: 'foeAbove' }
 	/** A player isn't engaged with any enemy. */
 	| { c: 'idle' }
 	/** Defense: the encounter deck put progress on the stage at the last quest. */
@@ -240,6 +250,7 @@ export function count(s0: string): Count | null {
 		const f = filter('a ' + s)
 		return f && { o: 'cards', f }
 	}
+	if (/^different player card attachments? (?:it|he|she) has$/i.test(s)) return { o: 'kinds' }
 	let m = /^(.+?) in (?:the|a) victory display$/i.exec(s)
 	if (m) {
 		const q = /^(?:(\w+) )?(side quest|quest)(?:s| stages?| cards?)?$/i.exec(m[1])
@@ -595,6 +606,13 @@ function read(t: string, cond: C[]): Rule[] | null {
 	// The Two Watchers' enemy side, on stages 1B and 3B (that it counts as engaged: `farEngaged()` in engine.ts)
 	if ((m = /^While (.+?) is in the staging area \(enemy side faceup\), it (gets \+(\d+) \[threat\] and \+(\d+) \[defense\] and )?is considered to be engaged with each player$/i.exec(t)))
 		return [{ cond, t: { type: 'enemy', zone: 'staging', name: m[1] }, eff: m[2] ? [{ e: 'stat', stat: 'threat', n: { base: Number(m[3]) } }, { e: 'stat', stat: 'def', n: { base: Number(m[4]) } }] : [] }]
+	// Forlong
+	if ((m = /^while you control (\w+) allies that belong to (\d+) different spheres, ready ~ at the beginning of each phase$/i.exec(t)) && isTrait(m[1]))
+		return [{ cond: [...cond, { x: { c: 'count', of: { o: 'spheres', f: { type: 'ally', trait: canonTrait(m[1]) ?? m[1], ctl: 'you' } }, op: '>=', n: Number(m[2]) } }], t: 'self', eff: [{ e: 'phaseReady' }] }]
+	// Denethor
+	if ((m = /^discard ~ if (?:his|her|its) \[willpower\] is (\d+) or less$/i.exec(t))) return [{ cond, t: 'self', eff: [{ e: 'discardAt', will: Number(m[1]) }] }]
+	// Hobbit Archer
+	if ((m = /^(~ gets \+\d+ \[attack\]) while attacking an enemy with a higher engagement cost than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: 'self', s: 'attacking' } }, { x: { c: 'foeAbove' } }])
 	// "Attached hero gets +1 [attack] when attacking an Orc" (as a trait, or "an Orc enemy")
 	if ((m = /^((?:attached (?:hero|character|ally)|~) gets \+\d+ \[attack\]) (?:when|while) attacking an? (\w+)(?: enemy)?$/i.exec(t)) && isTrait(m[2])) {
 		const r = read(m[1], [...cond, { x: { c: 'state', t: /^~/.test(m[1]) ? 'self' : 'attached', s: 'attacking' } }, { x: { c: 'foe', f: { type: 'enemy', trait: m[2] } } }])

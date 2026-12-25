@@ -58,6 +58,8 @@ export interface Filter {
 	apart?: boolean
 	/** Attached to the same card as this one ("each attachment on it"). */
 	onHost?: boolean
+	/** "with at least 1 resource in its resource pool". */
+	minRes?: number
 }
 export type Attr = 'type' | 'cost' | 'sphere' | 'title' | 'trait'
 export type Ref =
@@ -458,6 +460,7 @@ export function filterOf(t: string, ctx: Ctx): Filter | null {
 		f.threatAtLeast = Number(/threat of (\d+)/.exec(s)![1])
 	})
 	strip(/\bhe controls\b|\bthey control\b|\byou control\b|\bthat player controls\b|\bcontrolled by that player\b|\bhe owns\b/, () => (f.ctl = 'you'))
+	strip(/\bwith at least (\d+) resources? in (?:its|his|her) resource pool\b/, () => (f.minRes = Number(/at least (\d+) resources?/.exec(s)![1])))
 	const other = /\bwith a title other than (.+)$/.exec(s)
 	if (other) {
 		f.not = other[1].trim()

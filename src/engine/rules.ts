@@ -117,6 +117,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return i?.attachedTo != null ? stat(g, i.attachedTo, c.stat) : 0
 		case 'attacking':
 			return (g.fight?.attackers ?? []).filter((u) => matches(g, u, { type: 'character', trait: c.trait }, youOf(g, src))).length
+		case 'kinds':
+			return Math.min(3, new Set(attachments(g, on).filter((a) => card(a.id).back === 'player').map((a) => card(a.id).name)).size)
+		case 'spheres':
+			return new Set(Object.values(g.inst).filter((x) => ON.has(x.zone) && fit(g, src, c.f, x.uid)).map((x) => card(x.id).sphere)).size
 		case 'under':
 			return (g.piles[`Under ${c.name ?? sideDef(g, src).name}`] ?? []).length
 		case 'excess':
@@ -277,6 +281,10 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 					return some((u) => hasKw(g, u, x.kw), x.t)
 				case 'foe':
 					return g.fight?.defender != null && !!g.inst[g.fight.defender] && matches(g, g.fight.defender, x.f, youOf(g, src))
+				case 'foeAbove': {
+					const d = g.fight?.defender
+					return d != null && !!g.inst[d] && stat(g, d, 'eng') > (g.players[youOf(g, src)]?.threat ?? 0)
+				}
 				case 'state':
 					return some((u) => {
 						const i = g.inst[u]
@@ -397,7 +405,7 @@ export function commitMax(g: Game): number | null {
 	return k
 }
 export const mustTravel = (g: Game) => [...inForce(g)].some(({ src, r }) => r.eff.some((e) => e.e === 'mustTravel') && holds(g, src, r))
-export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 'start'): Eff | null => {
+export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 'start' | 'phaseReady' | 'discardAt'): Eff | null => {
 	for (const r of rulesOf(sideDef(g, uid))) if (r.t === 'self' && holds(g, uid, r)) for (const e of r.eff) if (e.e === want) return e
 	if (want === 'engageFirst') for (const { src, r } of fromVictory(g)) for (const e of r.eff) if (e.e === want && targetUid(g, src, r.t, uid) && holds(g, src, r)) return e
 	return null

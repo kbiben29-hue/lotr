@@ -258,6 +258,8 @@ for (const re of [
 	/^any character may choose attached enemy as the target of an attack\.?$/i,
 	// The Passage of the Marshes: stageBlocked()
 	/^the players cannot (advance|defeat this stage) unless the first player controls smeagol( and there are at least \d+ locations in the victory display)?\.?$/i,
+	// Knight of the White Tower: funds() in engine.ts
+	/resource cost must be paid from a single hero.s resource pool\.?$/i,
 ]) LIVE_TEXT.push([re, () => true])
 
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */

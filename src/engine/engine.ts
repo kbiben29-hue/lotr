@@ -830,6 +830,7 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 	const i = g.inst[uid]
 	if (!i) return false
 	const t = typeOf(g, uid)
+	if (f.minRes && i.res < f.minRes) return false
 	// Captive heroes are in play: "a hero" can be one of them, "a hero you control" can't
 	const held = !!i.captive && !!job
 	switch (f.type) {
@@ -3931,6 +3932,13 @@ function settle(g: Game) {
 			g.jobs.splice(running && g.jobs[0] === running ? 1 : 0, 0, { title: nameOf(g, i.uid), steps: [{ s: 'claim' }], i: 0, src: i.uid, srcId: i.id, player: i.owner ?? g.first, that: [], picks: {} })
 		}
 	for (const i of Object.values(g.inst)) {
+		if (!g.inst[i.uid] || i.zone !== 'play') continue
+		const spent = R.selfEff(g, i.uid, 'discardAt')
+		if (spent?.e !== 'discardAt' || stat(g, i.uid, 'will') > spent.will) continue
+		log(g, `${nameOf(g, i.uid)} is discarded: no willpower left.`)
+		removeInst(g, i.uid, 'discard')
+	}
+	for (const i of Object.values(g.inst)) {
 		if (!i.enc && !/Objective|Hero/.test(typeOf(g, i.uid))) continue
 		if ((i.zone !== 'play' && i.zone !== 'staging') || (i.ctl === g.first && i.zone === 'play') || !R.selfEff(g, i.uid, 'control')) continue
 		if (i.zone === 'staging' && !isCharacterType(typeOf(g, i.uid))) continue
@@ -4190,6 +4198,7 @@ function setPhase(g: Game, p: Phase) {
 		for (const P of g.players) P.played = []
 	}
 	log(g, `— ${PHASE_NAME[p]} —`)
+	for (const i of Object.values(g.inst)) if (i.zone === 'play' && i.exhausted && R.selfEff(g, i.uid, 'phaseReady')) i.exhausted = false
 	if (p === 'resource') log(g, `Round ${g.round}.`)
 	for (const P of g.players) P.passed = false
 	if (p === 'planning') g.turn = g.first
@@ -4895,10 +4904,14 @@ function anyMatchPlayable(g: Game, p: number, id: string): boolean {
 const silvan = (id: string) => /\bSilvan\b/.test(card(id).traits ?? '')
 const silvanAlly = (id: string) => card(id).type === 'Ally' && silvan(id)
 const oncePhase = (id: string) => /You can only play 1 copy of .+ each phase/i.test(plain(card(id).text))
+/** Knight of the White Tower: one hero pays all of it. */
+const onePool = (id: string) => /resource cost must be paid from a single hero.s resource pool/i.test(plain(card(id).text))
+/** The most these heroes can put toward this card. */
+const funds = (g: Game, p: number, id: string) => payers(g, p, id).reduce((s, u) => (onePool(id) ? Math.max(s, g.inst[u].res) : s + g.inst[u].res), 0)
 export function canAfford(g: Game, p: number, id: string): boolean {
 	const c = costOf(g, p, id)
 	const k = c === 'X' ? 0 : c
-	return payers(g, p, id).reduce((s, u) => s + g.inst[u].res, 0) >= k
+	return funds(g, p, id) >= k
 }
 function affordsTop(g: Game, p: number, id: string): boolean {
 	const P = g.players[p]
@@ -4911,7 +4924,7 @@ function affordsTop(g: Game, p: number, id: string): boolean {
 }
 function pay(g: Game, p: number, id: string, k: number): string | null {
 	const ps = payers(g, p, id)
-	const have = ps.reduce((s, u) => s + g.inst[u].res, 0)
+	const have = funds(g, p, id)
 	if (have < k) return `Not enough ${sphereOf(id) === 'Neutral' ? '' : sphereOf(id) + ' '}resources: ${card(id).name} costs ${k}, you have ${have}.`
 	const mustSpread = /use resources from (\d|three|two) different heroes/i.exec(plain(card(id).text))
 	let left = k
@@ -5043,7 +5056,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 	}
 	const d = discount(g, p, id)
 	const cost = costOf(g, p, id)
-	if (!free && !canAfford(g, p, id) && !(d && cost !== 'X' && payers(g, p, id).reduce((t, u) => t + g.inst[u].res, 0) >= cost - d.less)) return `Not enough ${sphereOf(id) === 'Neutral' ? '' : sphereOf(id) + ' '}resources.`
+	if (!free && !canAfford(g, p, id) && !(d && cost !== 'X' && funds(g, p, id) >= cost - d.less)) return `Not enough ${sphereOf(id) === 'Neutral' ? '' : sphereOf(id) + ' '}resources.`
 	return null
 }
 
