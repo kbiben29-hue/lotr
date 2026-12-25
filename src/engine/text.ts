@@ -136,7 +136,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				const tm = /^(At the (?:beginning|start|end) of (?:the|each|every) [^,]+),\s*(.*)$/i.exec(s) ?? /^((?:When|After) [^,"]+),\s*(.*)$/.exec(s)
 				// "If X leaves play, the players lose the game."
 				const gone = /^If ([^,"]+? (?:leaves play|is destroyed|is defeated|is explored)),\s*(.*)$/.exec(s)
-				if (tm && /^When this stage is complete, do not advance/i.test(s)) still.push(s)
+				if (tm && /^When (?:this stage is complete, do not advance|counting the number of )/i.test(s)) still.push(s)
 				else if (tm) out.push({ kind: 'forced', timing: tm[1], body: tm[2], raw: s })
 				else if (gone) out.push({ kind: 'forced', timing: 'When ' + gone[1], body: gone[2], raw: s })
 				else if (/^\(\+.* instead if /.test(s) && still.length) still.push(still.pop()!.replace(/\.$/, '') + ' ' + s.replace(/\.?\)$/, ')') + '.')

@@ -4,6 +4,7 @@
   `peekShadow`, `them` (paying with the card itself keeps “that enemy”), “choose a player … that player” = `perPlayer` who `that`, `R.about.at` (“each player … he controls” is counted for that player). Tests: `core-decks.test.ts`.
   Dwarves of Durin: `fromDeck()` / `decked()` (“discarded from your deck”, `DECKED`), whole-text effects `WHOLE` in dsl.ts, `offerLess` (Erebor Guard, asked in play()), `Inst.icons`,
   Dori saves a dying hero (`Job.hurt`, checkDeaths() waits). Tests: `dwarves.test.ts`.
+  5 Dwarves (Óin, Thorin): constants.ts; Bombur counting as two: effect `twice`, read by `countOf` for “Dwarf characters you control”; “to a maximum of N”: `Amount.max`.
   Elves of Lórien: `lorien` steps (`lorien()` in engine.ts), `quickStrike` with `self` / `that` / `where` (`farTargets()`: Haldir, Hands Upon the Bow), `freePlayable()`, `Inst.came` (Galadriel),
   `Inst.named` (Wingfoot, in `reveal()`), `Player.cheaper` / `once` / `engagedRound`. Tests: `elves.test.ts`.
   Riders of Rohan: `rohan` steps (`rohan()` in engine.ts), `Ability.valour` (40 threat, 80 when Dire), event `alone` (Firefoot’s excess damage), `rider()` / `g.forth` (Forth

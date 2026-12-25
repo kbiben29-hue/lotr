@@ -189,9 +189,10 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 		case 'victory':
 			return g.victory.filter((id) => printed(sideOf(id), c.f) || (card(id).B && printed(card(id).B!, c.f))).length
 		case 'cards':
-			return Object.values(g.inst).filter((x) => ON.has(x.zone) && fit(g, src, c.f, x.uid)).length
+			return Object.values(g.inst).reduce((t, x) => (ON.has(x.zone) && fit(g, src, c.f, x.uid) ? t + (c.f.ctl === 'you' && c.f.trait && countsTwice(g, x.uid, c.f.trait) ? 2 : 1) : t), 0)
 	}
 }
+const countsTwice = (g: Game, uid: number, trait: string) => [...on(g, uid, 'twice', true)].some(({ e }) => e.e === 'twice' && e.trait === trait)
 /** Does a card that isn't in play fit, going by what's printed? */
 export function printed(c: Side, f: Filter): boolean {
 	if (f.name && c.name.toLowerCase().replace(/^the /, '') !== f.name.toLowerCase().replace(/^the /, '')) return false
@@ -204,7 +205,7 @@ export function printed(c: Side, f: Filter): boolean {
 	if (f.type && f.type !== 'card') return t.toLowerCase().includes(f.type)
 	return true
 }
-export const amountOf = (g: Game, src: number, a: Amount, on = src): number => a.base + (a.per ?? 0) * g.players.filter((p) => !p.out).length + (a.of ? (a.mul ?? 1) * countOf(g, src, a.of, on) : 0) + (a.plus ? amountOf(g, src, a.plus, on) : 0)
+export const amountOf = (g: Game, src: number, a: Amount, on = src): number => Math.min(a.max ?? Infinity, a.base + (a.per ?? 0) * g.players.filter((p) => !p.out).length + (a.of ? (a.mul ?? 1) * countOf(g, src, a.of, on) : 0) + (a.plus ? amountOf(g, src, a.plus, on) : 0))
 
 /** Are a rule's conditions met? */
 export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {

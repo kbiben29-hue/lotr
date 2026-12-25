@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**67 of 272 jobs done. 1935 of 5229 cards (37%) need nothing more.**
+**67 of 272 jobs done. 1941 of 5229 cards (37%) need nothing more.**
 
 For Claude, each time:
 
@@ -110,9 +110,9 @@ Best known first.
 - [x] **H-3** ~~Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir~~
 - [x] **H-4** ~~Théoden, Éowyn, Éomer, Théodred and Rohan~~
 - [x] **H-5** ~~Faramir, Denethor, Imrahil, Beregond and Gondor~~
-- [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 20
+- [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 12
 - [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 24
-- [ ] **H-other-a-k** Every other hero A-K · 33
+- [ ] **H-other-a-k** Every other hero A-K · 32
 - [ ] **H-other-l-z** Every other hero L-Z · 28
 
 ## 6. Allies, attachments and events (0/28)
@@ -289,7 +289,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-alep_the_scouring_of_the_shire** Campaign cards, boons and burdens: ALeP - The Scouring of the Shire · 3
 - [ ] **C-angmar_awakened_campaign_expansion** Campaign cards, boons and burdens: Angmar Awakened Campaign Expansion · 52
 - [ ] **C-attack_on_dol_guldur** Campaign cards, boons and burdens: Attack on Dol Guldur · 6
-- [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 31
+- [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 27
 - [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 248
 - [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 115
 - [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9

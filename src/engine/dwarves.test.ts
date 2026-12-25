@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, DECKS, STARTERS, card, starterDeck } from '../data/data'
 import { copyLimit } from '../data/builder'
+import { icons } from './rules'
 import { botMove } from './bot'
 import { cantPlay, cantUse, cardAbilities, nameOf, newGame, payers, runJobs, stat, tryApply } from './engine'
 import type { Game, Inst, Job, Step } from './types'
@@ -171,4 +172,30 @@ test('Erebor Guard: 2 cards off the deck for 2 less; Hidden Cache is played for 
 	for (const h of heroes(g)) h.res = 1
 	g = move(g, { t: 'play', player: 0, hand: 0 })
 	assert.equal(g.players[0].hand.length, 1)
+})
+
+test('5 Dwarves: Óin is stronger and readies for combat, Thorin collects 2; Bombur counts as two', () => {
+	let g = table()
+	const printing = (name: string, re: RegExp) => Object.values(CARDS).find((c) => c.name === name && c.type === 'Hero' && re.test(c.text ?? ''))!.id
+	const oin = put(g, printing('Óin', /readies/))
+	const thorin = put(g, printing('Thorin Oakenshield', /collect resources/))
+	const bombur = put(g, printing('Bombur', /^X is/))
+	for (const i of heroes(g)) if (![oin, thorin, bombur].includes(i.uid)) delete g.inst[i.uid]
+	// Óin, Thorin and Bombur (two) are 4 Dwarves
+	assert.equal(stat(g, oin, 'atk'), 1)
+	assert.equal(stat(g, bombur, 'hp'), 4)
+	const ally = put(g, dwarf('Longbeard Orc Slayer', 'Ally'))
+	assert.equal(stat(g, oin, 'atk'), 2)
+	assert.equal(stat(g, bombur, 'hp'), 5)
+	assert.ok(icons(g, oin).includes('Tactics'))
+	for (let k = 0; k < 8; k++) put(g, g.inst[ally].id)
+	assert.equal(stat(g, bombur, 'hp'), 13)
+	// on to the next round's planning
+	g.inst[oin].exhausted = true
+	const res = g.inst[thorin].res
+	for (let k = 0; k < 80 && !(g.round > 1 && g.phase === 'planning'); k++) {
+		g = move(g, botMove(g)!)
+	}
+	assert.ok(g.log.includes('Óin is readied.'))
+	assert.equal(g.inst[thorin].res, res + 2)
 })

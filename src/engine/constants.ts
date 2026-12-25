@@ -10,6 +10,8 @@ export interface Amount {
 	per?: number
 	mul?: number
 	of?: Count
+	/** "(to a maximum of 13)" */
+	max?: number
 	/** And this much more ("engaged with him and in the staging area"). */
 	plus?: Amount
 }
@@ -72,6 +74,8 @@ export type Eff =
 	| { e: 'kw'; kw: string; lose?: boolean }
 	| { e: 'trait'; trait: string }
 	| { e: 'icon'; sphere: string }
+	/** Counts as two of these when its controller counts them (Bombur). */
+	| { e: 'twice'; trait: string }
 	| { e: 'text'; text: string }
 	| { e: 'no'; act: Act }
 	| { e: 'cost'; n: Amount; first?: boolean }
@@ -252,6 +256,11 @@ export function count(s0: string): Count | null {
 /** "3 plus 2[pp]", "1 more than the number of players", "twice the number of …", "the [threat] of the active location". */
 export function amount(s0: string): Amount | null {
 	const s = s0.trim().replace(/\.$/, '').replace(/^equal to /i, '').replace(/, /g, ' ')
+	const top = /^(.+?) \(to a maximum of (\d+)\)$/i.exec(s)
+	if (top) {
+		const a = amount(top[1])
+		return a && { ...a, max: Number(top[2]) }
+	}
 	let m = /^(\d+) plus (\d+) ?(?:\[pp\]|per player|for each player(?: in the game)?)$/i.exec(s)
 	if (m) return { base: Number(m[1]), per: Number(m[2]) }
 	if ((m = /^(\d+) ?(?:\[pp\]|per player)$/i.exec(s))) return { base: 0, per: Number(m[1]) }
@@ -483,7 +492,12 @@ export function effects(s0: string, verb: string): Eff[] | null {
 			s = s.slice(m[0].length)
 			continue
 		}
-		if ((m = /^an? \[(\w+)\] (?:resource )?icon/i.exec(s) ?? /^the \[(\w+)\] sphere/i.exec(s))) {
+		if (/^readies at the beginning of each combat phase/i.test(s)) {
+			out.push({ e: 'text', text: 'Forced: At the beginning of the combat phase, ready ~.' })
+			s = s.replace(/^readies at the beginning of each combat phase/i, '')
+			continue
+		}
+		if ((m = /^an? \[(\w+)\] (?:resource )?icon/i.exec(s) ?? /^the \[(\w+)\] (?:sphere|resource icon)/i.exec(s))) {
 			out.push({ e: 'icon', sphere: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })
 			s = s.slice(m[0].length)
 			continue
@@ -723,11 +737,13 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if ((m = /^~ enters play with (\d+) (resource|damage)(?: tokens?)? (?:on (?:it|him|her)|in (?:his|her) resource pool)$/i.exec(t))) return one('self', [{ e: 'start', ...(m[2] === 'damage' ? { damage: Number(m[1]) } : { res: Number(m[1]) }) }])
 	if ((m = /^(?:(you|the first player|each player) )?draws? (\d+) additional cards? (?:during|in|at the beginning of) the resource phase$/i.exec(t))) return one(/first/i.test(m[1] ?? '') ? 'first' : /each/i.test(m[1] ?? '') ? 'players' : 'you', [{ e: 'extra', what: 'draw', n: Number(m[2]) }])
 	if ((m = /^(?:the first player )?reveals? (\d+) additional (?:encounter )?cards?(?: from the encounter deck)?(?: and adds? it to the staging area)? during the (?:staging step|quest phase)(?: each round)?$/i.exec(t))) return one('players', [{ e: 'extra', what: 'reveal', n: Number(m[1]) }])
-	if ((m = /^(.+?) collects (\d+|an) additional resources? (?:during|in|each) (?:the )?resource phase$/i.exec(t)) || (m = /^add (\d+) additional resource to (.+?)'s resource pool when you collect resources during the resource phase$/i.exec(t))) {
+	if ((m = /^(.+?) collects (\d+|an) additional resources? (?:during|in|each) (?:the )?resource phase$/i.exec(t)) || (m = /^add (\d+) additional resource to (.+?)'s (?:resource )?pool when you collect resources during the resource phase$/i.exec(t))) {
 		const [who, n] = /^add/i.test(t) ? [m[2], m[1]] : [m[1], m[2]]
 		const tg = target(who)
 		return tg && one(tg, [{ e: 'extra', what: 'resource', n: num(n) }])
 	}
+	// Bombur
+	if ((m = /^when counting the number of (\w+) characters you control, ~ counts as two$/i.exec(t))) return one('self', [{ e: 'twice', trait: m[1] }])
 	// Théoden
 	if ((m = /^each \[(\w+)\] hero with a printed \[\1\] resource icon gets \+(\d+) \[willpower\]$/i.exec(t))) return one(filter(`a [${m[1]}] hero`)!, [{ e: 'stat', stat: 'will', n: { base: Number(m[2]) } }])
 	// costs
