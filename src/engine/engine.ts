@@ -204,7 +204,8 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 	const i = g.inst[uid]
 	if (!i) return
 	if (to !== 'gone' && i.zone !== 'quest' && !(i.ctl != null && g.players[i.ctl]?.out)) {
-		fire(g, { k: 'leaves', uid, to })
+		const had = attachments(g, uid).map((a) => ({ id: a.id, owner: a.owner ?? a.ctl ?? g.first }))
+		fire(g, { k: 'leaves', uid, to, ...(had.length && isCharacter(g, uid) ? { had } : {}) })
 		if (to === 'victory') fire(g, { k: 'victory', uid })
 	}
 	for (const a of attachments(g, uid))
@@ -295,6 +296,9 @@ export function raiseThreat(g: Game, p: number, k: number, why = '') {
 		k = Math.min(0, Math.max(k, P.start - P.threat))
 		if (!k) return log(g, `${pname(g, p)}'s threat can't go below its initial level (${P.start}).`)
 	}
+	// Saruman: "When a player card effect would reduce your threat by any amount, reduce that amount to 1."
+	const cause = running?.srcId ?? (running?.src != null ? g.inst[running.src]?.id : undefined)
+	if (k < -1 && cause && card(cause).back === 'player' && heroes(g, p).some((h) => /would reduce your threat by any amount, reduce that amount to 1/i.test(plain(sideDef(g, h.uid).text)) && !R.isBlank(g, h))) k = -1
 	// Dire: "each player's threat cannot be reduced by more than 1 each round by non-boon player card effects"
 	const by = running?.srcId ?? (running?.src != null ? g.inst[running.src]?.id : undefined)
 	if (k < 0 && isDire(g) && by && card(by).back === 'player' && card(by).sphere !== 'Boon') {
@@ -519,7 +523,7 @@ function checkDeaths(g: Game, by: number[] = []) {
 			const src = i.uid
 			log(g, `⚔ ${nm} is destroyed${vp ? ` (+${vp} victory)` : ''}.`)
 			const back = /would be destroyed, shuffle it (?:back )?into the encounter deck instead/i.test(plain(sideDef(g, src).text))
-			if (!back) fire(g, { k: 'destroyed', uid: src, by })
+			if (!back) fire(g, { k: 'destroyed', uid: src, by, ...(g.inst[src].zone === 'engaged' ? { foeOf: g.inst[src].ctl! } : {}) })
 			// "When Gollum is defeated, flip him to Smeagol and exhaust Smeagol."
 			// (Gollum's Betrayal: "If Gollum is defeated, add him to the victory display. (Do not flip him over.)")
 			const kept = nm === 'Gollum' && questSays(g, /If Gollum is defeated, add him to the victory display/i)
@@ -3109,6 +3113,29 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			log(g, `${pname(g, p)} may declare any number of defenders against each attack this phase.`)
 			return 'ok'
 		}
+		case 'recover': {
+			for (const a of job.had ?? []) {
+				const pile = g.players[a.owner]?.discard
+				const at = pile?.lastIndexOf(a.id) ?? -1
+				if (at < 0) continue
+				pile.splice(at, 1)
+				g.players[a.owner].hand.push(a.id)
+				log(g, `${card(a.id).name} returns to ${pname(g, a.owner)}'s hand.`)
+			}
+			return 'ok'
+		}
+		case 'readyOf': {
+			const p = job.who ?? job.player
+			const got = chooseCards(g, job, key, characters(g, p).filter((i) => i.exhausted && !R.forbidden(g, 'ready', i.uid) && !R.forbidden(g, 'readyCard', i.uid)).map((i) => i.uid), 1, job.player, `${job.title}: choose a character of ${pname(g, p)} to ready.`)
+			if (!got) return 'wait'
+			const u = got[0]
+			if (u != null && g.inst[u]) {
+				g.inst[u].exhausted = false
+				log(g, `${nameOf(g, u)} readies.`)
+				fire(g, { k: 'ready', uid: u, player: p })
+			}
+			return 'ok'
+		}
 		case 'quickStrike': {
 			const p = job.player
 			const fixed = s.self ? job.src : s.that ? job.that[0] : undefined
@@ -3116,13 +3143,13 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (!got) return 'wait'
 			const u = got[0]
 			if (u == null || !g.inst[u]) return 'ok'
-			const at = chooseCards(g, job, `${key}:foe`, s.where ? farTargets(g, p, u, s.where) : targetsOf(g, p, u), 1, p, `${job.title}: choose the enemy ${nameOf(g, u)} attacks.`)
+			const at = s.back ? (job.attack != null && g.inst[job.attack] ? [job.attack] : []) : chooseCards(g, job, `${key}:foe`, s.where ? farTargets(g, p, u, s.where) : targetsOf(g, p, u), 1, p, `${job.title}: choose the enemy ${nameOf(g, u)} attacks.`)
 			if (!at) return 'wait'
 			if (at[0] == null) return 'ok'
 			// (Éomer is already exhausted from questing)
 			const was = g.inst[u].exhausted
 			g.inst[u].exhausted = true
-			g.jobs.splice(1, 0, ...collect(g, { k: 'attacker', uid: u, foe: at[0] }), ...(was ? [] : collect(g, { k: 'exhaust', uid: u })), ...collect(g, { k: 'attacked', uid: at[0], player: p }), sys({ k: 'playerHit', enemy: at[0], player: p, attackers: [u], bonus: s.bonus }, p))
+			g.jobs.splice(1, 0, ...collect(g, { k: 'attacker', uid: u, foe: at[0] }), ...(was ? [] : collect(g, { k: 'exhaust', uid: u })), ...collect(g, { k: 'attacked', uid: at[0], player: p }), sys({ k: 'playerHit', enemy: at[0], player: p, attackers: [u], bonus: s.bonus, defLess: s.defLess }, p))
 			return 'ok'
 		}
 		case 'gondor':
@@ -3410,6 +3437,9 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (/^Immediately declare him as an attacker/i.test(a.body) && !farTargets(g, mine, i.uid, 'staging').length) continue
 			// Firefoot: only with somewhere for the damage to go
 			if (ev.k === 'alone' && !spillTargets(g, mine).length) continue
+			// Bard son of Brand: only for a character with attachments; Grimbeorn: only while the enemy is still there
+			if (/^return each attachment attached to that character/i.test(a.body) && !(ev.k === 'leaves' && ev.had)) continue
+			if (ev.k === 'stood' && !(g.inst[ev.foe] && isEnemy(g, ev.foe))) continue
 			const key = limitKey(i, line, a)
 			if (a.limit && i.used?.[key]) continue
 			// "Any player may trigger this response.": each is asked, until one does
@@ -3425,6 +3455,8 @@ function collect(g: Game, ev: Ev): Job[] {
 				if ('player' in ev && ev.player != null) job.who = ev.player
 				else if (GOING.has(ev.k) && uid != null && g.inst[uid]?.ctl != null) job.who = g.inst[uid].ctl!
 				if ('foe' in ev) job.attack = ev.foe
+				if (ev.k === 'destroyed' && ev.foeOf !== undefined) job.who = ev.foeOf
+				if (ev.k === 'leaves' && ev.had) job.had = ev.had
 				if (uid != null && GOING.has(ev.k) && g.inst[uid]) job.gone = { mire: kwNum(g, uid, 'Mire'), over: Math.max(0, g.inst[uid].damage - stat(g, uid, 'hp')), threat: isEnemy(g, uid) ? stat(g, uid, 'threat') : 0, id: g.inst[uid].id, owner: g.inst[uid].owner ?? undefined }
 				if (ev.k === 'damaged') Object.assign(job, { placed: (ev.now ?? 0) - (ev.was ?? 0), hurt: ev.uid })
 				if (ev.k === 'progress') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
@@ -4538,7 +4570,7 @@ function sysJob(g: Game, k: SysJob) {
 			for (const s of e.shadows) g.encDiscard.push(s)
 			e.shadows = []
 			// (undefended damage on a location comes before what follows the attack)
-			g.jobs.splice(g.jobs[0]?.title === 'Undefended attack' ? 1 : 0, 0, ...stood.flatMap((u) => collect(g, { k: 'defended', uid: u, player: k.player, foe: k.enemy })), ...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player }))
+			g.jobs.splice(g.jobs[0]?.title === 'Undefended attack' ? 1 : 0, 0, ...all.filter((u) => g.inst[u]).flatMap((u) => collect(g, { k: 'stood', uid: u, player: k.player, foe: k.enemy })), ...stood.flatMap((u) => collect(g, { k: 'defended', uid: u, player: k.player, foe: k.enemy })), ...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player }))
 			if (g.later?.length) g.jobs.unshift(sys({ k: 'afterAttack', enemy: k.enemy, base }, k.player))
 			return
 		}
@@ -4567,7 +4599,14 @@ function sysJob(g: Game, k: SysJob) {
 			const atk = attackTotal(g, who, k.enemy) + (k.bonus ?? 0)
 			// Mirkwood Runner: alone, it goes past the defense
 			const past = who.length === 1 && /While .+ is attacking alone, the defending enemy does not count its \[defense\]/i.test(plain(sideDef(g, who[0]).text)) && !R.isBlank(g, g.inst[who[0]])
-			const def = past ? 0 : stat(g, k.enemy, 'def')
+			// Bard the Bowman: a ranged attack (on an enemy engaged with another player) takes 2 off its defense for the phase
+			const foe = g.inst[k.enemy]
+			if (foe.zone === 'engaged' && foe.ctl !== k.player)
+				for (const u of who) {
+					const m = /makes a ranged attack, the enemy .+? attacks gets -(\d+) \[defense\] until the end of the phase/i.exec(plain(sideDef(g, u).text))
+					if (m && !R.isBlank(g, g.inst[u])) foe.mods.push({ stat: 'def', n: -Number(m[1]), until: 'phase' })
+				}
+			const def = past ? 0 : Math.max(0, stat(g, k.enemy, 'def') - (k.defLess ?? 0))
 			log(g, `${who.map((u) => nameOf(g, u)).join(' + ')} attack ${nameOf(g, k.enemy)}: ${atk} [attack] vs ${def} [defense].`)
 			const after = who.flatMap((u) => collect(g, { k: 'attacks', uid: u, after: true, player: k.player }))
 			const excess = who.length === 1 ? Math.max(0, atk - def - Math.max(0, stat(g, k.enemy, 'hp') - g.inst[k.enemy].damage)) : 0
@@ -4765,7 +4804,12 @@ export function payers(g: Game, p: number, id: string): number[] {
 	const lends = (uid: number) => !!lent && lent[2].toLowerCase() === sp.toLowerCase() && traitsOf(g, uid).includes(lent[1])
 	// Hirluin the Fair
 	const outlands = (uid: number) => card(id).type === 'Ally' && mine.includes('Outlands') && /resource pool to pay for Outlands ally cards of any sphere/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid])
-	return hs.filter((h) => sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || lends(h.uid)).map((h) => h.uid)
+	// Saruman, Radagast, Bard son of Brand: "While playing a Creature ally, Radagast gains the printed [...] icons."
+	const playing = (uid: number) => {
+		const m = /While playing an? (?:(\w+) )?(event|attachment|ally)( with the printed doomed keyword)?, .+? (?:gains|is considered to have) the printed (.+?) icons/i.exec(plain(sideDef(g, uid).text))
+		return !!m && card(id).type.toLowerCase() === m[2].toLowerCase() && (!m[1] || mine.includes(m[1])) && (!m[3] || keywordsIn(card(id).kw, card(id).text).some((k) => /^doomed/i.test(k))) && m[4].toLowerCase().includes(`[${sp.toLowerCase()}]`) && !R.isBlank(g, g.inst[uid])
+	}
+	return hs.filter((h) => playing(h.uid) || sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
@@ -5645,7 +5689,8 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 		log(g, `${c.name} is attached to ${nameOf(g, it.target!)}.`)
 		trapped(g, uid, it.target!)
 		fire(g, { k: 'enter', uid })
-		fire(g, { k: 'played', uid, id, player: it.player })
+		const bare = isCharacter(g, it.target!) && attachments(g, it.target!).length === 1 ? traitsOf(g, it.target!) : undefined
+		fire(g, { k: 'played', uid, id, player: it.player, ...(bare ? { bare } : {}) })
 	} else {
 		fire(g, { k: 'played', id, player: it.player })
 		g.players[own].discard.push(id)

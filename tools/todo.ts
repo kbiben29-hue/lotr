@@ -20,6 +20,13 @@ const FILE = new URL('../CARD-TODO.md', import.meta.url)
 
 /** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
 const HANDLED: Record<string, string> = {
+	'28296152-f2b0-4ccc-9be9-423d08aa174f': 'Saruman: payers() (icons), raiseThreat() (reduce to 1), the doomed-played trigger',
+	'2b75792d-5873-4fc6-9272-d20dd517d36b': 'Brand son of Bain: the bare-attachment played trigger',
+	'51223bd0-ffd1-11df-a976-0801204c9003': 'Brand son of Bain: the engaged-with-another-player trigger, readyOf',
+	'7d5f1011-3c36-4454-9efb-bf09553011d9': 'Bard son of Brand: payers() (icons), recover',
+	'a8709b3e-8ea0-45bd-9ccd-b48797c7012b': 'Grimbeorn the Old: quickStrike after the attack he defended',
+	'e2cf87be-ccdc-48e9-8127-57bee67d4a0c': "Bard the Bowman: the 'playerHit' step",
+	'e94cf08b-30d1-433c-92ae-c5de5a049638': 'Radagast: payers() (icons)',
 	'3e055edf-4540-4cf1-94ce-afbf5fc28f82': 'Gandalf: topCard() / takeTop() in engine.ts, shown beside the hand',
 	'51223bd0-ffd1-11df-a976-1801204c9045': 'Great Cavern Room: forcedTravel() in engine.ts makes it the only travel choice once the condition holds',
 	'00008179-c6a7-46d0-be2f-b4b3b748afc2': 'Searching the Woods: splitUp() / takeFirst() / reveal() in engine.ts',

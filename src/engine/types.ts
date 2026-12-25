@@ -174,6 +174,8 @@ export interface Job {
 	/** What was on its card when it left play ("X is the number of damage here" on an explored location). */
 	last?: { damage: number; progress: number; res: number }
 	/** The card this is about left play: its Mire X, and the damage it had beyond its hit points. */
+	/** The attachments a character had as it left play (Bard son of Brand). */
+	had?: { id: string; owner: number }[]
 	gone?: { mire: number; over: number; threat?: number; id?: string; owner?: number }
 	/** The progress that set it off (Shagrat). */
 	placed?: number
@@ -211,7 +213,7 @@ export type SysJob =
 	| { k: 'body'; phase: Phase }
 	| { k: 'askCommit' }
 	| { k: 'askDefend'; enemy: number; player: number }
-	| { k: 'playerHit'; enemy: number; player: number; attackers: number[]; bonus?: number }
+	| { k: 'playerHit'; enemy: number; player: number; attackers: number[]; bonus?: number; defLess?: number }
 	| { k: 'stageDone' }
 	/** Prompts that waited while an ability used in the middle of them was carried out. */
 	| { k: 'resume'; queue: Prompt[] }

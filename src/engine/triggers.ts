@@ -30,13 +30,17 @@ export type Ev =
 	| { k: 'timeTick' | 'timeUp'; uid: number }
 	| { k: 'enter' | 'staged'; uid: number }
 	/** `to`: where it goes (not set when a card only turns over). */
-	| { k: 'leaves'; uid: number; to?: string }
-	| { k: 'played'; uid?: number; id: string; player: number }
+	| { k: 'leaves'; uid: number; to?: string; had?: { id: string; owner: number }[] }
+	/** `bare`: the traits of the character an attachment was played on, if it had none before. */
+	| { k: 'played'; uid?: number; id: string; player: number; bare?: string[] }
 	| { k: 'revealed'; uid?: number; id: string; player: number }
 	/** `card`: by a player card's effect. */
 	| { k: 'drawn'; player: number; card?: boolean; res?: boolean }
 	/** `player`: whoever controlled the character. */
-	| { k: 'destroyed'; uid: number; by: number[]; player?: number }
+	/** `foeOf`: the player a destroyed enemy was engaged with. */
+	| { k: 'destroyed'; uid: number; by: number[]; player?: number; foeOf?: number }
+	/** A character defended this attack and is still there afterwards. */
+	| { k: 'stood'; uid: number; player: number; foe: number }
 	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number; /** A location with as much damage as its quest points (City Wall). */ full?: boolean }
 	| { k: 'healed' | 'ready' | 'exhaust'; uid: number; player?: number }
 	/** A card effect has given this character resources. */
@@ -97,6 +101,10 @@ export interface Trig {
 	/** Damage equal to its quest points. */
 	full?: boolean
 	doomed?: boolean
+	/** The destroyed enemy was engaged with another player. */
+	away?: boolean
+	/** The attachment's character had this trait and no other attachment. */
+	bare?: string
 	/** Only during this phase. */
 	phase?: string
 	/** "an enemy with an engagement cost higher than your threat". */
@@ -171,6 +179,7 @@ const T: [RegExp, Make][] = [
 	[/^(?:any number of time counters are|a time counter is) removed from the current quest$/, () => [{ k: 'timeTick', quest: true }]],
 	[/^(?:any number of time counters are|a time counter is) removed from (.+)$/, (m) => [{ k: 'timeTick', who: W(m[1]) }]],
 	// combat
+	[/^(.+?) attacks and (?:destroys|defeats) an enemy engaged with another player$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W('an enemy'), away: true }]],
 	[/^(.+?) attacks? (?:and|or) (?:destroys?|defeats?) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],
 	[/^(.+?) participates in an attack that (?:destroys|defeats) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],
 	[/^(.+?) destroys (.+)$/, (m) => (/^(you|a player)$/.test(m[1]) ? [{ k: 'destroyed', who: W(m[2]) }] : [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }])],
@@ -218,6 +227,8 @@ const T: [RegExp, Make][] = [
 	[/^engaging (.+)$/, (m) => [{ k: 'engaged', who: W(m[1]) }]],
 	[/^(.+?) is (optionally )?engaged$/, (m) => [{ k: 'engaged', who: W(m[1]), optional: !!m[2] || undefined }]],
 	// coming and going
+	[/^you play a card with the doomed keyword$/, () => [{ k: 'played', p: 'you', who: 'any', doomed: true }]],
+	[/^you play an attachment on an? (\w+) character without an attachment$/, (m) => [{ k: 'played', p: 'you', who: 'any', bare: m[1] }]],
 	[new RegExp(`^${PLAYER} plays? (.+?)(?: from (?:you|your|his|their|the) hand)?(?: during the planning phase)?$`), (m) => [{ k: 'played', p: playerOf(m[1]), who: W(m[2]) }]],
 	[/^(.+?) is played$/, (m) => [{ k: 'played', who: W(m[1]) }]],
 	[/^(.+?) enters or leaves play$/, (m) => [{ k: 'enter', who: W(m[1]) }, { k: 'leaves', who: W(m[1]) }]],
@@ -278,7 +289,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 		if (!m) continue
 		const out = make(m)
 		if (!out || out.some((x) => !x || x.who === null || x.by === null || x.foe === null)) continue
-		return (out as Trig[]).map((x) => ({ ...x, ...(x.k === 'attacks' ? { after: !when } : {}), ...(phase ? { phase } : {}) }))
+		return (out as Trig[]).map((x) => ({ ...x, ...(x.k === 'defender' && /^declare him as an attacker against that enemy/i.test(a.body) ? { k: 'stood' as const } : {}), ...(x.k === 'attacks' ? { after: !when } : {}), ...(phase ? { phase } : {}) }))
 	}
 	return null
 }
@@ -373,6 +384,10 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
 		case 'drawn':
 			return (!x.card || !!ev.card) && (!x.res || !!ev.res)
+		case 'played':
+			return (!x.doomed || /\bDoomed \d/i.test(`${card(ev.id).kw ?? ''} ${card(ev.id).text ?? ''}`)) && (!x.bare || !!ev.bare?.some((t) => t.toLowerCase() === x.bare!.toLowerCase()))
+		case 'destroyed':
+			return !x.away || (ev.foeOf !== undefined && ev.foeOf !== you)
 		case 'threatUp':
 			return !x.doomed || !!ev.doomed
 		case 'canceled':

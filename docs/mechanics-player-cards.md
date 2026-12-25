@@ -16,3 +16,10 @@
 ## Dwarf heroes: once per attack and capped gains
 
 “(Limit once per attack.)” and `until: 'attack'` boosts are cleared by `endAttack()` when an attack starts. Glóin’s “maximum of 3 resources per round” is `perRound` on the `token` step (`Inst.gained`). Dori’s response is `addDefense`. Still by hand: Dori’s “declare him as an additional defender” (needs a window between defence and damage), Dwalin’s “would suffer damage”, both Thorin heroes. Balin’s replacement shadow card is dealt, but whether it resolves in the same attack is unchecked.
+
+## Heroes H-7 (`hero-h7.test.ts`)
+
+- “While playing a … X gains the printed […] icons” (Saruman, Radagast, Bard son of Brand): `payers()`.
+- Saruman: `raiseThreat()` turns a player card's reduction into 1. Bard the Bowman: the `playerHit` step, on an enemy engaged with another player.
+- Grimbeorn waits for the attack to finish (`stood` event), then `quickStrike` with `back` / `defLess`.
+- Brand: `played.bare` (attachment on a character that had none), `destroyed.foeOf`, `readyOf`. Bard son of Brand: `leaves.had` → `recover` (from discard to hand).

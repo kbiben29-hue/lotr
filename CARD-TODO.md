@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**68 of 276 jobs done. 1944 of 5229 cards (37%) need nothing more.**
+**69 of 276 jobs done. 1952 of 5229 cards (37%) need nothing more.**
 
 For Claude, each time:
 
@@ -101,7 +101,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
-## 5. Heroes (6/9)
+## 5. Heroes (7/9)
 
 Best known first.
 
@@ -111,7 +111,7 @@ Best known first.
 - [x] **H-4** ~~Théoden, Éowyn, Éomer, Théodred and Rohan~~
 - [x] **H-5** ~~Faramir, Denethor, Imrahil, Beregond and Gondor~~
 - [x] **H-6** ~~Thorin, Balin, Dáin and the Dwarves~~
-- [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 13
+- [x] **H-7** ~~Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir~~
 - [ ] **H-other-a-k** Every other hero A-K · 9
 - [ ] **H-other-l-z** Every other hero L-Z · 7
 
@@ -297,7 +297,7 @@ Cards that no quest in the game uses, by the box they came in.
 
 Unofficial cards by A Long-extended Party. Kris wants these last, after every official card.
 
-- [ ] **A-heroes** ALeP heroes · 64
+- [ ] **A-heroes** ALeP heroes · 62
 - [ ] **A-leadership** ALeP Leadership allies, attachments and events · 56
 - [ ] **A-tactics** ALeP Tactics allies, attachments and events · 59
 - [ ] **A-spirit** ALeP Spirit allies, attachments and events · 49

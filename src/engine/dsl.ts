@@ -380,7 +380,11 @@ export type Step =
 	| { s: 'together' }
 	/** Exhaust a character of yours: it attacks an enemy it can reach, right now. */
 	/** `self`: the card itself attacks (Haldir); `that`: the character just exhausted (Hands Upon the Bow); `where`: only enemies not engaged with you / in the staging area. */
-	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number }
+	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number; /** Against the enemy of the attack that set it off. */ back?: boolean; defLess?: number }
+	/** Ready a character of the player the trigger was about. */
+	| { s: 'readyOf' }
+	/** Return the attachments of the character that left to their owners' hands. */
+	| { s: 'recover' }
 	/** Defenders of Gondor. */
 	| { s: 'gondor'; do: 'pillars' | 'emyn' | 'helm' | 'foehammer' }
 	/** Elves of Lórien. */
@@ -930,6 +934,9 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^return a Silvan ally from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Silvan' }, to: 'hand' }]],
 	[/^Add her \[willpower\] to another character's \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'lorien', do: 'nenya' }]],
 	[/^Reveal the top card of your deck\. You can immediately play or put into play the revealed card for no cost, if able\. Otherwise, move the revealed card to the bottom of your deck\.?$/i, () => [{ s: 'lorien', do: 'vilya' }]],
+	[/^declare him as an attacker against that enemy \(and resolve his attack\)\.\s+The defending enemy gets -2 \[defense\] for this attack\.?$/i, () => [{ s: 'quickStrike', self: true, back: true, defLess: 2 }]],
+	[/^choose and ready one of that player['’]s characters\.?$/i, () => [{ s: 'readyOf' }]],
+	[/^return each attachment attached to that character to its owner['’]s hand\.?$/i, () => [{ s: 'recover' }]],
 	[/^Immediately declare him as an attacker \(and resolve his attack\) against an enemy in the staging area\.?$/i, () => [{ s: 'quickStrike', self: true, where: 'staging' }]],
 	[/^Immediately declare it as an attacker \(and resolve its attack\) against an enemy in the staging area\. It gets \+1 \[attack\] during this attack\.?$/i, () => [{ s: 'quickStrike', that: true, where: 'staging', bonus: 1 }]],
 	[/^Play a Silvan ally from your hand\. You do not need a resource match for this ally\.?$/i, () => [{ s: 'lorien', do: 'thranduil' }]],
