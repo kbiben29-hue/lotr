@@ -334,6 +334,9 @@ interface Job { id: string; part: string; title: string; hint?: string; list: Pr
 /** The same card in two boxes is one job: card id → the first printing. */
 const same = new Map<string, CardDef>()
 const ALL: CardDef[] = []
+/** ALeP is fan-made: its jobs come last (Kris). A card that also has an official printing counts as official. */
+const official = new Set<string>()
+const fan = (c: CardDef) => !official.has(c.id)
 {
 	const seen = new Map<string, CardDef>()
 	const norm = (s?: Side) => (s ? `${s.name}|${s.type}|${plain(s.text)}|${plain(s.shadow)}|${s.kw ?? ''}` : '')
@@ -345,6 +348,7 @@ const ALL: CardDef[] = []
 			ALL.push(c)
 		}
 		same.set(c.id, seen.get(k)!)
+		if (!/^ALeP/i.test(c.pack)) official.add(seen.get(k)!.id)
 	}
 }
 const found = new Map(ALL.map((c) => [c.id, problems(c)]))
@@ -352,7 +356,7 @@ const loose = (p: Problem) => !p.rule || ticked.has(p.rule)
 const jobs: Job[] = [...FEATURES.map((f) => ({ id: f.id, part: 'F', title: f.title, hint: f.hint.join('\n  - '), list: [], waits: [] }) as Job), ...R.map((r) => ({ id: r.id, part: 'R', title: r.title, hint: r.hint, list: [...found.values()].flat().filter((p) => p.rule === r.id), rule: true, waits: [] }) as Job)]
 const used = new Set<string>()
 const add = (id: string, part: string, title: string, cards: CardDef[]) => {
-	const cs = cards.filter((c, i) => !used.has(c.id) && cards.indexOf(c) === i)
+	const cs = cards.filter((c, i) => !used.has(c.id) && cards.indexOf(c) === i && (/[ADS]/.test(part) || !fan(c)))
 	if (!cs.length) return
 	cs.forEach((c) => used.add(c.id))
 	const ps = cs.flatMap((c) => found.get(c.id)!)
@@ -387,18 +391,28 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 add('P-rest', 'P', 'Baggins, Fellowship, player side quests and the rest', player)
 // 4. the quests: The Hobbit and the Saga first (Kris), then in the order the game lists them
 const FIRST = /^(The Hobbit|The Lord of the Rings)/
-for (const b of [...BOXES.filter((b) => FIRST.test(b.name)), ...BOXES.filter((b) => !FIRST.test(b.name))])
+const FAN = /^ALeP/
+const quests = (b: (typeof BOXES)[number]) =>
 	b.quests.forEach((q) => {
 		const ids = ['normal', 'easy', 'nightmare'].flatMap((m) => (q.modes[m] ? inDeck(q.modes[m]) : []))
 		const nid = `Q-${slug(q.name)}`
-		add(jobs.some((j) => j.id === nid) ? `${nid}_2` : nid, FIRST.test(b.name) ? 'S' : 'Q', `${q.name.replace(/^ALeP /, '')} (${b.name})`, ids.filter((c) => !campaign(c) && c.back !== 'player'))
+		add(jobs.some((j) => j.id === nid) ? `${nid}_2` : nid, FIRST.test(b.name) ? 'S' : FAN.test(b.name) ? 'A' : 'Q', `${q.name.replace(/^ALeP /, '')} (${b.name})`, ids.filter((c) => !campaign(c) && c.back !== 'player'))
 	})
+for (const b of [...BOXES.filter((b) => FIRST.test(b.name)), ...BOXES.filter((b) => !FIRST.test(b.name) && !FAN.test(b.name))]) quests(b)
 const packs = [...new Set(ALL.map((c) => c.pack))].sort()
 // 5. contracts, campaign mode and what is left, by box
-const deals = ALL.filter(contract).sort((a, b) => a.name.localeCompare(b.name))
+const deals = ALL.filter((c) => contract(c) && !fan(c)).sort((a, b) => a.name.localeCompare(b.name))
 for (let i = 0; i < deals.length; i += 4) add(`C-contracts-${i / 4 + 1}`, 'C', `Contracts: ${[...new Set(deals.slice(i, i + 4).map((c) => c.name))].join(', ')}`, deals.slice(i, i + 4))
 for (const p of packs) add(`C-${slug(p)}`, 'C', `Campaign cards, boons and burdens: ${p}`, ALL.filter((c) => campaign(c) && c.pack === p))
 for (const p of packs) add(`M-${slug(p)}`, 'M', p, ALL.filter((c) => c.pack === p))
+// 6. everything fan-made, last: heroes, player cards, contracts, quests, then what is left by box
+add('A-heroes', 'A', 'ALeP heroes', heroes.filter(fan))
+for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral']) add(`A-${sp.toLowerCase()}`, 'A', `ALeP ${sp} allies, attachments and events`, player.filter((c) => fan(c) && c.sphere === sp && ['Ally', 'Attachment', 'Event'].includes(c.type)))
+add('A-rest', 'A', 'ALeP player side quests and the rest', player.filter(fan))
+add('A-contracts', 'A', 'ALeP contracts', ALL.filter((c) => fan(c) && contract(c)))
+BOXES.filter((b) => FAN.test(b.name)).forEach(quests)
+for (const p of packs) add(`C-${slug(p)}`, 'A', `Campaign cards, boons and burdens: ${p}`, ALL.filter((c) => campaign(c) && c.pack === p))
+for (const p of packs) add(`M-${slug(p)}`, 'A', p, ALL.filter((c) => c.pack === p))
 
 // ───────── the file ─────────
 if (finishing)
@@ -420,6 +434,7 @@ const PARTS: [string, string, string][] = [
 	['Q', '7. The other quests', 'In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).'],
 	['C', '8. Contracts and campaign cards', 'The game has no contracts or campaign mode yet: the first job of each kind includes building that.'],
 	['M', '9. Everything else', 'Cards that no quest in the game uses, by the box they came in.'],
+	['A', '10. ALeP (fan-made)', 'Unofficial cards by A Long-extended Party. Kris wants these last, after every official card.'],
 ]
 jobs.sort((a, b) => PARTS.findIndex(([p]) => p === a.part) - PARTS.findIndex(([p]) => p === b.part))
 const open = ALL.filter((c) => found.get(c.id)!.length).length

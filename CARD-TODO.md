@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**67 of 272 jobs done. 1944 of 5229 cards (37%) need nothing more.**
+**68 of 276 jobs done. 1944 of 5229 cards (37%) need nothing more.**
 
 For Claude, each time:
 
@@ -101,7 +101,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
-## 5. Heroes (5/9)
+## 5. Heroes (6/9)
 
 Best known first.
 
@@ -110,45 +110,45 @@ Best known first.
 - [x] **H-3** ~~Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir~~
 - [x] **H-4** ~~Théoden, Éowyn, Éomer, Théodred and Rohan~~
 - [x] **H-5** ~~Faramir, Denethor, Imrahil, Beregond and Gondor~~
-- [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 9
-- [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 24
-- [ ] **H-other-a-k** Every other hero A-K · 32
-- [ ] **H-other-l-z** Every other hero L-Z · 28
+- [x] **H-6** ~~Thorin, Balin, Dáin and the Dwarves~~
+- [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 13
+- [ ] **H-other-a-k** Every other hero A-K · 9
+- [ ] **H-other-l-z** Every other hero L-Z · 7
 
 ## 6. Allies, attachments and events (0/28)
 
 The cards you build decks with, by sphere.
 
-- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 30
-- [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 20
-- [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 12
-- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 18
-- [ ] **P-leadership-events-a-k** Leadership events A-K · 37
-- [ ] **P-leadership-events-l-z** Leadership events L-Z · 42
-- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 36
-- [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 23
-- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 39
-- [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 21
-- [ ] **P-tactics-events-a-k** Tactics events A-K · 31
-- [ ] **P-tactics-events-l-z** Tactics events L-Z · 30
-- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 39
-- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 31
-- [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 24
-- [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 24
-- [ ] **P-spirit-events-a-k** Spirit events A-K · 32
-- [ ] **P-spirit-events-l-z** Spirit events L-Z · 33
-- [ ] **P-lore-allies-a-k** Lore allies A-K · 35
-- [ ] **P-lore-allies-l-z** Lore allies L-Z · 25
-- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 22
-- [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 26
-- [ ] **P-lore-events-a-k** Lore events A-K · 52
-- [ ] **P-lore-events-l-z** Lore events L-Z · 38
-- [ ] **P-neutral-allies-a-z** Neutral allies · 19
-- [ ] **P-neutral-attachments-a-z** Neutral attachments · 75
-- [ ] **P-neutral-events-a-z** Neutral events · 38
-- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 42
+- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 20
+- [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 12
+- [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 10
+- [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 13
+- [ ] **P-leadership-events-a-k** Leadership events A-K · 20
+- [ ] **P-leadership-events-l-z** Leadership events L-Z · 28
+- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 27
+- [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 16
+- [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 19
+- [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 17
+- [ ] **P-tactics-events-a-k** Tactics events A-K · 21
+- [ ] **P-tactics-events-l-z** Tactics events L-Z · 21
+- [ ] **P-spirit-allies-a-k** Spirit allies A-K · 26
+- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 18
+- [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 11
+- [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 19
+- [ ] **P-spirit-events-a-k** Spirit events A-K · 30
+- [ ] **P-spirit-events-l-z** Spirit events L-Z · 30
+- [ ] **P-lore-allies-a-k** Lore allies A-K · 26
+- [ ] **P-lore-allies-l-z** Lore allies L-Z · 20
+- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 13
+- [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
+- [ ] **P-lore-events-a-k** Lore events A-K · 42
+- [ ] **P-lore-events-l-z** Lore events L-Z · 29
+- [ ] **P-neutral-allies-a-z** Neutral allies · 18
+- [ ] **P-neutral-attachments-a-z** Neutral attachments · 37
+- [ ] **P-neutral-events-a-z** Neutral events · 26
+- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 40
 
-## 7. The other quests (0/120)
+## 7. The other quests (0/100)
 
 In the order the game lists them, with their enemies, locations and treacheries (easy and nightmare too).
 
@@ -252,6 +252,59 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_mines_of_moria** The Mines of Moria (Print on Demand) · 62
 - [ ] **Q-escape_from_khazaddum** Escape from Khazad-dûm (Print on Demand) · 61
 - [ ] **Q-the_hunt_for_the_dreadnaught** The Hunt for the Dreadnaught (Print on Demand) · 89
+
+## 8. Contracts and campaign cards (0/20)
+
+The game has no contracts or campaign mode yet: the first job of each kind includes building that.
+
+- [ ] **C-contracts-1** Contracts: A Perilous Voyage, Bond of Friendship, Council of the Wise, Fellowship · 28
+- [ ] **C-contracts-2** Contracts: Forth, The Three Hunters!, Messenger of the King, The Burglar's Turn, The Grey Wanderer · 37
+- [ ] **C-angmar_awakened_campaign_expansion** Campaign cards, boons and burdens: Angmar Awakened Campaign Expansion · 52
+- [ ] **C-attack_on_dol_guldur** Campaign cards, boons and burdens: Attack on Dol Guldur · 6
+- [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 27
+- [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 248
+- [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 115
+- [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9
+- [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 27
+- [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 18
+- [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 13
+- [ ] **C-the_hobbit_on_the_doorstep** Campaign cards, boons and burdens: The Hobbit - On the Doorstep · 11
+- [ ] **C-the_hobbit_over_hill_and_under_hill** Campaign cards, boons and burdens: The Hobbit - Over Hill and Under Hill · 4
+- [ ] **C-the_hunt_for_the_dreadnaught** Campaign cards, boons and burdens: The Hunt for the Dreadnaught · 10
+- [ ] **C-the_land_of_shadow** Campaign cards, boons and burdens: The Land of Shadow · 15
+- [ ] **C-the_mountain_of_fire** Campaign cards, boons and burdens: The Mountain of Fire · 23
+- [ ] **C-the_old_forest** Campaign cards, boons and burdens: The Old Forest · 3
+- [ ] **C-the_road_darkens** Campaign cards, boons and burdens: The Road Darkens · 22
+- [ ] **C-the_siege_of_annuminas** Campaign cards, boons and burdens: The Siege of Annuminas · 9
+- [ ] **C-the_treason_of_saruman** Campaign cards, boons and burdens: The Treason of Saruman · 22
+
+## 9. Everything else (1/10)
+
+Cards that no quest in the game uses, by the box they came in.
+
+- [ ] **M-a_shadow_in_the_east** A Shadow in the East · 8
+- [ ] **M-angmar_awakened_campaign_expansion** Angmar Awakened Campaign Expansion · 9
+- [ ] **M-dreamchaser_campaign_expansion** Dream-chaser Campaign Expansion · 46
+- [ ] **M-escape_from_khazaddum** Escape from Khazad-dum · 1
+- [ ] **M-roam_across_rhovanion** Roam Across Rhovanion · 2
+- [x] **M-the_crossings_of_poros** ~~The Crossings of Poros~~
+- [ ] **M-the_lost_realm** The Lost Realm · 1
+- [ ] **M-the_mountain_of_fire** The Mountain of Fire · 3
+- [ ] **M-the_treachery_of_rhudaur** The Treachery of Rhudaur · 5
+- [ ] **M-wrath_and_ruin** Wrath and Ruin · 4
+
+## 10. ALeP (fan-made) (0/48)
+
+Unofficial cards by A Long-extended Party. Kris wants these last, after every official card.
+
+- [ ] **A-heroes** ALeP heroes · 64
+- [ ] **A-leadership** ALeP Leadership allies, attachments and events · 56
+- [ ] **A-tactics** ALeP Tactics allies, attachments and events · 59
+- [ ] **A-spirit** ALeP Spirit allies, attachments and events · 49
+- [ ] **A-lore** ALeP Lore allies, attachments and events · 54
+- [ ] **A-neutral** ALeP Neutral allies, attachments and events · 51
+- [ ] **A-rest** ALeP player side quests and the rest · 2
+- [ ] **A-contracts** ALeP contracts · 145
 - [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
 - [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 28
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39
@@ -272,45 +325,10 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_strange_news_in_bree** Strange News in Bree (ALeP - The Shire's Reckoning & Fell Summer) · 58
 - [ ] **Q-alep_fangs_in_the_dark** Fangs in the Dark (ALeP - The Shire's Reckoning & Fell Summer) · 34
 - [ ] **Q-alep_the_brandywine_pursuit** The Brandywine Pursuit (ALeP - The Shire's Reckoning & Fell Summer) · 54
-
-## 8. Contracts and campaign cards (0/28)
-
-The game has no contracts or campaign mode yet: the first job of each kind includes building that.
-
-- [ ] **C-contracts-1** Contracts: A Perilous Voyage, At the End of All Things, Beyond the Original Bargain, Bond of Friendship · 36
-- [ ] **C-contracts-2** Contracts: Bond of Friendship, Council of the Wise, Fellowship, Forth, The Three Hunters! · 27
-- [ ] **C-contracts-3** Contracts: Four is Company, Into the West, Messenger of the King · 39
-- [ ] **C-contracts-4** Contracts: Messenger of the King 6, The Burglar's Turn, The Gifts of Galadriel, The Grey Wanderer · 40
-- [ ] **C-contracts-5** Contracts: The Last Alliance, The Riddle-game · 44
-- [ ] **C-contracts-6** Contracts: Thorin’s Company, Three is Company, Two is Company · 24
 - [ ] **C-alep_the_hobbit** Campaign cards, boons and burdens: ALeP - The Hobbit · 23
 - [ ] **C-alep_the_mirror_of_galadriel** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel · 18
 - [ ] **C-alep_the_mirror_of_galadriel_2** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel 2 · 11
 - [ ] **C-alep_the_scouring_of_the_shire** Campaign cards, boons and burdens: ALeP - The Scouring of the Shire · 3
-- [ ] **C-angmar_awakened_campaign_expansion** Campaign cards, boons and burdens: Angmar Awakened Campaign Expansion · 52
-- [ ] **C-attack_on_dol_guldur** Campaign cards, boons and burdens: Attack on Dol Guldur · 6
-- [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 27
-- [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 248
-- [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 115
-- [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9
-- [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 27
-- [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 18
-- [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 13
-- [ ] **C-the_hobbit_on_the_doorstep** Campaign cards, boons and burdens: The Hobbit - On the Doorstep · 11
-- [ ] **C-the_hobbit_over_hill_and_under_hill** Campaign cards, boons and burdens: The Hobbit - Over Hill and Under Hill · 4
-- [ ] **C-the_hunt_for_the_dreadnaught** Campaign cards, boons and burdens: The Hunt for the Dreadnaught · 10
-- [ ] **C-the_land_of_shadow** Campaign cards, boons and burdens: The Land of Shadow · 15
-- [ ] **C-the_mountain_of_fire** Campaign cards, boons and burdens: The Mountain of Fire · 23
-- [ ] **C-the_old_forest** Campaign cards, boons and burdens: The Old Forest · 3
-- [ ] **C-the_road_darkens** Campaign cards, boons and burdens: The Road Darkens · 22
-- [ ] **C-the_siege_of_annuminas** Campaign cards, boons and burdens: The Siege of Annuminas · 9
-- [ ] **C-the_treason_of_saruman** Campaign cards, boons and burdens: The Treason of Saruman · 22
-
-## 9. Everything else (1/26)
-
-Cards that no quest in the game uses, by the box they came in.
-
-- [ ] **M-a_shadow_in_the_east** A Shadow in the East · 8
 - [ ] **M-alep_backup** ALeP - Backup · 5
 - [ ] **M-alep_errata_pack** ALeP - Errata Pack · 4
 - [ ] **M-alep_escape_from_umbar_nightmare** ALeP - Escape from Umbar Nightmare · 10
@@ -327,12 +345,3 @@ Cards that no quest in the game uses, by the box they came in.
 - [ ] **M-alep_the_shires_reckoning** ALeP - The Shire’s Reckoning · 11
 - [ ] **M-alep_the_siege_of_gondor_nightmare** ALeP - The Siege of Gondor Nightmare · 11
 - [ ] **M-alep_the_withered_heath_nightmare** ALeP - The Withered Heath Nightmare · 36
-- [ ] **M-angmar_awakened_campaign_expansion** Angmar Awakened Campaign Expansion · 9
-- [ ] **M-dreamchaser_campaign_expansion** Dream-chaser Campaign Expansion · 46
-- [ ] **M-escape_from_khazaddum** Escape from Khazad-dum · 1
-- [ ] **M-roam_across_rhovanion** Roam Across Rhovanion · 2
-- [x] **M-the_crossings_of_poros** ~~The Crossings of Poros~~
-- [ ] **M-the_lost_realm** The Lost Realm · 1
-- [ ] **M-the_mountain_of_fire** The Mountain of Fire · 3
-- [ ] **M-the_treachery_of_rhudaur** The Treachery of Rhudaur · 5
-- [ ] **M-wrath_and_ruin** Wrath and Ruin · 4
