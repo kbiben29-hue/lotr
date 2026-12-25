@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
+import { readCost } from './costs'
+import { parseEffect } from './dsl'
+import { forbidden } from './rules'
+import { abilities } from './text'
 import { canAfford, newGame, runJobs, stat, tryApply } from './engine'
 import type { Game, Inst } from './types'
 
@@ -99,4 +103,46 @@ test('Knight of the White Tower is paid by one hero', () => {
 	assert.equal(canAfford(g, 0, k), false)
 	hs[0].res = 4
 	assert.equal(canAfford(g, 0, k), true)
+})
+
+// abilities that used to ask by hand
+
+test('Erestor, Dúnedain Watcher and Andrath Guardsman read without prompts', () => {
+	for (const n of ['Erestor', 'Dúnedain Watcher', 'Andrath Guardsman']) {
+		const c = card(id(n))
+		for (const a of abilities(c.text).filter((a) => a.kind === 'action' || a.kind === 'response')) {
+			if (a.cost) assert.ok(readCost(a.cost, n), `${n}: ${a.cost}`)
+			assert.ok(parseEffect(a.body, { name: n, players: 1 }).every((s) => s.s !== 'manual'), `${n}: ${a.body}`)
+		}
+	}
+})
+
+test('Éothain readies when a card effect discards a Rohan ally, not when one is destroyed', () => {
+	const run = (byEffect: boolean) => {
+		const g = start()
+		const e = put(g, id('Éothain'), 'play', { exhausted: true })
+		const a = put(g, id('Snowbourn Scout'))
+		if (byEffect) g.jobs.push({ title: 'x', steps: [{ s: 'discard', to: { r: 'named', name: 'Snowbourn Scout' } }], i: 0, src: null, player: 0, that: [], picks: {} })
+		else {
+			a.damage = 99
+			g.jobs.push({ title: 'x', steps: [{ s: 'note', text: '' }], i: 0, src: null, player: 0, that: [], picks: {} })
+		}
+		runJobs(g)
+		assert.ok(!g.inst[a.uid] || g.inst[a.uid].zone !== 'play')
+		return { g, e }
+	}
+	const yes = run(true)
+	assert.ok(JSON.stringify(yes.g.queue).includes('Éothain') || !yes.g.inst[yes.e.uid].exhausted)
+	const no = run(false)
+	assert.ok(!JSON.stringify(no.g.queue).includes('Éothain') && no.g.inst[no.e.uid].exhausted)
+})
+
+test('Andrath Guardsman stops the chosen enemy attacking this round', () => {
+	let g = start()
+	const e = put(g, id('Hill Troll', 'Enemy'), 'engaged', { enc: true })
+	const body = abilities(card(id('Andrath Guardsman')).text)[0].body
+	g.jobs.push({ title: 'x', steps: parseEffect(body, { name: 'Andrath Guardsman', players: 1 }), i: 0, src: null, player: 0, that: [], picks: {} })
+	runJobs(g)
+	for (let k = 0; g.queue.length && k < 3; k++) g = tryApply(g, botMove(g)!).g
+	assert.ok(forbidden(g, 'attack', e.uid))
 })

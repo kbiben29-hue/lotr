@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**71 of 276 jobs done. 1971 of 5229 cards (38%) need nothing more.**
+**71 of 276 jobs done. 1976 of 5229 cards (38%) need nothing more.**
 
 For Claude, each time:
 
@@ -119,7 +119,7 @@ Best known first.
 
 The cards you build decks with, by sphere.
 
-- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 14
+- [ ] **P-leadership-allies-a-k** Leadership allies A-K · 10
 - [ ] **P-leadership-allies-l-z** Leadership allies L-Z · 12
 - [ ] **P-leadership-attachments-a-k** Leadership attachments A-K · 10
 - [ ] **P-leadership-attachments-l-z** Leadership attachments L-Z · 13
@@ -261,7 +261,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-contracts-2** Contracts: Forth, The Three Hunters!, Messenger of the King, The Burglar's Turn, The Grey Wanderer · 37
 - [ ] **C-angmar_awakened_campaign_expansion** Campaign cards, boons and burdens: Angmar Awakened Campaign Expansion · 52
 - [ ] **C-attack_on_dol_guldur** Campaign cards, boons and burdens: Attack on Dol Guldur · 6
-- [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 27
+- [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 26
 - [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 248
 - [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 115
 - [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9
@@ -327,7 +327,7 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 - [ ] **Q-alep_the_brandywine_pursuit** The Brandywine Pursuit (ALeP - The Shire's Reckoning & Fell Summer) · 54
 - [ ] **C-alep_the_hobbit** Campaign cards, boons and burdens: ALeP - The Hobbit · 23
 - [ ] **C-alep_the_mirror_of_galadriel** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel · 18
-- [ ] **C-alep_the_mirror_of_galadriel_2** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel 2 · 11
+- [ ] **C-alep_the_mirror_of_galadriel_2** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel 2 · 10
 - [ ] **C-alep_the_scouring_of_the_shire** Campaign cards, boons and burdens: ALeP - The Scouring of the Shire · 3
 - [ ] **M-alep_backup** ALeP - Backup · 5
 - [ ] **M-alep_errata_pack** ALeP - Errata Pack · 4

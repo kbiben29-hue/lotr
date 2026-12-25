@@ -206,7 +206,7 @@ export const captives = (g: Game) => Object.values(g.inst).filter((i) => i.capti
 const isengard = (g: Game) => Object.values(g.inst).find((i) => card(i.id).name === 'To Isengard!')?.uid ?? null
 const NO_RETURN = /When (.+?) leaves play, remove it from the game/i
 /** A card leaves play: to its owner's discard, the encounter discard or the victory display. */
-function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | 'deckShuffle' | 'encTop' | 'gone' = 'discard') {
+function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | 'deckShuffle' | 'encTop' | 'gone' = 'discard', effect = false) {
 	if (g.inst[uid]?.evil) delete g.inst[uid].evil
 	// Fallen into Evil is discarded: "return attached hero to its owner's control"
 	const host = g.inst[g.inst[uid]?.attachedTo ?? -1]
@@ -215,7 +215,7 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 	if (!i) return
 	if (to !== 'gone' && i.zone !== 'quest' && !(i.ctl != null && g.players[i.ctl]?.out)) {
 		const had = attachments(g, uid).map((a) => ({ id: a.id, owner: a.owner ?? a.ctl ?? g.first }))
-		fire(g, { k: 'leaves', uid, to, ...(had.length && isCharacter(g, uid) ? { had } : {}) })
+		fire(g, { k: 'leaves', uid, to, effect, ...(had.length && isCharacter(g, uid) ? { had } : {}) })
 		if (to === 'victory') fire(g, { k: 'victory', uid })
 	}
 	for (const a of attachments(g, uid))
@@ -1192,7 +1192,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				log(g, `${nameOf(g, u)} is discarded.`)
 				;(job.lost ??= []).push(g.inst[u].id)
 				const own = isCharacter(g, u) && isHero(g, u) ? g.inst[u].ctl : null
-				removeInst(g, u, s.gone && g.inst[u].enc ? 'gone' : 'discard')
+				removeInst(g, u, s.gone && g.inst[u].enc ? 'gone' : 'discard', true)
 				if (own != null && !heroes(g, own).length && !g.players[own].out) eliminate(g, own, 'no heroes are left')
 				if (s.gone && job.srcId) {
 					const pile = g.players[job.player].discard

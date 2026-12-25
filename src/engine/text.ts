@@ -85,7 +85,7 @@ const MARK = /\b((?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valo
 
 /** "Exhaust X to ready Y": what comes before the first "to <do something>" in the first sentence is the cost. */
 const DO = '(?:add|attach|attack|cancel|change|choose|commit|count|deal|declare|discard|discover|draw|engage|exhaust|explore|flip|gain|give|have|heal|increase|look|lower|make|move|name|place|play|prevent|put|raise|ready|reduce|remove|reset|resolve|return|reveal|search|shuffle|switch|swap|take|target|travel|treat|trigger|use|immediately|allow|force|redirect|optionally|reorder|examine|set|skip|spend|pay|turn|double|apply|copy|claim|rescue|pass|lose|unattach|transfer)'
-const COST = new RegExp(`^((?:Exhaust|Spend|Pay|Discard|Raise your threat|Return|Remove|Deal|Sacrifice|Place|Reduce your threat)\\b(?:(?!\\. ).)*?),?\\s+to:?\\s+(?=(?:\\(choose|${DO}\\b))(.*)$`, 'i')
+const COST = new RegExp(`^((?:Choose and discard|Exhaust|Spend|Pay|Discard|Raise your threat|Return|Remove|Deal|Sacrifice|Place|Reduce your threat)\\b(?:(?!\\. ).)*?),?\\s+to:?\\s+(?=(?:\\(choose|${DO}\\b))(.*)$`, 'i')
 
 const cache = new Map<string, Ability[]>()
 /** "Burgle: …" only counts during a burgle attempt (the engine's `burgle` step reads it itself). */

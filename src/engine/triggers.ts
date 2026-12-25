@@ -30,7 +30,7 @@ export type Ev =
 	| { k: 'timeTick' | 'timeUp'; uid: number }
 	| { k: 'enter' | 'staged'; uid: number }
 	/** `to`: where it goes (not set when a card only turns over). */
-	| { k: 'leaves'; uid: number; to?: string; had?: { id: string; owner: number }[] }
+	| { k: 'leaves'; uid: number; to?: string; effect?: boolean; had?: { id: string; owner: number }[] }
 	/** `bare`: the traits of the character an attachment was played on, if it had none before. */
 	| { k: 'played'; uid?: number; id: string; player: number; bare?: string[] }
 	| { k: 'revealed'; uid?: number; id: string; player: number }
@@ -88,6 +88,7 @@ export interface Trig {
 	who?: Who
 	/** Leaving play counts only if it goes to a discard pile. */
 	discarded?: boolean
+	effect?: boolean
 	by?: Who
 	foe?: Who
 	p?: Player
@@ -237,6 +238,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) enters (?:play|your play area)(?: under your control)?$/, (m) => [{ k: 'enter', who: W(m[1]) }]],
 	[/^(.+?) (?:enters|is added to|is revealed and added to) the staging area$/, (m) => [{ k: 'staged', who: W(m[1]) }]],
 	[/^(.+?) leaves play$/, (m) => [{ k: 'leaves', who: W(m[1]) }]],
+	[/^(.+?) is discarded from play by a card effect$/, (m) => [{ k: 'leaves', who: W(m[1]), discarded: true, effect: true }]],
 	[/^(.+?) is discarded from play$/, (m) => [{ k: 'leaves', who: W(m[1]), discarded: true }]],
 	[/^an encounter card with surge is revealed$/, () => [{ k: 'surged' }]],
 	[/^(.+?) is revealed(?: from (?:the top of )?the encounter deck)?$/, (m) => [{ k: 'revealed', who: W(m[1]) }]],
@@ -363,7 +365,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 	}
 	switch (ev.k) {
 		case 'leaves':
-			return !x.discarded || ev.to === 'discard'
+			return (!x.discarded || ev.to === 'discard') && (!x.effect || !!ev.effect)
 		case 'time':
 			return x.at === ev.at && x.of === ev.of
 		case 'explored':
