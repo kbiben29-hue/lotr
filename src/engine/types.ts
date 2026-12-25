@@ -9,7 +9,7 @@ export type Zone = 'play' | 'staging' | 'engaged' | 'active' | 'quest' | 'attach
 export interface Mod {
 	stat: Stat | 'eng'
 	n: number
-	until: 'phase' | 'round' | 'game'
+	until: 'phase' | 'round' | 'game' | 'attack'
 	/** "reduce its [willpower] to 0": the stat is this number, whatever else it gets. */
 	set?: number
 }
@@ -57,6 +57,8 @@ export interface Inst {
 	hurt?: { round: number; n: number }
 	/** Damage healed from it in this round (Port of Pelargir). */
 	healed?: { round: number; n: number }
+	/** Resources gained from its capped ability this round (Glóin). */
+	gained?: { round: number; n: number }
 	/** Encounter / quest card (goes to the encounter discard / victory display). */
 	enc: boolean
 	/** Guarded: the objective this encounter card is put with. */

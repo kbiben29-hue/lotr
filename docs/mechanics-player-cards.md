@@ -12,3 +12,7 @@
   Spirit and Tactics: `Ability.each` (Éowyn: any player uses it, limit per player: `limitKey(…, p)`), `fromPile` (a card chosen from discard piles, `inPiles()`: without the event being played; `x` = its cost was paid),
   `discardIn`, `giveSelf`, `together` / `g.together` (Stand Together: `defend` with `more`, prompt `undefended` with `among`), `truce` / `g.truce` (Feint, Thicket of Spears), `quickStrike` (`strikers()`, `targetsOf()`),
   `loner()` / `aloof()` (Dúnhere attacks the staging area), `attackTotal()` (an attack's strength, with what only counts against that enemy; the UI shows it too), condition `foe`, Thalin in `reveal()`.
+
+## Dwarf heroes: once per attack and capped gains
+
+“(Limit once per attack.)” and `until: 'attack'` boosts are cleared by `endAttack()` when an attack starts. Glóin’s “maximum of 3 resources per round” is `perRound` on the `token` step (`Inst.gained`). Dori’s response is `addDefense`. Still by hand: Dori’s “declare him as an additional defender” (needs a window between defence and damage), Dwalin’s “would suffer damage”, both Thorin heroes. Balin’s replacement shadow card is dealt, but whether it resolves in the same attack is unchecked.

@@ -14,7 +14,7 @@ export interface Ability {
 	cost?: string
 	/** The effect itself. */
 	body: string
-	limit?: 'phase' | 'round' | 'game'
+	limit?: 'phase' | 'round' | 'game' | 'attack'
 	/** "Limit 3 times per phase" (once if it doesn't say). */
 	times?: number
 	/** "This effect may be triggered by each player once each round.": anybody can use it, the limit is per player. */
@@ -205,7 +205,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			if (k === 'resolution') a.timing = 'When this stage is defeated'
 			if (mk.phase && mk.phase !== 'Valour') a.phase = mk.phase.toLowerCase()
 			if (mk.phase === 'Valour') a.valour = true
-			const lim = /\(Limit (once|twice|\d+ times?) per (phase|round|game)[^)]*\)\.?/i.exec(a.body) ?? /(?<=\. )Limit (once|twice|\d+ times?) per (phase|round|game)\.?$/i.exec(a.body)
+			const lim = /\(Limit (once|twice|\d+ times?) per (phase|round|game|attack)[^)]*\)\.?/i.exec(a.body) ?? /(?<=\. )Limit (once|twice|\d+ times?) per (phase|round|game)\.?$/i.exec(a.body)
 			if (lim) {
 				a.limit = lim[2].toLowerCase() as Ability['limit']
 				const times = /twice/i.test(lim[1]) ? 2 : parseInt(lim[1]) || 1

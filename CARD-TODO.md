@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**67 of 272 jobs done. 1941 of 5229 cards (37%) need nothing more.**
+**67 of 272 jobs done. 1944 of 5229 cards (37%) need nothing more.**
 
 For Claude, each time:
 
@@ -110,7 +110,7 @@ Best known first.
 - [x] **H-3** ~~Elrond, Galadriel, Arwen, Glorfindel, Celeborn, Círdan, Thranduil, Elladan, Elrohir, Haldir~~
 - [x] **H-4** ~~Théoden, Éowyn, Éomer, Théodred and Rohan~~
 - [x] **H-5** ~~Faramir, Denethor, Imrahil, Beregond and Gondor~~
-- [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 12
+- [ ] **H-6** Thorin, Balin, Dáin and the Dwarves · 9
 - [ ] **H-7** Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir · 24
 - [ ] **H-other-a-k** Every other hero A-K · 32
 - [ ] **H-other-l-z** Every other hero L-Z · 28
@@ -255,7 +255,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
 - [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 28
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39
-- [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 47
+- [ ] **Q-alep_the_aldburg_plot** The Aldburg Plot (ALeP - Children of Eorl & Oaths of the Rohirrim) · 46
 - [ ] **Q-alep_fire_on_the_eastemnet** Fire on the Eastemnet (ALeP - Children of Eorl & Oaths of the Rohirrim) · 31
 - [ ] **Q-alep_the_gap_of_rohan** The Gap of Rohan (ALeP - Children of Eorl & Oaths of the Rohirrim) · 22
 - [ ] **Q-alep_the_glittering_caves** The Glittering Caves (ALeP - Children of Eorl & Oaths of the Rohirrim) · 75

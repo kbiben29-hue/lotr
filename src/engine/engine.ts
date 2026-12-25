@@ -482,6 +482,13 @@ function heal(g: Game, uid: number, k: number | 'all') {
 	log(g, `${nameOf(g, uid)} heals ${h} damage.`)
 	fire(g, { k: 'healed', uid, ...((i.owner ?? i.ctl) != null ? { player: (i.owner ?? i.ctl)! } : {}) })
 }
+/** A new attack: “for this attack” boosts and “once per attack” limits start over. */
+function endAttack(g: Game) {
+	for (const i of Object.values(g.inst)) {
+		i.mods = i.mods.filter((m) => m.until !== 'attack')
+		if (i.used) for (const k of Object.keys(i.used)) if (k.endsWith(':attack')) delete i.used[k]
+	}
+}
 /** Destroyed characters and enemies leave play. */
 function checkDeaths(g: Game, by: number[] = []) {
 	for (const i of Object.values(g.inst)) {
@@ -2325,6 +2332,14 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				}
 				else {
 					const was = i[s.what]
+					if (s.perRound != null && s.n > 0) {
+						const had = i.gained?.round === g.round ? i.gained.n : 0
+						const k = Math.min(s.n, s.perRound - had)
+						i.gained = { round: g.round, n: had + k }
+						i.res += k
+						if (k) log(g, `${nameOf(g, u)}: +${k} resource.`)
+						continue
+					}
 					i[s.what] = Math.max(0, s.max != null && s.n > 0 ? Math.max(was, Math.min(s.max, was + s.n)) : was + s.n)
 					if (s.what === 'res' && i.res < was && sideDef(g, u).sphere === 'Baggins') bagginsGone(g, was - i.res)
 					if (i[s.what] !== was) log(g, `${nameOf(g, u)}: ${i[s.what] > was ? '+' : ''}${i[s.what] - was} ${s.what === 'res' ? 'resource' : 'progress'}.`)
@@ -2873,6 +2888,14 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				g.inst[us[0]].res += 2
 				log(g, `${card(id).name}: ${nameOf(g, us[0])} gets 2 resources.`)
 			}
+			return 'ok'
+		}
+		case 'addDefense': {
+			const d = g.inst[job.that[0]]
+			if (!d || job.src == null || !g.inst[job.src]) return 'ok'
+			const k = stat(g, job.src, 'def')
+			d.mods.push({ stat: 'def', n: k, until: 'attack' })
+			log(g, `${nameOf(g, d.uid)} gets +${k} [defense] for this attack.`)
 			return 'ok'
 		}
 		case 'takeDamage': {
@@ -4438,6 +4461,7 @@ function sysJob(g: Game, k: SysJob) {
 			}
 			g.combat = { player: k.player, enemies: [], stage: 'enemy' }
 			tally(g, 'attack')
+			endAttack(g)
 			// (a card an effect has put there doesn't count: Gollum's Rage)
 			if (!k.noShadow && (!e.shadows.length || e.held) && (e.zone !== 'engaged' || g.phase !== 'combat' || (e.used?.['attacked:phase'] ?? false))) dealShadow(g, k.enemy)
 			delete e.held
@@ -4506,6 +4530,7 @@ function sysJob(g: Game, k: SysJob) {
 			}
 			g.fight = undefined
 			g.toActive = undefined
+			for (const i of Object.values(g.inst)) i.mods = i.mods.filter((m) => m.until !== 'attack')
 			// (several defenders and damage still to be placed: who takes it isn't known yet)
 			const stood = g.queue.some((q) => q.kind === 'undefended' && q.among) ? [] : all.filter((u) => g.inst[u] && !g.struck!.includes(u))
 			delete e.solid
@@ -5980,6 +6005,7 @@ function step(g: Game, it: Intent): string | null {
 			}
 			if (it.attackers.length > 1 && R.forbidden(g, 'gang', it.enemy)) return `${nameOf(g, it.enemy)} can only be attacked by one character at a time.`
 			for (const u of it.attackers) if (!R.forbidden(g, 'tireAttack', u)) g.inst[u].exhausted = true
+			endAttack(g)
 			g.inst[it.enemy].used = { ...(g.inst[it.enemy].used ?? {}), [hitKey(g, it.enemy, p)]: true }
 			g.queue.shift()
 			const enemy = it.enemy

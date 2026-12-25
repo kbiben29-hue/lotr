@@ -236,7 +236,7 @@ export type Step =
 	| { s: 'wizardry'; shadow?: boolean }
 	/** The Road to Isengard (engine.ts `roadToIsengard()`): on to stage 2, Saruman's Staff, Orthanc's 3 cards, the hand limit of 6. */
 	| { s: 'isengard'; do: 'rouse' | 'staff' | 'orthanc' | 'handLimit'; n: number }
-	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt; /** No more than this many there. */ max?: number }
+	| { s: 'token'; what: 'res' | 'damage' | 'progress'; to: Ref; n: Amt; /** No more than this many there. */ max?: number; /** No more than this many gained this way each round. */ perRound?: number }
 	| { s: 'move'; what: 'res' | 'damage' | 'progress'; from: Ref; to: Ref; n: Amt }
 	| { s: 'activate'; to: Ref; /** An active location already there stays: there are now 2. */ second?: boolean }
 	/** "At the end of the quest phase, …": these steps wait for the end of that phase. */
@@ -393,6 +393,8 @@ export type Step =
 	| { s: 'decked'; do: 'play' | 'cache' | 'pipe'; ids?: string[] }
 	/** Dori: the damage a hero was just assigned moves here. */
 	| { s: 'takeDamage' }
+	/** Dori: his [defense] is added to the defending hero's for this attack. */
+	| { s: 'addDefense' }
 	/** King Under the Mountain: 1 of the top 2 cards to hand, discard the other. */
 	| { s: 'takeOne' }
 	/** A resource icon until the end of the phase. */
@@ -1156,6 +1158,8 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	if (ctx.shadow && /^Engage it and deal it a shadow card\.?$/i.test(s) && out[out.length - 1]?.s === 'pick') return [{ s: 'engage', to: { r: 'that' }, who: 'you' }, { s: 'extraShadow', to: { r: 'that' } }]
 	// Core Set
 	if (/^add 1 resource to his resource pool for each point of damage he just suffered\.?$/i.test(s)) return [{ s: 'token', what: 'res', to: { r: 'self' }, n: { base: 0, mul: 1, of: { o: 'placed' } } }]
+	if ((m = /^add 1 resource to his resource pool for each point of damage he just suffered \(to a maximum of (\d+) resources per round\)\.?$/i.exec(s))) return [{ s: 'token', what: 'res', to: { r: 'self' }, n: { base: 0, mul: 1, of: { o: 'placed' } }, perRound: Number(m[1]) }]
+	if (/^add his \[defense\] to the defending hero's \[defense\] for this attack\.?$/i.test(s)) return [{ s: 'addDefense' }]
 	if ((m = /^put (.+?) into play from your hand\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'putSelf' }]
 	if (/^choose an enemy(?: card)? in the staging area or (?:currently )?engaged with another player\.?$/i.test(s)) return [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 } }]
 	if (/^that card's controller draws (\d+) cards?\.?$/i.test(s)) return [{ s: 'draw', who: 'that', n: Number(/\d+/.exec(s)![0]) }]
