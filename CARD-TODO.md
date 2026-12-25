@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**70 of 276 jobs done. 1961 of 5229 cards (38%) need nothing more.**
+**71 of 276 jobs done. 1965 of 5229 cards (38%) need nothing more.**
 
 For Claude, each time:
 
@@ -101,7 +101,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
-## 5. Heroes (8/9)
+## 5. Heroes (9/9)
 
 Best known first.
 
@@ -113,7 +113,7 @@ Best known first.
 - [x] **H-6** ~~Thorin, Balin, Dáin and the Dwarves~~
 - [x] **H-7** ~~Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir~~
 - [x] **H-other-a-k** ~~Every other hero A-K~~
-- [ ] **H-other-l-z** Every other hero L-Z · 6
+- [x] **H-other-l-z** ~~Every other hero L-Z~~
 
 ## 6. Allies, attachments and events (0/28)
 
@@ -132,7 +132,7 @@ The cards you build decks with, by sphere.
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 21
 - [ ] **P-tactics-events-l-z** Tactics events L-Z · 21
 - [ ] **P-spirit-allies-a-k** Spirit allies A-K · 26
-- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 18
+- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 17
 - [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 11
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 19
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 30

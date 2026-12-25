@@ -34,6 +34,8 @@ export type Ev =
 	/** `bare`: the traits of the character an attachment was played on, if it had none before. */
 	| { k: 'played'; uid?: number; id: string; player: number; bare?: string[] }
 	| { k: 'revealed'; uid?: number; id: string; player: number }
+	/** A card with surge (printed or gained) is about to bring another. */
+	| { k: 'surged'; player: number }
 	/** `card`: by a player card's effect. */
 	| { k: 'drawn'; player: number; card?: boolean; res?: boolean }
 	/** `player`: whoever controlled the character. */
@@ -236,6 +238,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) (?:enters|is added to|is revealed and added to) the staging area$/, (m) => [{ k: 'staged', who: W(m[1]) }]],
 	[/^(.+?) leaves play$/, (m) => [{ k: 'leaves', who: W(m[1]) }]],
 	[/^(.+?) is discarded from play$/, (m) => [{ k: 'leaves', who: W(m[1]), discarded: true }]],
+	[/^an encounter card with surge is revealed$/, () => [{ k: 'surged' }]],
 	[/^(.+?) is revealed(?: from (?:the top of )?the encounter deck)?$/, (m) => [{ k: 'revealed', who: W(m[1]) }]],
 	[new RegExp(`^${PLAYER} draws? (?:any number of cards|1 or more cards|a card|cards?)$`), (m) => [{ k: 'drawn', p: playerOf(m[1]) }]],
 	[/^(.+?) is added to the victory display$/, (m) => [{ k: 'victory', who: W(m[1]) }]],

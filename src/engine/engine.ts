@@ -97,6 +97,16 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// Spear of the Mark: "+2 [attack] instead if attacking an enemy in the staging area"
 	if (s === 'atk' && g.fight?.defender != null && g.inst[g.fight.defender]?.zone === 'staging' && g.fight.attackers.includes(uid))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy in the staging area/i.test(plain(card(a.id).text))).length
+	// Rossiel: a Trait shared with a location / the attacking enemy shared with an enemy in the victory display
+	if ((s === 'will' || s === 'def') && !R.isBlank(g, i)) {
+		const m = /If the (active location|attacking enemy) shares a Trait with an? (location|enemy) in the victory display, .+? gets \+(\d+) \[(willpower|defense)\]/gi
+		for (const [, who, type, k, what] of plain(d.text).matchAll(m)) {
+			if ((what === 'defense') !== (s === 'def')) continue
+			const them = who === 'active location' ? actives(g) : g.fight?.defender === uid ? g.fight.attackers : []
+			const mine = them.flatMap((u) => traitsOf(g, u)).map(bareName)
+			if (g.victory.some((id) => card(id).type.toLowerCase() === type.toLowerCase() && (card(id).traits ?? '').split('.').some((t) => t.trim() && mine.includes(bareName(t.trim()))))) v += Number(k)
+		}
+	}
 	// Glorfindel (Tactics): "+2 [attack] while attacking alone" / "while attacking a unique enemy"
 	if (s === 'atk' && g.fight?.attackers.includes(uid) && !R.isBlank(g, i)) {
 		for (const m of plain(d.text).matchAll(/gets \+(\d+) \[attack\] while attacking (alone|a unique enemy)\./gi))
@@ -1282,7 +1292,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		}
 		case 'surge':
-			g.jobs.splice(1, 0, sys({ k: 'reveal', player: job.player }, job.player))
+			g.jobs.splice(1, 0, ...surged(g, job.player))
 			log(g, `${job.title}: surge.`)
 			return 'ok'
 		case 'shuffleEnc':
@@ -2805,7 +2815,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			if (ws.length) g.jobs.splice(1, 0, ...ws)
 			else {
 				log(g, `${job.title}: no Wizardry effect, so it gains surge.`)
-				g.jobs.splice(1, 0, sys({ k: 'reveal', player: job.player }, job.player))
+				g.jobs.splice(1, 0, ...surged(g, job.player))
 			}
 			return 'ok'
 		}
@@ -3427,6 +3437,12 @@ function collect(g: Game, ev: Ev): Job[] {
 	if (g.ended || g.jobs.length > 80) return []
 	const add: Job[] = []
 	const replies: Job[] = []
+	// Na'asiyah: her Action is offered when she is declared
+	if (ev.k === 'attacker' || ev.k === 'defender') {
+		const i = g.inst[ev.uid]
+		if (i?.res && PAID_STRIKE.test(plain(sideDef(g, i.uid).text)) && !R.isBlank(g, i) && g.noTrigger !== g.round && !R.forbidden(g, 'trigger', i.uid))
+			replies.push({ title: nameOf(g, i.uid), steps: [{ s: 'hero', do: 'paidStrike', stat: ev.k === 'attacker' ? 'atk' : 'def' }], i: 0, src: i.uid, srcId: i.id, player: i.ctl ?? g.first, that: [], picks: {} })
+	}
 	const L = look(g)
 	const uid = 'uid' in ev ? ev.uid : undefined
 	const that = uid != null && ev.k !== 'time' ? [uid] : []
@@ -3683,6 +3699,8 @@ export function noShadowHere(g: Game, uid: number): boolean {
 	const m = /While .+? is the active location, do not deal (\S+) enemies a shadow card during the combat phase/i.exec(plain(sideDef(g, g.active).text))
 	return !!m && traitsOf(g, uid).some((t) => bareName(t) === bareName(m[1]))
 }
+/** Another card comes for surge ("After an encounter card with surge is revealed"). */
+const surged = (g: Game, p: number): Job[] => [...collect(g, { k: 'surged', player: p }), sys({ k: 'reveal', player: p }, p)]
 /** Reveals one encounter card. */
 function reveal(g: Game, p: number, engages = false) {
 	if (!g.encounter.length) {
@@ -3747,7 +3765,7 @@ function reveal(g: Game, p: number, engages = false) {
 	if (c.type === 'Treachery') g.firstTreachery = g.round
 	if (firstT && g.active != null && /^While .+? is the active location, the first treachery card revealed each round gains surge/i.test(plain(sideDef(g, g.active).text))) {
 		log(g, `${c.name} gains surge.`)
-		jobs.push(sys({ k: 'reveal', player: p }, p))
+		jobs.push(...surged(g, p))
 	}
 	// Bolg: "The first Goblin revealed each round gains surge."
 	for (const i of Object.values(g.inst)) {
@@ -3758,14 +3776,14 @@ function reveal(g: Game, p: number, engages = false) {
 		if (g.inst[i.uid].used?.[k + g.round]) continue
 		g.inst[i.uid].used = { ...(g.inst[i.uid].used ?? {}), [k + g.round]: true }
 		log(g, `${c.name} is the first ${m[1]} this round: it gains surge.`)
-		jobs.push(sys({ k: 'reveal', player: p }, p))
+		jobs.push(...surged(g, p))
 	}
 	// "Riddle: …": the first player may answer it when the card is revealed ("must" cards answer it in their own effect)
 	const rid = riddleOf(c.text)
 	if (rid && !/must choose to answer the riddle on this card/i.test(plain(c.text)) && extraStages(g).some((i) => riddleStage(g, i.uid)) && !riddlesOff(g)) jobs.push({ title: `Riddle: ${c.name}`, steps: [{ s: 'if', cond: `__may:answer the riddle on ${c.name}`, then: parseEffect(rid, { name: c.name, players: active(g).length }) }], i: 0, src: null, srcId: id, player: g.first, that: [], picks: {} })
 	if (proof || kws.some((k) => /^surge$/i.test(k)) || (uid != null && g.inst[uid] ? hasKw(g, uid, 'Surge') : uid == null && R.asIf(g, id, p, (u) => R.kwGains(g, u).gain.includes('Surge')))) {
 		log(g, `${c.name} has surge.`)
-		jobs.push(sys({ k: 'reveal', player: p }, p))
+		jobs.push(...surged(g, p))
 	}
 	// Frodo, before anything the card does (not for a card that's immune, can't be canceled or is guarding)
 	if (!proof && !/cannot be canceled/i.test(plain(c.text)) && !R.barred(g, 'cancel', p) && (uid == null || (g.inst[uid] && g.inst[uid].guards == null && !immuneTo(g, uid, { srcId: 'player' } as Job)))) jobs.unshift(...collect(g, { k: 'justRevealed', id, player: p, ...(uid != null ? { uid } : {}) }))
@@ -4832,7 +4850,13 @@ export function payers(g: Game, p: number, id: string): number[] {
 		const m = /While playing an? (?:(\w+) )?(event|attachment|ally)( with the printed doomed keyword)?, .+? (?:gains|is considered to have) the printed (.+?) icons/i.exec(plain(sideDef(g, uid).text))
 		return !!m && card(id).type.toLowerCase() === m[2].toLowerCase() && (!m[1] || mine.includes(m[1])) && (!m[3] || keywordsIn(card(id).kw, card(id).text).some((k) => /^doomed/i.test(k))) && m[4].toLowerCase().includes(`[${sp.toLowerCase()}]`) && !R.isBlank(g, g.inst[uid])
 	}
-	return hs.filter((h) => playing(h.uid) || sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || harad(h.uid) || lends(h.uid)).map((h) => h.uid)
+	// Na'asiyah: her resources don't pay for allies
+	const keeps = (uid: number) => card(id).type === 'Ally' && /resource pool cannot be used to pay for allies/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid])
+	// Tom Cotton: the first Hobbit ally each round needs no match while a bigger enemy is engaged with you
+	const cotton = card(id).type === 'Ally' && mine.includes('Hobbit') && !(g.players[p].played ?? []).some((x) => card(x).type === 'Ally' && /\bHobbit\b/.test(card(x).traits ?? '')) &&
+		hs.some((h) => /the first Hobbit ally you play each round does not require a resource match/i.test(plain(sideDef(g, h.uid).text)) && !R.isBlank(g, h)) &&
+		Object.values(g.inst).some((x) => x.zone === 'engaged' && x.ctl === p && stat(g, x.uid, 'eng') > g.players[p].threat)
+	return hs.filter((h) => !keeps(h.uid)).filter((h) => cotton || playing(h.uid) || sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || harad(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
@@ -5122,6 +5146,22 @@ function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: strin
 	const p = job.player
 	const self = job.src != null && g.inst[job.src] ? job.src : null
 	switch (s.do) {
+		case 'paidStrike': {
+			const i = self != null ? g.inst[self] : null
+			if (!i?.res) return 'ok'
+			const word = s.stat === 'atk' ? '[attack]' : '[defense]'
+			if (job.asked?.[key] == null) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `Pay resources from ${nameOf(g, i.uid)} for +2 ${word} each, for this attack?`, player: p, key, options: Array.from({ length: i.res + 1 }, (_, x) => (x ? `Pay ${x}: +${2 * x} ${word}` : 'Pay nothing')) })
+				return 'wait'
+			}
+			const x = Math.min(Number(job.asked[key]) || 0, i.res)
+			if (x) {
+				i.res -= x
+				i.mods.push({ stat: s.stat!, n: 2 * x, until: 'attack' })
+				log(g, `${nameOf(g, i.uid)} gets +${2 * x} ${word} for this attack.`)
+			}
+			return 'ok'
+		}
 		case 'namesake':
 			for (const u of job.that) if (g.inst[u] && bareName(nameOf(g, u)) === bareName(s.name!)) g.inst[u].mods.push({ stat: s.stat!, n: s.n!, until: 'phase' })
 			return 'ok'
@@ -5738,12 +5778,13 @@ export function cardAbilities(g: Game, uid: number): { line: number; a: Ability 
 		.map((a, line) => ({ line, a }))
 		.filter((x) => x.a.kind === 'action' || x.a.kind === 'response')
 }
+const PAID_STRIKE = /While .+? is attacking or defending, pay 1 resource from .+? resource pool to give .+? \+2/i
 export function cantUse(g: Game, p: number, uid: number, line: number): string | null {
 	const i = g.inst[uid]
 	if (!i) return 'Not in play.'
 	const a = R.abilitiesOf(g, uid)[line]
 	if (!a) return 'No such ability.'
-	if (whilePlaying(a) || DECKED.test(a.timing ?? '')) return 'It is offered when it happens.'
+	if (whilePlaying(a) || DECKED.test(a.timing ?? '') || PAID_STRIKE.test(a.body)) return 'It is offered when it happens.'
 	if (g.noTrigger === g.round) return 'No Actions or Responses until the end of the round.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`

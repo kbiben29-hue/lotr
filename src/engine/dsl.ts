@@ -404,7 +404,7 @@ export type Step =
 	/** A resource icon until the end of the phase. */
 	| { s: 'icon'; sphere: string }
 	/** Famous heroes' own abilities (`heroStep()` in engine.ts). `name`: "If that hero is Legolas". */
-	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn' | 'rally' | 'unharmed' | 'bilbo' | 'bilboHit' | 'sam' | 'thengel' | 'grima' | 'unreveal' | 'caldara' | 'imrahil' | 'sendBack'; name?: string; stat?: Stat; n?: number }
+	| { s: 'hero'; do: 'namesake' | 'title' | 'readyTitle' | 'sweep' | 'startThreat' | 'nurn' | 'rally' | 'unharmed' | 'bilbo' | 'bilboHit' | 'sam' | 'thengel' | 'grima' | 'unreveal' | 'caldara' | 'imrahil' | 'sendBack' | 'paidStrike'; name?: string; stat?: Stat; n?: number }
 	/** Bombur: -1 [threat] on a location (none at all on an Underground one). */
 	| { s: 'quiet' }
 	/** Longbeard Elder, after looking at the top encounter card. */
@@ -957,6 +957,8 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 export function parseEffect(text: string, ctx: Ctx): Step[] {
 	// "After Gandalf enters play, (choose 1): …"
 	let t = text.replace(/^,\s*/, '')
+	// Lanwyn: "either ready Lanwyn or give her +2 [willpower]": she is the one who gets it
+	t = t.replace(/^(either ready (.+?) or )give (?:him|her) (?=\+\d)/i, '$1$2 gets ')
 	// "Forced: After a player …, he deals 1 damage …": that player
 	t = t.replace(/^he (?=deals|discards|raises|must|exhausts|readies)/i, 'That player ')
 	// "X is the number of players …"

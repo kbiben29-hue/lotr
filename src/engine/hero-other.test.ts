@@ -5,8 +5,10 @@ import { CARDS, DECKS, STARTERS, starterDeck } from '../data/data'
 import { botMove } from './bot'
 import { readConstant } from './constants'
 import { parseEffect } from './dsl'
-import { newGame, payers, tryApply } from './engine'
-import { forbidden } from './rules'
+import { cantUse, newGame, payers, stat, tryApply } from './engine'
+import { abilitiesOf, forbidden } from './rules'
+import { abilities } from './text'
+import { triggersOf } from './triggers'
 import type { Game, Inst } from './types'
 
 const move = (g: Game, it: Parameters<typeof tryApply>[1]) => {
@@ -71,4 +73,68 @@ test('Haldan stays ready while the active location has an attachment; Halbarad e
 	for (let k = 0; k < 3; k++) put(g, orc, { zone: 'staging', ctl: null, enc: true })
 	for (let k = 0; k < 80 && !g.queue.some((q) => q.kind === 'optEngage'); k++) g = move(g, botMove(g)!)
 	assert.equal(g.queue.filter((q) => q.kind === 'optEngage').length, 2)
+})
+
+const planned = (heroes?: string[]) => {
+	let g = start(heroes)
+	for (let k = 0; k < 60 && !(g.phase === 'planning' && !g.queue.length); k++) g = move(g, botMove(g)!)
+	return g
+}
+const any = (type: string, ok: (c: (typeof CARDS)[string]) => boolean) => Object.values(CARDS).find((c) => c.type === type && ok(c))!
+
+test('Rossiel gains from Traits in the victory display', () => {
+	const g = planned()
+	const r = put(g, '18fea279-cd38-4a5e-b271-b94d4f64eda1')
+	const loc = any('Location', (c) => !!c.traits)
+	const foe = any('Enemy', (c) => !!c.traits)
+	const [will, def] = [stat(g, r, 'will'), stat(g, r, 'def')]
+	g.active = put(g, loc.id, { zone: 'active', ctl: null, enc: true })
+	const e = put(g, foe.id, { zone: 'engaged', enc: true })
+	g.fight = { attackers: [e], defender: r }
+	assert.equal(stat(g, r, 'will'), will)
+	g.victory.push(loc.id, foe.id)
+	assert.equal(stat(g, r, 'will'), will + 2)
+	assert.equal(stat(g, r, 'def'), def + 2)
+})
+
+test("Na'asiyah's resources don't pay for allies", () => {
+	const g = planned()
+	const n = put(g, find("Na'asiyah"))
+	assert.ok(!payers(g, 0, any('Ally', (c) => c.sphere === 'Neutral').id).includes(n))
+	assert.ok(payers(g, 0, any('Event', (c) => c.sphere === 'Neutral').id).includes(n))
+})
+
+test('Tom Cotton drops the resource match for the first Hobbit ally', () => {
+	const g = planned()
+	const tom = put(g, find('Tom Cotton'))
+	const heroes = Object.values(g.inst).filter((i) => i.zone === 'play' && CARDS[i.id].type === 'Hero')
+	const ally = any('Ally', (c) => /\bHobbit\b/.test(c.traits ?? '') && c.sphere !== 'Neutral' && !heroes.some((h) => CARDS[h.id].sphere === c.sphere)).id
+	assert.equal(payers(g, 0, ally).length, 0)
+	put(g, any('Enemy', (c) => Number(c.eng) >= 40).id, { zone: 'engaged', enc: true })
+	assert.ok(payers(g, 0, ally).includes(tom))
+	g.players[0].played = [ally]
+	assert.equal(payers(g, 0, ally).length, 0)
+})
+
+test("Lanwyn's Response is read, and Na'asiyah's Action is not used from the card", () => {
+	const lanwyn = abilities(CARDS[find('Lanwyn')].text!).find((a) => a.kind === 'response')!
+	assert.deepEqual(triggersOf(lanwyn, 'Lanwyn'), [{ k: 'surged' }])
+	const eff = parseEffect(lanwyn.body, { name: 'Lanwyn', players: 1, player: true })
+	assert.ok(eff[0].s === 'options' && eff[0].opts[1][0].s === 'mod')
+	const g = planned()
+	const n = put(g, find("Na'asiyah"), { res: 2 })
+	const line = abilitiesOf(g, n).findIndex((a) => a.kind === 'action')
+	assert.equal(cantUse(g, 0, n, line), 'It is offered when it happens.')
+})
+
+test("Na'asiyah is offered +2 [attack] for each resource when she attacks", () => {
+	let g = planned()
+	const n = put(g, find("Na'asiyah"), { res: 3 })
+	const e = put(g, any('Enemy', (c) => c.name === 'Hill Troll').id, { zone: 'engaged', enc: true })
+	g.queue = [{ kind: 'attack', player: 0, options: [e] }]
+	g = move(g, { t: 'attack', enemy: e, attackers: [n] })
+	assert.equal(g.queue[0]?.kind, 'ask')
+	g = move(g, { t: 'answer', yes: true, pick: 2 })
+	assert.equal(g.inst[n].res, 1)
+	assert.ok(g.log.some((l) => JSON.stringify(l).includes('gets +4 [attack] for this attack')))
 })

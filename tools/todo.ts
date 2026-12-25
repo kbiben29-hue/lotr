@@ -20,6 +20,7 @@ const FILE = new URL('../CARD-TODO.md', import.meta.url)
 
 /** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
 const HANDLED: Record<string, string> = {
+	'5205f00e-c538-4b5e-976c-5db99d33bc4e': "Na'asiyah: her Action is asked when she is declared as attacker or defender",
 	'28296152-f2b0-4ccc-9be9-423d08aa174f': 'Saruman: payers() (icons), raiseThreat() (reduce to 1), the doomed-played trigger',
 	'2b75792d-5873-4fc6-9272-d20dd517d36b': 'Brand son of Bain: the bare-attachment played trigger',
 	'51223bd0-ffd1-11df-a976-0801204c9003': 'Brand son of Bain: the engaged-with-another-player trigger, readyOf',
@@ -100,6 +101,10 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^while paying for .+, each \w+ hero you control is considered to have an? \[\w+\] icon\.?$/i, () => true],
 	// Hirluin the Fair: payers()
 	// Folco Boffin, Mirlonde: threatDiscount(); Kahliel: payers(); Halbarad: the encounter phase; Galdor: the 'keep' intent
+	// Rossiel: stat(); Na'asiyah, Tom Cotton: payers()
+	[/^If the (active location|attacking enemy) shares a Trait with an? (location|enemy) in the victory display, /i, () => true],
+	[/^Resources in .+ resource pool cannot be used to pay for allies\.?$/i, () => true],
+	[/the first Hobbit ally you play each round does not require a resource match/i, () => true],
 	[/gets -1 threat cost for each \w+ hero you control|with a printed \[\w+\] resource icon gets -1 threat cost/i, () => true],
 	[/^you may use resources from .+ resource pool to pay for Harad ally/i, () => true],
 	[/^you may optionally engage 1 additional enemy during the encounter phase/i, () => true],
