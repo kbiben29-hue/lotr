@@ -29,3 +29,7 @@
 - Folco Boffin / Mirlonde: `threatDiscount()` lowers the starting threat in `newGame()`.
 - Galdor of the Havens: the `keep` intent takes `discard` (hand indexes); `StartingHand` in Board.tsx.
 - Halbarad: extra `optEngage` prompt. Kahliel: `payers()`. Haldan: the `activeAtt` condition. Argalad: the `nurn` hero step with `stat: 'atk'`.
+
+## Leadership allies L-Z (`leadership-allies.test.ts`)
+
+`ally` steps (`allyStep()` in engine.ts): Rosie Cotton, Messenger Raven, Wiglaf (free Item, and `wiglafPay` as his cost). Warden of the Havens: condition `topDiscard`. Redwater Sentry: `cheaperOn()`.

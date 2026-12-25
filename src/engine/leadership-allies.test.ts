@@ -7,7 +7,7 @@ import { readCost } from './costs'
 import { parseEffect } from './dsl'
 import { forbidden } from './rules'
 import { abilities } from './text'
-import { canAfford, newGame, runJobs, stat, tryApply } from './engine'
+import { attachTargetOk, canAfford, costOf, hasKw, newGame, runJobs, stat, tryApply } from './engine'
 import type { Game, Inst } from './types'
 
 const id = (name: string, type = 'Ally') => Object.values(CARDS).find((c) => c.name === name && c.type === type)!.id
@@ -227,4 +227,79 @@ test('Herald of Anórien takes doomed 2 only with its response', () => {
 	assert.equal(g.queue[0]?.kind, 'search')
 	g = answer(g, { t: 'search', picks: [0] })
 	assert.ok(Object.values(g.inst).some((i) => i.id === cheap && i.zone === 'play'))
+})
+
+const use = (g: Game, src: Inst, line = 0) => {
+	const a = abilities(card(src.id).text).filter((x) => x.kind !== 'passive')[line]
+	const cost = a.cost ? readCost(a.cost, card(src.id).name)! : []
+	g.jobs.push({ title: 'x', steps: [...cost, ...parseEffect(a.body, { name: card(src.id).name, players: 1 })], i: 0, src: src.uid, player: 0, that: [], picks: {} })
+	runJobs(g)
+}
+
+test('Rosie Cotton lends her willpower to a Hobbit hero', () => {
+	let g = start()
+	const r = put(g, id('Rosie Cotton'))
+	const h = put(g, id('Frodo Baggins', 'Hero'))
+	const atk = stat(g, h.uid, 'atk')
+	const k = stat(g, r.uid, 'will')
+	use(g, r)
+	assert.equal(g.queue[0]?.kind, 'ask')
+	g = answer(g, { t: 'answer', yes: true, pick: 1 })
+	assert.equal(stat(g, h.uid, 'atk'), atk + k)
+	assert.ok(g.inst[r.uid].exhausted)
+})
+
+test('Warden of the Havens reads the top of the discard pile', () => {
+	const g = start()
+	const w = put(g, id('Warden of the Havens'))
+	g.players[0].discard = [id('Snowbourn Scout')]
+	const def = stat(g, w.uid, 'def')
+	g.players[0].discard.push(id('Steward of Gondor', 'Attachment'))
+	assert.equal(stat(g, w.uid, 'def'), def + 2)
+	assert.ok(hasKw(g, w.uid, 'Sentinel'))
+})
+
+test('Messenger Raven fetches the named type and otherwise discards', () => {
+	for (const pick of [0, 2]) {
+		let g = start()
+		const r = put(g, id('Messenger Raven'))
+		for (const act of ['attack', 'defend', 'attach'] as const) assert.ok(forbidden(g, act, r.uid), act)
+		const top = id('Snowbourn Scout')
+		g.players[0].deck.unshift(top)
+		g.players[0].hand = []
+		use(g, r)
+		assert.ok(!g.inst[r.uid])
+		g = answer(g, { t: 'answer', yes: true, pick })
+		assert.equal(g.queue[0]?.kind, 'peek')
+		assert.equal(g.players[0].hand.includes(top), pick === 0)
+		assert.equal(g.players[0].discard.includes(top), pick !== 0)
+	}
+})
+
+test('Redwater Sentry: cheaper Armor, and tougher once it wears one', () => {
+	const g = start()
+	const s = put(g, id('Redwater Sentry'))
+	const armor = Object.values(CARDS).find((c) => c.type === 'Attachment' && /\bArmor\b/.test(c.traits ?? '') && c.cost === 1 && !attachTargetOk(g, c.id, s.uid, 0))!.id
+	const def = stat(g, s.uid, 'def')
+	assert.equal(costOf(g, 0, armor, s.uid), 0)
+	put(g, armor, 'attached', { attachedTo: s.uid })
+	assert.ok(stat(g, s.uid, 'def') >= def + 1)
+	assert.ok(hasKw(g, s.uid, 'Sentinel'))
+})
+
+test('Wiglaf takes a free Item and exhausts it to ready', () => {
+	let g = start()
+	const w = put(g, id('Wiglaf'))
+	const item = Object.values(CARDS).find((c) => c.type === 'Attachment' && /\bItem\b/.test(c.traits ?? '') && !attachTargetOk(g, c.id, w.uid, 0))!.id
+	g.players[0].hand = [item]
+	g.players[0].threat = 20
+	heroesOf(g).forEach((h) => (h.res = 0))
+	run(g, abilities(card(w.id).text)[0].body, w, 'Wiglaf')
+	assert.equal(g.queue[0]?.kind, 'search')
+	g = answer(g, { t: 'search', picks: [0] })
+	const got = Object.values(g.inst).find((i) => i.id === item)!
+	assert.equal(got.attachedTo, w.uid)
+	g.inst[w.uid].exhausted = true
+	use(g, g.inst[w.uid], 1)
+	assert.ok(g.inst[got.uid].exhausted && !g.inst[w.uid].exhausted)
 })

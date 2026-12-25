@@ -93,6 +93,8 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Redwater Sentry: cheaperOn()
+	[/^reduce the cost to play \w+ attachments on .+ by \d+\.?$/i, () => true],
 	// Aragorn (Blood in the Isen): hasIcon()
 	[/^(aragorn|~|this) gains a resource icon matching each title attachment attached to (him|aragorn)\.?$/i, () => true],
 	// Riders of Rohan: stat() (War Axe, Spear of the Mark), payers() (The Muster of Rohan)

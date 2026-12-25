@@ -120,6 +120,8 @@ export type Cond =
 	| { c: 'fort'; who: 'you' | 'any' | 'defending' }
 	| { c: 'kw'; t: Target; kw: string }
 	| { c: 'noActive' }
+	/** "the top card of your discard pile is an attachment" (Warden of the Havens). */
+	| { c: 'topDiscard'; type: string }
 	/** "the active location has an attachment on it" (Haldan). */
 	| { c: 'activeAtt' }
 	/** What is being attacked. */
@@ -424,6 +426,8 @@ export function condition(s0: string): C[] | null {
 		const t = target(m[1])
 		return t && [{ x: { c: 'kw', t, kw: m[2] } }]
 	}
+	if ((m = /^the top card of your discard pile is an? (attachment|ally|event)$/i.exec(s))) return [{ x: { c: 'topDiscard', type: m[1].toLowerCase() } }]
+	if ((m = /^(?:~|it) has an? ([A-Z][\w-]+) attachment$/i.exec(s))) return [{ x: { c: 'is', t: 'self', f: { type: 'character', with: { trait: m[1] } } } }]
 	if ((m = /^(.+?) has the (?:printed )?([A-Z][\w-]+) trait$/i.exec(s))) {
 		const t = target(m[1])
 		return t && [{ x: { c: 'is', t, f: { type: 'card', trait: m[2] } } }]
@@ -739,6 +743,8 @@ function read(t: string, cond: C[]): Rule[] | null {
 	// Oliphaunt
 	// The Battle of the Pelennor Fields
 	if ((m = /^~ has (\d+) hit points plus (\d+) for each player$/i.exec(t))) return one('self', [{ e: 'stat', stat: 'hp', n: { base: Number(m[1]), per: Number(m[2]) } }])
+	// Messenger Raven ("of" is the card's own typo)
+	if (/^cannot attack, defend, o[rf] have attachments$/i.test(t)) return one('self', [{ e: 'no', act: 'attack' }, { e: 'no', act: 'defend' }, { e: 'no', act: 'attach' }])
 	if (/^cannot have attachments or be attacked by more than 1 character at a time$/i.test(t)) return one('self', [{ e: 'no', act: 'attach' }, { e: 'no', act: 'gang' }])
 	if ((m = /^the players cannot travel to ([A-Z]\w+) locations$/i.exec(t)) && isTrait(m[1])) return one({ type: 'location', trait: canonTrait(m[1]) ?? m[1] }, [{ e: 'no', act: 'travel' }])
 	if (/^progress cannot be placed on locations in the staging area$/i.test(t)) return one({ type: 'location', zone: 'staging' }, [{ e: 'no', act: 'progress' }])

@@ -277,6 +277,10 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 				}
 				case 'is':
 					return some((u) => matches(g, u, { ...x.f, ctl: undefined }, youOf(g, src)), x.t)
+				case 'topDiscard': {
+					const top = g.players[youOf(g, src)]?.discard.at(-1)
+					return !!top && card(top).type.toLowerCase() === x.type
+				}
 				case 'kw':
 					return some((u) => hasKw(g, u, x.kw), x.t)
 				case 'foe':

@@ -3263,6 +3263,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'gondor':
 			return gondor(g, s.do, job, key)
+		case 'ally':
+			return allyStep(g, s.do, job, key)
 		case 'rohan':
 			return rohan(g, s.do, job, key)
 		case 'lorien':
@@ -3440,6 +3442,8 @@ function canPay(g: Game, steps: Step[], uid: number | null, p: number): boolean 
 				return (s.who === 'each' ? active(g) : [p]).every((q) => g.players[q].hand.length >= s.n)
 			case 'discardTop':
 				return g.players[p].deck.length >= s.n
+			case 'ally':
+				return s.do !== 'wiglafPay' || (uid != null && attachments(g, uid).some((a) => !a.exhausted))
 			case 'discard':
 			case 'toHand':
 			case 'toStaging':
@@ -4954,8 +4958,8 @@ function cheaperOn(g: Game, p: number, id: string, target?: number): number {
 	const traits = card(id).traits ?? ''
 	if (card(id).type !== 'Attachment') return 0
 	return Math.max(0, ...(target != null ? [target] : Object.keys(g.inst).map(Number)).map((u) => {
-		const m = g.inst[u]?.zone === 'play' && /Lower the cost to play (\w+) and (\w+) attachments on .+? by (\d+)/i.exec(plain(sideDef(g, u).text))
-		return m && [m[1], m[2]].some((t) => new RegExp(`\\b${t}\\b`).test(traits)) && !attachTargetOk(g, id, u, p) && !R.isBlank(g, g.inst[u]) ? Number(m[3]) : 0
+		const m = g.inst[u]?.zone === 'play' && /(?:Lower|Reduce) the cost to play (\w+)(?: and (\w+))? attachments on .+? by (\d+)/i.exec(plain(sideDef(g, u).text))
+		return m && [m[1], m[2]].some((t) => t && new RegExp(`\\b${t}\\b`).test(traits)) && !attachTargetOk(g, id, u, p) && !R.isBlank(g, g.inst[u]) ? Number(m[3]) : 0
 	}))
 }
 export function costOf(g: Game, p: number, id: string, target?: number): number | 'X' {
@@ -5488,6 +5492,72 @@ const spillTargets = (g: Game, p: number) => engaged(g, p).filter((i) => !card(i
 /** Could this ally come into play now? */
 const canEnter = (g: Game, p: number, id: string) => card(id).type === 'Ally' && !allyFull(g, p) && !R.barred(g, 'enterAlly', p) && !(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === card(id).name))
 /** Riders of Rohan. */
+function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
+	const p = job.player
+	const P = g.players[p]
+	const self = job.src != null && g.inst[job.src] ? job.src : null
+	const a = (job.asked ??= {})
+	switch (what) {
+		case 'wiglafPay': {
+			const can = self == null ? [] : attachments(g, self).filter((x) => !x.exhausted).map((x) => x.uid)
+			const got = chooseCards(g, job, `${key}:pay`, can, 1, p, `${job.title}: tap the attachment to exhaust.`)
+			if (!got) return 'wait'
+			for (const u of got) g.inst[u].exhausted = true
+			return 'ok'
+		}
+		case 'wiglaf': {
+			if (self == null) return 'ok'
+			const can = P.hand.filter((id, k) => card(id).type === 'Attachment' && /\bItem\b/.test(card(id).traits ?? '') && !attachTargetOk(g, id, self, p) && !cantPlay(g, p, k, true))
+			if (!can.length) return 'ok'
+			if (!job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'hand', pick: 1, to: 'name', key, rest: 'keep', note: `Tap an Item to attach to ${nameOf(g, self)} for free, or take nothing.` })
+				return 'wait'
+			}
+			const id = (g.picked ?? []).map((x) => can[x])[0]
+			const why = id ? play(g, { t: 'play', player: p, hand: P.hand.indexOf(id), target: self }, p) : null
+			if (why) log(g, why)
+			return 'ok'
+		}
+		case 'rosie': {
+			const can = Object.values(g.inst).filter((i) => i.zone === 'play' && !i.enc && card(i.id).type === 'Hero' && traitsOf(g, i.uid).includes('Hobbit')).map((i) => i.uid)
+			const got = chooseCards(g, job, `${key}:hero`, can, 1, p, `${job.title}: tap a Hobbit hero.`)
+			if (!got) return 'wait'
+			if (self == null || !got.length) return 'ok'
+			const stats = ['will', 'atk', 'def'] as const
+			if (a[key] === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `Which of ${nameOf(g, got[0])}'s attributes?`, player: p, key, options: ['Willpower', 'Attack', 'Defense'], cards: [g.inst[got[0]].id] })
+				return 'wait'
+			}
+			const k = stat(g, self, 'will')
+			g.inst[got[0]].mods.push({ stat: stats[Number(a[key])], n: k, until: 'phase' })
+			log(g, `${nameOf(g, got[0])} gets +${k} ${['willpower', 'attack', 'defense'][Number(a[key])]} until the end of the phase.`)
+			return 'ok'
+		}
+		case 'raven': {
+			const types = ['Ally', 'Attachment', 'Event', 'Side Quest', 'Player Objective']
+			if (a[key] === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'Name a card type.', player: p, key, options: types })
+				return 'wait'
+			}
+			const can = active(g).filter((q) => g.players[q].deck.length)
+			if (!can.length) return 'ok'
+			if (!job.picks[`${key}:who`] && can.length > 1) {
+				g.queue.push({ kind: 'choosePlayer', title: job.title, text: 'Whose top card?', options: can, player: p, key: `${key}:who` })
+				return 'wait'
+			}
+			const q = job.picks[`${key}:who`]?.[0] ?? can[0]
+			const id = g.players[q].deck[0]
+			const named = types[Number(a[key])]
+			const hit = card(id).type === named
+			if (hit) g.players[q].hand.push(g.players[q].deck.shift()!)
+			else fromDeck(g, q, 1)
+			const what = `${card(id).name}: ${hit ? `it is the named type (${named}) and goes to ${pname(g, q)}'s hand` : `not the named type (${named}), so it is discarded`}.`
+			log(g, what)
+			g.queue.push({ kind: 'peek', player: p, title: job.title, cards: [id], mayBottom: false, what })
+			return 'ok'
+		}
+	}
+}
 function rohan(g: Game, what: Extract<Step, { s: 'rohan' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -5887,6 +5957,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (a.phase && a.phase !== g.phase) return `Use it in the ${a.phase} phase.`
 	const by = a.each || a.anyone ? p : i.ctl ?? p
 	if (a.valour && !valiant(g, by)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
+	if (/^Choose a Hobbit hero and an attribute/i.test(a.body) && !Object.values(g.inst).some((x) => x.zone === 'play' && !x.enc && card(x.id).type === 'Hero' && traitsOf(g, x.uid).includes('Hobbit'))) return 'There is no Hobbit hero.'
 	if (/^Choose an enemy not engaged with you\. Engage/i.test(a.body) && !awayFrom(g, by).length) return 'There is no enemy to engage.'
 	if (/^If you have not engaged an enemy this round, exhaust .+ to declare him as an attacker/i.test(a.body)) {
 		if (g.players[by].engagedRound === g.round) return 'You have engaged an enemy this round.'

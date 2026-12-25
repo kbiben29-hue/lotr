@@ -431,6 +431,8 @@ export type Step =
 	| { s: 'tale' }
 	/** Erebor Guard: discard from your deck to play it for less? */
 	| { s: 'offerLess'; id: string }
+	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
+	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' }
 
 export interface Ctx {
@@ -916,10 +918,13 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	// Defenders of Gondor
 	[/^Set your threat to 40\. If this effect raised your threat, draw a card \(draw 4 cards instead if it raised your threat by 10 or more\)\.?$/i, () => [{ s: 'gondor', do: 'pillars' }]],
 	[/^Each player whose threat is 40 or higher readies all characters he controls\.?$/i, () => [{ s: 'ready', to: { r: 'each', f: { type: 'character', threatAtLeast: 40 } } }]],
-	[/^search the top 5 cards of your deck for a Gondor ally and add it to your hand \(any number of Gondor allies instead if your threat is 40 or higher\)\. Shuffle your deck\.?$/i, () => {
+	[/^sear?ch the top 5 cards of your deck for a Gondor ally and add it to your hand \(any number of Gondor allies instead if your threat is 40 or higher\)\. Shuffle your deck\.?$/i, () => {
 		const take = (n: number): Step => ({ s: 'searchDeck', top: 5, n, what: 'Gondor ally', to: 'hand', who: 'you' })
 		return [{ s: 'when', cond: condition('your threat is 40 or higher')!, then: [take(5)], else: [take(1)] }]
 	}],
+	[/^choose a Hobbit hero and an attribute \(.+?\)\. Add .+?'s \[willpower\] to that hero's chosen attribute until the end of the phase\.?/i, () => [{ s: 'ally', do: 'rosie' }]],
+	[/^return Messenger Raven to it'?s owner's hand and name a card type\. Choose a player to look at the top card of (?:his|their) deck\./i, () => [{ s: 'toHand', to: { r: 'self' } }, { s: 'ally', do: 'raven' }]],
+	[/^play an Item attachment on him from your hand for no cost\.?$/i, () => [{ s: 'ally', do: 'wiglaf' }]],
 	// (offered as a Gondor character defends: collect() in engine.ts)
 	[/^Ready a defending Gondor character\. That character gets \+1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'ready', to: { r: 'that' } }, { s: 'mod', to: { r: 'that' }, stat: 'def', n: 1, until: 'phase' }]],
 	[/^that enemy cannot attack you until the end of the round\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'attack' }], until: 'round' }]],
