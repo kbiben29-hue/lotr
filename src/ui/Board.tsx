@@ -35,6 +35,7 @@ import {
 	stageBlocked,
 	staging,
 	stat,
+	canSiftHand,
 	turnOrder,
 	typeOf,
 } from '../engine/engine'
@@ -809,6 +810,33 @@ function Pile({ label, n, back, face, anchor, onClick }: { label: string; n: num
 
 // ───────────────────────────── prompts ─────────────────────────────
 
+/** Keep or mulligan. With Galdor of the Havens, tap cards to discard and redraw them instead (hold one to read it). */
+function StartingHand({ g, player, who, look, dispatch }: { g: Game; player: number; who: ReactNode; look: (id: string) => void; dispatch: Dispatch }) {
+	const [out, setOut] = useState<number[]>([])
+	const sift = canSiftHand(g, player)
+	const keep = (mulligan: boolean) => dispatch({ t: 'keep', player, mulligan, discard: out.length ? out : undefined })
+	return (
+		<div className="panel prompt">
+			<h3>{who}Your starting hand</h3>
+			<p className="sub">
+				Keep it, or shuffle it back and draw 6 new cards (once).
+				{sift && ' Galdor: or tap the cards to discard, then draw that many.'}
+			</p>
+			<div className="hand mini">
+				{g.players[player].hand.map((id, k) => (
+					<HandCard key={k} id={id} selected={out.includes(k)} onClick={() => (sift ? setOut((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k])) : look(id))} />
+				))}
+			</div>
+			<div className="btns">
+				<button className="primary" onClick={() => keep(false)}>
+					{out.length ? `Discard ${out.length} and draw ${out.length}` : 'Keep'}
+				</button>
+				{!out.length && <button onClick={() => keep(true)}>Mulligan</button>}
+			</div>
+		</div>
+	)
+}
+
 function PromptPanel({
 	g,
 	head,
@@ -860,26 +888,8 @@ function PromptPanel({
 			</div>
 		)
 	switch (head.kind) {
-		case 'mulligan': {
-			const P = g.players[head.player]
-			return (
-				<div className="panel prompt">
-					<h3>{who}Your starting hand</h3>
-					<p className="sub">Keep it, or shuffle it back and draw 6 new cards (once).</p>
-					<div className="hand mini">
-						{P.hand.map((id, k) => (
-							<HandCard key={k} id={id} onClick={() => look(id)} />
-						))}
-					</div>
-					<div className="btns">
-						<button className="primary" onClick={() => dispatch({ t: 'keep', player: head.player, mulligan: false })}>
-							Keep
-						</button>
-						<button onClick={() => dispatch({ t: 'keep', player: head.player, mulligan: true })}>Mulligan</button>
-					</div>
-				</div>
-			)
-		}
+		case 'mulligan':
+			return <StartingHand key={head.player} g={g} player={head.player} who={who} look={look} dispatch={dispatch} />
 		case 'commit': {
 			const will = commitSel.reduce((s, u) => s + stat(g, u, 'will'), 0)
 			const { will: already, threat } = questTotals(g)

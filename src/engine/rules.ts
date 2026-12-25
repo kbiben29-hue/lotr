@@ -222,6 +222,8 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 			switch (x.c) {
 				case 'noActive':
 					return g.active == null
+				case 'activeAtt':
+					return Object.values(g.inst).some((i) => i.zone === 'attached' && i.attachedTo === g.active && g.active != null)
 				case 'idle':
 					return g.players.some((p, k) => !p.out && !Object.values(g.inst).some((i) => i.zone === 'engaged' && i.ctl === k))
 				case 'sieged':

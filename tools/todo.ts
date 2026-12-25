@@ -99,6 +99,11 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/\(\+2 \[attack\] instead if attacking an enemy in the staging area\)/i, () => true],
 	[/^while paying for .+, each \w+ hero you control is considered to have an? \[\w+\] icon\.?$/i, () => true],
 	// Hirluin the Fair: payers()
+	// Folco Boffin, Mirlonde: threatDiscount(); Kahliel: payers(); Halbarad: the encounter phase; Galdor: the 'keep' intent
+	[/gets -1 threat cost for each \w+ hero you control|with a printed \[\w+\] resource icon gets -1 threat cost/i, () => true],
+	[/^you may use resources from .+ resource pool to pay for Harad ally/i, () => true],
+	[/^you may optionally engage 1 additional enemy during the encounter phase/i, () => true],
+	[/instead of taking a mulligan, you may discard any number of cards/i, () => true],
 	[/^you may use resources from .+ resource pool to pay for Outlands ally cards of any sphere\.?$/i, () => true],
 	// Glorfindel (Tactics): stat()
 	[/^.+ gets \+\d+ \[attack\] while attacking (alone|a unique enemy)\.?$/i, () => true],

@@ -604,6 +604,7 @@ export function newGame(s: GameSetup): Game {
 			P.threat += n(card(id).cost)
 			if (s.mode === 'easy') g.inst[uid].res += 1
 		}
+		P.threat -= threatDiscount(P.heroes)
 		for (let k = 0; k < 6 && P.deck.length; k++) P.hand.push(P.deck.shift()!)
 		log(g, `${P.name} (${P.deckName}): starting threat ${P.threat}.`)
 	})
@@ -659,6 +660,21 @@ export function newGame(s: GameSetup): Game {
 	g.queue = g.players.map((_, p) => ({ kind: 'mulligan', player: p }) as Prompt)
 	return g
 }
+
+/** Folco Boffin ("for each Hobbit hero you control") and Mirlonde ("each hero with a printed [lore] icon gets -1 threat cost"). */
+function threatDiscount(ids: string[]): number {
+	let k = 0
+	for (const id of ids) {
+		const t = plain(card(id).text)
+		const trait = /gets -1 threat cost for each (\w+) hero you control/i.exec(t)?.[1]
+		if (trait) k += ids.filter((h) => (card(h).traits ?? '').split('.').some((x) => x.trim() === trait)).length
+		const icon = /Each hero you control with a printed \[(\w+)\] resource icon gets -1 threat cost/i.exec(t)?.[1]
+		if (icon) k += ids.filter((h) => card(h).sphere?.toLowerCase() === icon.toLowerCase()).length
+	}
+	return k
+}
+/** Galdor of the Havens: discard any of the setup hand instead of a mulligan. */
+export const canSiftHand = (g: Game, p: number) => heroes(g, p).some((h) => !R.isBlank(g, h) && /instead of taking a mulligan, you may discard any number of cards/i.test(plain(sideDef(g, h.uid).text)))
 
 /** Journey to the Cross-roads: the facedown cards under The Cross-roads (from the top) and under The Black Gate. */
 const CROSSROADS = 'Under The Cross-roads'
@@ -4338,7 +4354,9 @@ function phaseBody(g: Game, p: Phase) {
 				const en = R.barred(g, 'optEngageAny', q) ? [] : staging(g).filter((i) => isEnemyType(typeOf(g, i.uid)) && !R.forbidden(g, 'optEngage', i.uid) && canEngage(g, i.uid))
 				// Southward Road: "each player may optionally engage an additional enemy during the encounter phase"
 				const twice = actives(g).some((u) => /each player may optionally engage an additional enemy during the encounter phase/i.test(plain(sideDef(g, u).text)))
-				for (let t = Math.min(twice ? 2 : 1, en.length); t > 0; t--) g.queue.push({ kind: 'optEngage', player: q, options: en.map((i) => i.uid) })
+				// Halbarad: "You may optionally engage 1 additional enemy during the encounter phase."
+				const own = heroes(g, q).filter((h) => !R.isBlank(g, h) && /You may optionally engage 1 additional enemy during the encounter phase/i.test(plain(sideDef(g, h.uid).text))).length
+				for (let t = Math.min((twice ? 2 : 1) + own, en.length); t > 0; t--) g.queue.push({ kind: 'optEngage', player: q, options: en.map((i) => i.uid) })
 			}
 			g.jobs.push(sys({ k: 'engageChecks' }))
 			return
@@ -4804,12 +4822,17 @@ export function payers(g: Game, p: number, id: string): number[] {
 	const lends = (uid: number) => !!lent && lent[2].toLowerCase() === sp.toLowerCase() && traitsOf(g, uid).includes(lent[1])
 	// Hirluin the Fair
 	const outlands = (uid: number) => card(id).type === 'Ally' && mine.includes('Outlands') && /resource pool to pay for Outlands ally cards of any sphere/i.test(plain(sideDef(g, uid).text)) && !R.isBlank(g, g.inst[uid])
+	// Kahliel: Harad allies
+	const harad = (uid: number) => {
+		const t = /resource pool to pay for (Harad) ally cards of any sphere/i.exec(plain(sideDef(g, uid).text))?.[1]
+		return !!t && card(id).type === 'Ally' && mine.includes(t) && !R.isBlank(g, g.inst[uid])
+	}
 	// Saruman, Radagast, Bard son of Brand: "While playing a Creature ally, Radagast gains the printed [...] icons."
 	const playing = (uid: number) => {
 		const m = /While playing an? (?:(\w+) )?(event|attachment|ally)( with the printed doomed keyword)?, .+? (?:gains|is considered to have) the printed (.+?) icons/i.exec(plain(sideDef(g, uid).text))
 		return !!m && card(id).type.toLowerCase() === m[2].toLowerCase() && (!m[1] || mine.includes(m[1])) && (!m[3] || keywordsIn(card(id).kw, card(id).text).some((k) => /^doomed/i.test(k))) && m[4].toLowerCase().includes(`[${sp.toLowerCase()}]`) && !R.isBlank(g, g.inst[uid])
 	}
-	return hs.filter((h) => playing(h.uid) || sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || lends(h.uid)).map((h) => h.uid)
+	return hs.filter((h) => playing(h.uid) || sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || harad(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
@@ -5227,14 +5250,19 @@ function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: strin
 			return 'ok'
 		}
 		case 'nurn': {
-			const got = refs(g, { r: 'choose', f: { type: 'location', zone: 'staging' }, n: 1 }, job, key, 'lower its threat')
+			// Argalad is the same with his [attack], an enemy, and 1 damage
+			const foe = s.stat === 'atk'
+			const got = refs(g, { r: 'choose', f: { type: foe ? 'enemy' : 'location', zone: 'staging' }, n: 1 }, job, key, 'lower its threat')
 			if (!got) return 'wait'
-			const k = self != null ? Math.max(0, stat(g, self, 'will')) : 0
+			const k = self != null ? Math.max(0, stat(g, self, s.stat ?? 'will')) : 0
 			for (const u of got) {
 				const before = stat(g, u, 'threat')
 				g.inst[u].mods.push({ stat: 'threat', n: -k, until: 'phase' })
 				log(g, `${nameOf(g, u)} gets -${k} threat until the end of the phase.`)
-				if (before > 0 && stat(g, u, 'threat') <= 0) addProgress(g, u, 1)
+				if (before > 0 && stat(g, u, 'threat') <= 0) {
+					if (foe) dealDamage(g, u, 1, job.title, self != null ? [self] : [])
+					else addProgress(g, u, 1)
+				}
 			}
 			return 'ok'
 		}
@@ -5796,6 +5824,14 @@ function step(g: Game, it: Intent): string | null {
 		case 'keep': {
 			if (h?.kind !== 'mulligan' || h.player !== it.player) return 'Not now.'
 			const P = g.players[it.player]
+			if (it.discard?.length) {
+				const out = new Set(it.discard)
+				if (it.mulligan || !canSiftHand(g, it.player) || [...out].some((k) => !(k in P.hand))) return 'Not now.'
+				P.discard.push(...P.hand.filter((_, k) => out.has(k)))
+				P.hand = P.hand.filter((_, k) => !out.has(k))
+				for (let k = 0; k < out.size && P.deck.length; k++) P.hand.push(P.deck.shift()!)
+				log(g, `${P.name} discards ${out.size} and draws as many (Galdor of the Havens).`)
+			}
 			if (it.mulligan) {
 				P.deck = shuffle([...P.deck, ...P.hand], g.rng)
 				P.hand = []

@@ -112,6 +112,8 @@ export type Cond =
 	| { c: 'fort'; who: 'you' | 'any' | 'defending' }
 	| { c: 'kw'; t: Target; kw: string }
 	| { c: 'noActive' }
+	/** "the active location has an attachment on it" (Haldan). */
+	| { c: 'activeAtt' }
 	/** What is being attacked. */
 	| { c: 'foe'; f: Filter }
 	/** A player isn't engaged with any enemy. */
@@ -324,6 +326,7 @@ export function condition(s0: string): C[] | null {
 		const f = filter(foe[1])
 		return f && [{ x: { c: 'count', of: { o: 'cards', f: { ...f, zone: 'engaged' } }, op: '>=', n: 1 } }]
 	}
+	if (/^the active location has an attachment on it$/i.test(s)) return [{ x: { c: 'activeAtt' } }]
 	if (/^any player is not engaged with an enemy$/i.test(s)) return [{ x: { c: 'idle' } }]
 	if (/^the encounter deck did not place at least 1 progress on this stage as the result of questing$/i.test(s)) return [{ x: { c: 'sieged' }, not: true }]
 	const ft = /^(a player has|you have|you|the defending player has) failed a Fortitude test (?:this|~) round$/i.exec(s)

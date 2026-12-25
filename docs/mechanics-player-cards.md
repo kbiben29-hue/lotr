@@ -23,3 +23,9 @@
 - Saruman: `raiseThreat()` turns a player card's reduction into 1. Bard the Bowman: the `playerHit` step, on an enemy engaged with another player.
 - Grimbeorn waits for the attack to finish (`stood` event), then `quickStrike` with `back` / `defLess`.
 - Brand: `played.bare` (attachment on a character that had none), `destroyed.foeOf`, `readyOf`. Bard son of Brand: `leaves.had` → `recover` (from discard to hand).
+
+## Other heroes A-K
+
+- Folco Boffin / Mirlonde: `threatDiscount()` lowers the starting threat in `newGame()`.
+- Galdor of the Havens: the `keep` intent takes `discard` (hand indexes); `StartingHand` in Board.tsx.
+- Halbarad: extra `optEngage` prompt. Kahliel: `payers()`. Haldan: the `activeAtt` condition. Argalad: the `nurn` hero step with `stat: 'atk'`.

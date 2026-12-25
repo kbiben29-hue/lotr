@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**69 of 276 jobs done. 1952 of 5229 cards (37%) need nothing more.**
+**70 of 276 jobs done. 1961 of 5229 cards (38%) need nothing more.**
 
 For Claude, each time:
 
@@ -101,7 +101,7 @@ The ready-made decks, so a game out of the box works best first.
 - [x] **D-defenders_of_gondor** ~~Starter deck: Defenders of Gondor~~
 - [x] **D-riders_of_rohan** ~~Starter deck: Riders of Rohan~~
 
-## 5. Heroes (7/9)
+## 5. Heroes (8/9)
 
 Best known first.
 
@@ -112,8 +112,8 @@ Best known first.
 - [x] **H-5** ~~Faramir, Denethor, Imrahil, Beregond and Gondor~~
 - [x] **H-6** ~~Thorin, Balin, Dáin and the Dwarves~~
 - [x] **H-7** ~~Beorn, Treebeard, Tom Bombadil, Bard, Saruman, Radagast, Sméagol, Gwaihir~~
-- [ ] **H-other-a-k** Every other hero A-K · 9
-- [ ] **H-other-l-z** Every other hero L-Z · 7
+- [x] **H-other-a-k** ~~Every other hero A-K~~
+- [ ] **H-other-l-z** Every other hero L-Z · 6
 
 ## 6. Allies, attachments and events (0/28)
 
@@ -231,7 +231,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_city_of_ulfast** The City of Ulfast (A Shadow in the East & The Vengeance of Mordor) · 10
 - [ ] **Q-challenge_of_the_wainriders** Challenge of the Wainriders (A Shadow in the East & The Vengeance of Mordor) · 39
 - [ ] **Q-under_the_ash_mountains** Under the Ash Mountains (A Shadow in the East & The Vengeance of Mordor) · 20
-- [ ] **Q-the_land_of_sorrow** The Land of Sorrow (A Shadow in the East & The Vengeance of Mordor) · 31
+- [ ] **Q-the_land_of_sorrow** The Land of Sorrow (A Shadow in the East & The Vengeance of Mordor) · 30
 - [ ] **Q-the_fortress_of_nurn** The Fortress of Nurn (A Shadow in the East & The Vengeance of Mordor) · 37
 - [ ] **Q-the_oath** The Oath (Two-Player Limited Edition Starter) · 10
 - [ ] **Q-the_caves_of_nibindum** The Caves of Nibin-Dûm (Two-Player Limited Edition Starter) · 16
@@ -304,7 +304,7 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 - [ ] **A-lore** ALeP Lore allies, attachments and events · 54
 - [ ] **A-neutral** ALeP Neutral allies, attachments and events · 51
 - [ ] **A-rest** ALeP player side quests and the rest · 2
-- [ ] **A-contracts** ALeP contracts · 145
+- [ ] **A-contracts** ALeP contracts · 144
 - [ ] **Q-alep_ambush_at_erelas** Ambush at Erelas (ALeP - Children of Eorl & Oaths of the Rohirrim) · 36
 - [ ] **Q-alep_the_battle_for_the_beacon** The Battle for the Beacon (ALeP - Children of Eorl & Oaths of the Rohirrim) · 28
 - [ ] **Q-alep_the_horse_lords_ire** The Horse Lord’s Ire (ALeP - Children of Eorl & Oaths of the Rohirrim) · 39

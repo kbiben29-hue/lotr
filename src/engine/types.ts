@@ -365,7 +365,7 @@ export interface Game {
 }
 
 export type Intent =
-	| { t: 'keep'; player: number; mulligan: boolean }
+	| { t: 'keep'; player: number; mulligan: boolean; discard?: number[] }
 	| { t: 'play'; player: number; hand: number; target?: number | null }
 	| { t: 'ability'; player: number; uid: number; line: number }
 	| { t: 'commit'; player: number; uids: number[] }

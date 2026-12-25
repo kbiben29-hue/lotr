@@ -680,6 +680,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^each player (?:may )?draws? (\w+) cards?$/i, (m) => ({ s: 'draw', who: 'each', n: num(m[1]) ?? 1 })],
 	[/^the first player (?:may )?draws? (\w+) cards?$/i, (m) => ({ s: 'draw', who: 'first', n: num(m[1]) ?? 1 })],
 	[/^choose a player\.? that player draws (\w+) cards?$/i, (m) => ({ s: 'draw', who: 'choose', n: num(m[1]) ?? 1 })],
+	[/^choose a player to draw (\w+) cards?$/i, (m) => ({ s: 'draw', who: 'choose', n: num(m[1]) ?? 1 })],
 	[/^that player draws (\w+) cards?$/i, (m) => ({ s: 'draw', who: 'choose', n: num(m[1]) ?? 1 })],
 	[/^each player discards all event cards in his hand$/i, () => ({ s: 'discardEvents', who: 'each' })],
 	[/^discard (\w+) random cards? from your hand$/i, (m, c) => ({ s: 'discardRandom', who: c.shadow ? 'defending' : 'you', n: num(m[1]) ?? 1 })],
@@ -885,6 +886,7 @@ const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^choose a location in the staging area\. Until the end of the phase, that location gets -X \[threat\], where X is .+?'s \[willpower\]\. If this effect reduces the location's \[threat\] to 0, place 1 progress on it\./i, () => [{ s: 'hero', do: 'nurn' }]],
+	[/^choose an enemy in the staging area\. Until the end of the phase, that enemy gets -X \[threat\], where X is .+?'s \[attack\]\. If this effect reduces the enemy's \[threat\] to 0, deal 1 damage to it\./i, () => [{ s: 'hero', do: 'nurn', stat: 'atk' }]],
 	[/^put it into play under your control\.?$/i, () => [{ s: 'decked', do: 'play' }]],
 	[/^add 2 resources to the resource pool of a hero you control\.?$/i, () => [{ s: 'decked', do: 'cache' }]],
 	[/^place that card on the bottom of your deck\.?$/i, () => [{ s: 'decked', do: 'pipe' }]],
