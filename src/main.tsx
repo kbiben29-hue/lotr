@@ -1,6 +1,7 @@
 import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { installSwipeBack } from './ui/swipe'
 import './ui/styles.css'
 
 /** Shows what went wrong instead of a blank page. */
@@ -34,6 +35,8 @@ class Catch extends Component<{ children: ReactNode }, { err: Error | null }> {
 		)
 	}
 }
+
+installSwipeBack()
 
 createRoot(document.getElementById('root')!).render(
 	<StrictMode>

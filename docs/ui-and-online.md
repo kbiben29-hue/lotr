@@ -9,6 +9,8 @@
   RingsDB import / browse / file upload, play style), `Online.tsx` (“Play with a friend” screen, lobby, join screen), `Invite.tsx` (QR code and invite link,
   in the lobby and the ☰ menu),
   `Card.tsx`, `motion.ts`, `look.ts`, `styles.css`. `src/store.ts`: saved games (with `style`, `online`) and decks.
+- `src/ui/swipe.ts` — swipe right, or the phone's own back swipe, closes the top window. It works on any `.drawer` / `.peek`
+  whose backdrop closes it on click; a new full-size window should be one of those.
 - `src/net/` — online play like Afterlife: `transport.ts` (PeerJS from a CDN; `?net=local` = BroadcastChannel
   between tabs for testing), `online.ts` (messages; host is the referee and sends the whole Game after every
   move; `intentPlayer()` decides whose move an intent is; card tools are for anyone). Host = seat 0, guest = seat 1.
