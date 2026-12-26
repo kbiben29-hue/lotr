@@ -40,3 +40,7 @@
 - `damaged` has `attack: true` for attack damage only (Dwarven Shield).
 - “If / after this attack …” on a player’s own attack waits in `g.later` and runs in `playerHit` (Guthwinë, Haradrim Spear).
 - `heir` / `dropShadow` steps: Heir of Valandil, Armored Destrier.
+
+## Leadership events A-K (`leadership-events.test.ts`)
+
+`lead` steps (Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward). Ever Onward: when someone holds it, the failed-quest threat waits in the `failThreat` job so it is played first.

@@ -1641,6 +1641,31 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			return 'ok'
 		}
+		case 'lead': {
+			const p = job.player
+			const then = (...steps: Step[]) => job.steps.splice(job.i + 1, 0, ...steps)
+			const foes = engaged(g, p).length
+			if (s.do === 'kin') {
+				const tired = Object.values(g.inst).filter((i) => (i.zone === 'play' || i.zone === 'attached') && i.ctl === p && i.exhausted && isCharacter(g, i.uid) && /\bD[uú]nedain\b/.test(traitsOf(g, i.uid).join(' '))).map((i) => i.uid)
+				const us = foes ? chooseCards(g, job, key, tired, foes, p, `${job.title}: ready up to ${foes} Dúnedain.`, true) : []
+				if (!us) return 'wait'
+				job.that = us
+				if (us.length) then({ s: 'ready', to: { r: 'that' } })
+			} else if (s.do === 'knowledge') {
+				const us = chooseCards(g, job, key, heroes(g, p).map((h) => h.uid), 1, p, `${job.title}: choose who gets ${foes} resource${foes === 1 ? '' : 's'}.`)
+				if (!us) return 'wait'
+				job.that = us
+				if (us.length && foes) then({ s: 'token', what: 'res', to: { r: 'that' }, n: foes })
+			} else if (s.do === 'follow') {
+				// a token that can't be lost stays where it is
+				if (!g.keepFirst && g.first !== p) {
+					g.first = p
+					log(g, `${pname(g, p)} takes the first player token.`)
+				}
+				then({ s: 'draw', who: 'you', n: 1 })
+			} else (g.spared ??= []).push(job.who ?? p)
+			return 'ok'
+		}
 		case 'heir': {
 			const P = g.players[job.player]
 			P.heir = { at: phaseKey(g), n: (P.heir?.at === phaseKey(g) ? P.heir.n : 0) + engaged(g, job.player).length }
@@ -4632,13 +4657,21 @@ function sysJob(g: Game, k: SysJob) {
 				log(g, '✖ The players quest unsuccessfully.')
 				const city = isAssault(g) ? minasTirith(g) : undefined
 				if (city) dealDamage(g, city.uid, -result, 'Assault')
-				else if (!isAssault(g)) for (const q of active(g)) raiseThreat(g, q, -result, 'failed quest')
+				else if (!isAssault(g)) {
+					// Ever Onward is played before the threat goes up
+					if (active(g).some((q) => g.players[q].hand.some((x) => /That player does not raise his threat/i.test(card(x).text ?? '')))) after.push(sys({ k: 'failThreat', n: -result }))
+					else for (const q of active(g)) raiseThreat(g, q, -result, 'failed quest')
+				}
 			} else log(g, 'No progress and no threat.')
 			after.push(...collect(g, { k: 'questDone' }))
 			for (const i of Object.values(g.inst)) i.committed = false
 			g.jobs.push(...after, sys({ k: 'phase', to: 'travel' }))
 			return
 		}
+		case 'failThreat':
+			for (const q of active(g)) if (!g.spared?.includes(q)) raiseThreat(g, q, k.n, 'failed quest')
+			delete g.spared
+			return
 		case 'engageChecks': {
 			for (const i of staging(g)) if (isEnemy(g, i.uid) && R.selfEff(g, i.uid, 'engageFirst') && canEngage(g, i.uid)) engage(g, i.uid, g.first)
 			let guard = 0
@@ -5158,7 +5191,11 @@ const isRestricted = (id: string) => keywordsIn(card(id).kw, card(id).text).incl
 export function eventAbility(id: string): Ability | undefined {
 	const list = abilities(card(id).text)
 	// (Hidden Cache has both: played from hand, it's the Action)
-	return list.find((a) => a.kind === 'action') ?? list.find((a) => a.kind === 'response')
+	const found = list.find((a) => a.kind === 'action') ?? list.find((a) => a.kind === 'response')
+	if (found) return found
+	// Descendants of Kings is printed without the "Action:"
+	const body = plain(card(id).text)
+	return /^Ready up to X D[uú]nedain/i.test(body) ? { kind: 'action', body, raw: body } : undefined
 }
 /** Events that need to know which character: only from the offer. */
 const offeredOnly = (id: string) => /attached to that hero|Ready a defending \w+ character/i.test(plain(card(id).text))
@@ -5190,7 +5227,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 	if (g.players[p].noPlay === `${g.round}:${g.phase}`) return 'You can’t play cards this phase.'
 	if (c.type === 'Event' && R.barred(g, 'events', p)) return 'Events can’t be played right now.'
 	for (const s of sentences(plain(c.text))) {
-		const w = /^play only/i.test(s) ? readPlayIf(s) : null
+		const w = /^(play only|you can only play)/i.test(s) ? readPlayIf(s) : null
 		if (w && 'onceRound' in w && (g.players[p].played ?? []).some((x) => card(x).name === c.name)) return `Only one ${c.name} each round.`
 		if (w && 'when' in w && g.phase !== w.when && !(w.when === 'quest' && g.phase === 'staging')) return `Play it in the ${w.when} phase.`
 		if (w && 'has' in w) {

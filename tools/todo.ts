@@ -93,6 +93,8 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Descendants of Kings: eventAbility()
+	[/^ready up to x d[uú]nedain characters you control\.$/i, () => true],
 	// Redwater Sentry: cheaperOn()
 	[/^reduce the cost to play \w+ attachments on .+ by \d+\.?$/i, () => true],
 	// Aragorn (Blood in the Isen): hasIcon()
@@ -305,7 +307,7 @@ function sideProblems(c: CardDef, s: Side, side: 'A' | 'B'): Problem[] {
 	const ctx = { name: s.name, players: 2, player: c.back === 'player', x: definesX(s) }
 	const self = (t: string) => t.split(s.name).join('~')
 	for (const k of keywordsIn(s.kw, s.text)) if (!LIVE_KEYWORDS.test(k)) add('keyword', 'keyword', k)
-	const live = (t: string) => !!readConstant(t, s.name) || (/^attach/i.test(t) && s.type === 'Attachment' && c.back === 'player' && !!readAttach(t)) || (/^play only/i.test(t) && !!readPlayIf(t)) || LIVE_TEXT.some(([re, ok]) => re.test(self(t).trim()) && ok(c, s))
+	const live = (t: string) => !!readConstant(t, s.name) || (/^attach/i.test(t) && s.type === 'Attachment' && c.back === 'player' && !!readAttach(t)) || (/^(play only|you can only play)/i.test(t) && !!readPlayIf(t)) || LIVE_TEXT.some(([re, ok]) => re.test(self(t).trim()) && ok(c, s))
 	const constant = (t: string) => {
 		const u = self(t).trim()
 		// keywords that come after other text ("Attach to a hero. Restricted.")

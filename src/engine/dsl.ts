@@ -171,6 +171,8 @@ export type Step =
 	| { s: 'tome' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
+	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
+	| { s: 'lead'; do: 'kin' | 'knowledge' | 'follow' | 'spare' }
 	| { s: 'pick'; to: Ref }
 	| { s: 'spend'; n: number }
 	| { s: 'undef'; yes: Step[]; no: Step[] }
@@ -615,6 +617,9 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 
 const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][] = [
 	[/^(?:Then, )?discard a shadow card from another enemy engaged with the defending player\.?$/i, () => [{ s: 'dropShadow' }]],
+	// Ever Onward, Fresh Tracks
+	[/^That player does not raise his threat\.?$/i, () => [{ s: 'lead', do: 'spare' }]],
+	[/^Players ignore that enemy while making engagement checks this round\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'check' }], until: 'round' }]],
 	[/^reduce the cost of the next D[uú]nedain ally you play this phase by 1 for each enemy engaged with you\.?$/i, () => [{ s: 'heir' }]],
 	// Guthwinë
 	[/^return a Rohan ally from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Rohan' }, to: 'hand' }]],
@@ -917,6 +922,12 @@ const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^choose a location in the staging area\. Until the end of the phase, that location gets -X \[threat\], where X is .+?'s \[willpower\]\. If this effect reduces the location's \[threat\] to 0, place 1 progress on it\./i, () => [{ s: 'hero', do: 'nurn' }]],
 	[/^choose an enemy in the staging area\. Until the end of the phase, that enemy gets -X \[threat\], where X is .+?'s \[attack\]\. If this effect reduces the enemy's \[threat\] to 0, deal 1 damage to it\./i, () => [{ s: 'hero', do: 'nurn', stat: 'atk' }]],
+	// Leadership events A-K
+	[/^Ready up to X D[uú]nedain characters you control\. X is the number of enemies engaged with you\.?$/i, () => [{ s: 'lead', do: 'kin' }]],
+	[/^Ready up to X D[uú]nedain characters you control, where X is the number of enemies engaged with you\.?$/i, () => [{ s: 'lead', do: 'kin' }]],
+	[/^Choose a hero you control\. Add 1 resource to its resource pool for each enemy engaged with you\. You can only play 1 .+? each round\.?$/i, () => [{ s: 'lead', do: 'knowledge' }]],
+	[/^Take control of the first player token and draw 1 card\.?$/i, () => [{ s: 'lead', do: 'follow' }]],
+	[/^Each player may put one ally card into play from his hand\. At the end of the phase, shuffle each of those allies that are still in play into their owners' decks\.?$/i, () => [{ s: 'perPlayer', who: 'each', steps: [{ s: 'if', cond: '__may:put one ally card into play from your hand', then: [{ s: 'putFromHand', f: { type: 'ally' } }, { s: 'hero', do: 'sendBack' }] }] }]],
 	// Leadership attachments L-Z
 	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],

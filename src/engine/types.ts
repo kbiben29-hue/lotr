@@ -199,6 +199,8 @@ export type SysJob =
 	| { k: 'questResolve'; done?: boolean }
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
+	/** Threat for questing unsuccessfully, after the responses to it. */
+	| { k: 'failThreat'; n: number }
 	| { k: 'combat' }
 	| { k: 'enemyAttack'; enemy: number; player: number; noShadow?: boolean; /** Even if it's engaged with someone else. */ any?: boolean }
 	| { k: 'afterAttack'; enemy: number; base: Partial<Record<Tally, number>> }
@@ -345,6 +347,8 @@ export interface Game {
 	noTrigger?: number
 	/** The first player token stays where it is for the rest of the game. */
 	keepFirst?: boolean
+	/** Players who don't raise their threat from this failed quest (Ever Onward). */
+	spared?: number[]
 	/** Stage of the current quest (number).  */
 	stage: number
 	/** Flight to the Ford: the Ring-bearer's life (An Evil Wound). */
