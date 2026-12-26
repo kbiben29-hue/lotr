@@ -33,3 +33,10 @@
 ## Leadership allies L-Z (`leadership-allies.test.ts`)
 
 `ally` steps (`allyStep()` in engine.ts): Rosie Cotton, Messenger Raven, Wiglaf (free Item, and `wiglafPay` as his cost). Warden of the Havens: condition `topDiscard`. Redwater Sentry: `cheaperOn()`.
+
+## Leadership attachments A-K
+
+- `attached` event (“After X is attached to a hero”, Dúnedain Remedy): fired when played and when moved; `that` = the new host.
+- `damaged` has `attack: true` for attack damage only (Dwarven Shield).
+- “If / after this attack …” on a player’s own attack waits in `g.later` and runs in `playerHit` (Guthwinë, Haradrim Spear).
+- `heir` / `dropShadow` steps: Heir of Valandil, Armored Destrier.

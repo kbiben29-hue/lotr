@@ -434,7 +434,7 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 	tally(g, 'damage', k)
 	log(g, `${nameOf(g, uid)} takes ${k} damage${why ? ` (${why})` : ''}.`)
 	if (by.length && isCharacter(g, uid)) g.struck?.push(uid)
-	fire(g, { k: 'damaged', uid, by, undefended, was: i.damage - k, now: i.damage, ...(isLocation(g, uid) && i.damage >= (questPoints(g, uid) ?? Infinity) ? { full: true } : {}) })
+	fire(g, { k: 'damaged', uid, by, undefended, ...(/^(undefended )?attack/.test(why) ? { attack: true } : {}), was: i.damage - k, now: i.damage, ...(isLocation(g, uid) && i.damage >= (questPoints(g, uid) ?? Infinity) ? { full: true } : {}) })
 }
 /** Great Cave-troll: "For each point of excess combat damage dealt by … remove 1 progress from the current quest." */
 function trample(g: Game, enemy: number, uid: number) {
@@ -1344,9 +1344,11 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				if (g.active === here) g.active = null
 			}
 			tally(g, 'attach')
+			const from = g.inst[uid].attachedTo
 			g.inst[uid].attachedTo = us[0]
 			g.inst[uid].ctl = g.inst[us[0]].ctl
 			log(g, `${card(job.srcId).name} is attached to ${nameOf(g, us[0])}.`)
+			if (from !== us[0]) fire(g, { k: 'attached', uid, host: us[0] })
 			return 'ok'
 		}
 		case 'ownLocation': {
@@ -1618,6 +1620,24 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'shadowAgain':
 			return 'ok'
+		case 'dropShadow': {
+			const p = g.combat?.player ?? job.player
+			const foes = engaged(g, p).filter((e) => e.uid !== job.attack && e.shadows.length).map((e) => e.uid)
+			if (!foes.length) return 'ok'
+			const to = chooseCards(g, job, key, foes, 1, job.player, `${job.title}: discard a shadow card from which enemy?`)
+			if (!to) return 'wait'
+			if (to.length) {
+				g.encDiscard.push(...g.inst[to[0]].shadows.splice(-1))
+				log(g, `A shadow card is discarded from ${nameOf(g, to[0])}.`)
+			}
+			return 'ok'
+		}
+		case 'heir': {
+			const P = g.players[job.player]
+			P.heir = { at: phaseKey(g), n: (P.heir?.at === phaseKey(g) ? P.heir.n : 0) + engaged(g, job.player).length }
+			log(g, `The next Dúnedain ally ${P.name} plays this phase costs ${P.heir.n} less.`)
+			return 'ok'
+		}
 		case 'claim': {
 			const opts = Object.keys(g.inst).map(Number).filter((u) => job.srcId && !attachTargetOk(g, job.srcId, u, job.player))
 			const us = chooseCards(g, job, key, opts, 1, job.player, `${job.title} is free: choose who gets it.`)
@@ -2054,10 +2074,12 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					return 'ok'
 				}
 			}
+			const from = g.inst[uid].attachedTo
 			g.inst[uid].zone = 'attached'
 			g.inst[uid].attachedTo = us[0]
 			g.inst[uid].ctl = g.inst[us[0]].ctl
 			log(g, `${nameOf(g, uid)} is attached to ${nameOf(g, us[0])}.`)
+			if (from !== us[0]) fire(g, { k: 'attached', uid, host: us[0] })
 			return 'ok'
 		}
 		case 'zero': {
@@ -3532,7 +3554,8 @@ function collect(g: Game, ev: Ev): Job[] {
 	}
 	const L = look(g)
 	const uid = 'uid' in ev ? ev.uid : undefined
-	const that = uid != null && ev.k !== 'time' ? [uid] : []
+	// "that hero" is the one it was attached to
+	const that = ev.k === 'attached' ? [ev.host] : uid != null && ev.k !== 'time' ? [uid] : []
 	for (const i of Object.values(g.inst)) {
 		// a face-down or set-aside side does nothing; quest cards count once flipped
 		const d = sideDef(g, i.uid)
@@ -4744,6 +4767,14 @@ function sysJob(g: Game, k: SysJob) {
 			dealDamage(g, k.enemy, Math.max(0, atk - def), 'attack', who)
 			g.fight = undefined
 			checkDeaths(g, who)
+			// "If this attack destroys an enemy, …", "After this attack resolves, …" (Guthwinë, Haradrim Spear)
+			const mine = (g.later ?? []).filter((l) => l.enemy === k.enemy)
+			if (mine.length) {
+				g.later = g.later!.filter((l) => l.enemy !== k.enemy)
+				const e = g.inst[k.enemy]
+				const died = !e || (e.zone !== 'engaged' && e.zone !== 'staging') || e.damage >= stat(g, k.enemy, 'hp')
+				after.push(...mine.filter((l) => !l.kill || (l.kill === 'enemy' ? died : l.kill === 'nodamage' ? atk <= def : l.kill === 'damage' && atk > def)).map((l) => l.job))
+			}
 			if (excess && g.inst[who[0]]) after.push(...collect(g, { k: 'alone', uid: who[0], excess, player: k.player }))
 			g.jobs.unshift(...after)
 			for (const u of who) if (g.inst[u]?.spent) removeInst(g, u, 'discard')
@@ -4967,9 +4998,12 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	if (typeof c !== 'number') return c === 'X' ? 'X' : 0
 	const full = Math.max(0, c + R.costChange(g, p, id) - cheaperOn(g, p, id, target))
 	const less = g.players[p].cheaper
-	const k = less && less.at === phaseKey(g) && silvanAlly(id) ? Math.min(full, Math.max(1, full - less.n)) : full
+	let k = less && less.at === phaseKey(g) && silvanAlly(id) ? Math.min(full, Math.max(1, full - less.n)) : full
+	const heir = g.players[p].heir
+	if (heir && heir.at === phaseKey(g) && dunedainAlly(id)) k = Math.max(0, k - heir.n)
 	return g.players[p].grima === g.round ? Math.max(0, k - 1) : k
 }
+const dunedainAlly = (id: string) => card(id).type === 'Ally' && /\bDúnedain\./.test(card(id).traits ?? '')
 /** Gríma: the card he made cheaper is Doomed 1. */
 function grimaPaid(g: Game, p: number, id: string) {
 	if (g.players[p].grima !== g.round) return
@@ -5898,6 +5932,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	P.hand.splice(it.hand, 1)
 	P.played = [...(P.played ?? []), id]
 	if (silvanAlly(id)) delete P.cheaper
+	if (dunedainAlly(id)) delete P.heir
 	grimaPaid(g, it.player, id)
 	if (oncePhase(id)) P.once = [...(P.once ?? []), `${c.name}:${phaseKey(g)}`]
 	log(g, `${pname(g, it.player)} plays ${c.name}${k === 'X' ? (paysX(id) ? '' : ' (X cost: pay it by hand)') : k ? ` (${k})` : ''}.`)
@@ -5922,6 +5957,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 		log(g, `${c.name} is attached to ${nameOf(g, it.target!)}.`)
 		trapped(g, uid, it.target!)
 		fire(g, { k: 'enter', uid })
+		fire(g, { k: 'attached', uid, host: it.target! })
 		const bare = isCharacter(g, it.target!) && attachments(g, it.target!).length === 1 ? traitsOf(g, it.target!) : undefined
 		fire(g, { k: 'played', uid, id, player: it.player, ...(bare ? { bare } : {}) })
 	} else {

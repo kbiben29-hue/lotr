@@ -161,6 +161,10 @@ export type Step =
 	| { s: 'endPhase' }
 	| { s: 'if'; cond: string; then: Step[] }
 	| { s: 'shadowAgain' }
+	/** Armored Destrier: a shadow card off another enemy engaged with the defending player. */
+	| { s: 'dropShadow' }
+	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
+	| { s: 'heir' }
 	| { s: 'pick'; to: Ref }
 	| { s: 'spend'; n: number }
 	| { s: 'undef'; yes: Step[]; no: Step[] }
@@ -215,7 +219,7 @@ export type Step =
 	/** Hide X test: exhaust characters, discard X encounter cards, compare [willpower] with [threat]. */
 	| { s: 'hide'; n: Amt; fail?: Step[]; pass?: Step[]; /** Set off by the Hide X keyword of this card. */ kw?: boolean }
 	/** When the attack is over (and it destroyed a character). */
-	| { s: 'after'; kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; then: Step[]; /** The attack this card is about to make. */ mine?: boolean }
+	| { s: 'after'; kill?: 'character' | 'ally' | 'hero' | 'enemy' | 'nodamage' | 'damage'; then: Step[]; /** The attack this card is about to make. */ mine?: boolean }
 	/** Each of these players does it as "you". */
 	| { s: 'perPlayer'; who: Who; steps: Step[] }
 	/** Until the end of the phase / round. */
@@ -604,6 +608,10 @@ function refOf(t0: string, ctx: Ctx): Ref | null {
 }
 
 const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][] = [
+	[/^(?:Then, )?discard a shadow card from another enemy engaged with the defending player\.?$/i, () => [{ s: 'dropShadow' }]],
+	[/^reduce the cost of the next D[uú]nedain ally you play this phase by 1 for each enemy engaged with you\.?$/i, () => [{ s: 'heir' }]],
+	// Guthwinë
+	[/^return a Rohan ally from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Rohan' }, to: 'hand' }]],
 	// Aragorn, Gimli, Legolas, Boromir
 	[/^if that hero is (Legolas|Gimli), he gets \+1 ?\[(willpower|attack)\] until the end of the phase$/i, (m) => ({ s: 'hero', do: 'namesake', name: m[1], stat: STAT[m[2].toLowerCase()], n: 1 })],
 	[/^choose an enemy not engaged with you and engage that enemy$/i, () => ({ s: 'engage', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 }, who: 'you' })],

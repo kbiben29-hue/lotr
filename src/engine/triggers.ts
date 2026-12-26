@@ -23,6 +23,8 @@ export type Ev =
 	| { k: 'riddleFail' }
 	| { k: 'burgleFail' }
 	| { k: 'travel'; uid: number }
+	/** An attachment (uid) has just been attached to `host`. */
+	| { k: 'attached'; uid: number; host: number }
 	| { k: 'active'; uid: number }
 	| { k: 'explored'; uid: number; active: boolean }
 	| { k: 'stageDone'; uid: number }
@@ -43,7 +45,7 @@ export type Ev =
 	| { k: 'destroyed'; uid: number; by: number[]; player?: number; foeOf?: number }
 	/** A character defended this attack and is still there afterwards. */
 	| { k: 'stood'; uid: number; player: number; foe: number }
-	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; was?: number; now?: number; /** A location with as much damage as its quest points (City Wall). */ full?: boolean }
+	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; /** By an attack, not an effect. */ attack?: boolean; was?: number; now?: number; /** A location with as much damage as its quest points (City Wall). */ full?: boolean }
 	| { k: 'healed' | 'ready' | 'exhaust'; uid: number; player?: number }
 	/** A card effect has given this character resources. */
 	| { k: 'gained'; uid: number }
@@ -99,6 +101,7 @@ export interface Trig {
 	optional?: boolean
 	ok?: boolean
 	undefended?: boolean
+	attack?: boolean
 	n?: number
 	quest?: boolean
 	/** Damage equal to its quest points. */
@@ -205,7 +208,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) is declared as an attacker or(?: a)? defender(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }, { k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
 	[/^you declare (.+?) as a defender$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) attacks or defends$/, (m) => [{ k: 'attacks', who: W(m[1]) }, { k: 'defender', who: W(m[1]) }]],
-	[/^(.+?) defends an attack and takes no damage$/, (m) => [{ k: 'defended', who: W(m[1]) }]],
+	[/^(.+?) defends (?:an|against an) attack and takes no damage(?: while defending that attack)?$/, (m) => [{ k: 'defended', who: W(m[1]) }]],
 	[/^a trap (?:card )?you control is attached to an enemy$/, () => [{ k: 'trapped', who: { type: 'attachment', trait: 'Trap', ctl: 'you' } }]],
 	[/^(.+?) defends$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) (?:defends|exhausts to defend) (?:against )?an (?:enemy )?attack$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
@@ -221,6 +224,10 @@ const T: [RegExp, Make][] = [
 	[new RegExp(`^${PLAYER} draws? any number of cards from a player card effect$`), (m) => [{ k: 'drawn', p: playerOf(m[1]), card: true }]],
 	[/^each time an? \[baggins\] resource is spent or discarded$/, () => [{ k: 'baggins' }]],
 	[/^(a player|you|engaged player|the engaged player|the first player) (fails a|makes a successful|passes a) hide test$/, (m) => [{ k: 'hide', p: playerOf(m[1]), ok: !/fails/.test(m[2]) }]],
+	// Dwarven Shield
+	[/^(.+?) takes damage from an enemy attack$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W('an enemy'), attack: true }]],
+	// Dúnedain Remedy: played onto them, or moved there
+	[/^~ is attached to an? (?:hero|character|ally)$/, () => [{ k: 'attached', who: 'self' }]],
 	[/^(.+?) takes damage from an attack made by (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W(m[2]) }]],
 	// engagement
 	[/^you engage (.+?) with an? (?:engagement cost higher|higher engagement cost) than your threat$/, (m) => [{ k: 'engaged', p: 'you', who: W(m[1]), above: true }]],
@@ -379,7 +386,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'timeTick':
 			return !x.quest || ev.uid === L.quest()
 		case 'damaged':
-			return (!x.undefended || !!ev.undefended) && (!x.full || !!ev.full) && (x.n === undefined || ((ev.was ?? 0) < x.n && (ev.now ?? 0) >= x.n))
+			return (!x.undefended || !!ev.undefended) && (!x.attack || !!ev.attack) && (!x.full || !!ev.full) && (x.n === undefined || ((ev.was ?? 0) < x.n && (ev.now ?? 0) >= x.n))
 		case 'fort':
 		case 'hide':
 			return x.ok === undefined || x.ok === ev.ok

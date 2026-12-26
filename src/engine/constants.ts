@@ -128,6 +128,8 @@ export type Cond =
 	| { c: 'foe'; f: Filter }
 	/** The enemy being attacked has a higher engagement cost than your threat. */
 	| { c: 'foeAbove' }
+	/** The attacking enemy has a higher engagement cost than your threat. */
+	| { c: 'attackerAbove' }
 	/** A player isn't engaged with any enemy. */
 	| { c: 'idle' }
 	/** Defense: the encounter deck put progress on the stage at the last quest. */
@@ -615,6 +617,14 @@ function read(t: string, cond: C[]): Rule[] | null {
 		return [{ cond: [...cond, { x: { c: 'count', of: { o: 'spheres', f: { type: 'ally', trait: canonTrait(m[1]) ?? m[1], ctl: 'you' } }, op: '>=', n: Number(m[2]) } }], t: 'self', eff: [{ e: 'phaseReady' }] }]
 	// Denethor
 	if ((m = /^discard ~ if (?:his|her|its) \[willpower\] is (\d+) or less$/i.exec(t))) return [{ cond, t: 'self', eff: [{ e: 'discardAt', will: Number(m[1]) }] }]
+	// Hobbit Cloak
+	if ((m = /^(attached hero gets \+\d+ \[defense\]) while defending against an attack by an enemy with an engagement cost higher than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: 'attached', s: 'defending' } }, { x: { c: 'attackerAbove' } }])
+	// Hauberk of Mail
+	if ((m = /^(attached (?:hero|character|ally)) (gets \+\d+ \[\w+\]) \(and (\+\d+ hit points?) if attached character has the (sentinel|ranged) keyword\)$/i.exec(t))) {
+		const base = read(`${m[1]} ${m[2]}`, cond)
+		const more = read(`${m[1]} gets ${m[3]}`, [...cond, { x: { c: 'kw', t: 'attached', kw: m[4] } }])
+		return base && more && [...base, ...more]
+	}
 	// Hobbit Archer
 	if ((m = /^(~ gets \+\d+ \[attack\]) while attacking an enemy with a higher engagement cost than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: 'self', s: 'attacking' } }, { x: { c: 'foeAbove' } }])
 	// "Attached hero gets +1 [attack] when attacking an Orc" (as a trait, or "an Orc enemy")
@@ -881,7 +891,7 @@ export function readAttach(sentence: string): Place[] | null {
 function places(t: string): Place[] | null {
 	const m = /^Attach(?: ~)? (?:to )?(.+)$/i.exec(t)
 	if (!m) return null
-	const s = m[1].replace(/\bhero hero\b/, 'hero')
+	const s = m[1].replace(/\bhero hero\b/, 'hero').replace(/\bHaradrim\b/, 'Harad')
 	if (/^a quest(?: card)?(?: in play)?$|^the (?:main|current) quest$/i.test(s)) return [{ quest: true }]
 	if (/^(?:the|an) active location$/i.test(s)) return [{ active: true }]
 	if (/^the ring-bearer$/i.test(s)) return [{ holds: 'The One Ring' }]
@@ -898,7 +908,9 @@ function places(t: string): Place[] | null {
 			out.push({ f: { type: 'character', name: q } })
 			continue
 		}
-		const f = filterOf(/\b(hero|character|ally|enemy|location)\b/i.test(q) ? q : `${q} ${noun?.[0] ?? ''}`, { name: '', players: 1 })
+		const full = /\b(hero|character|ally|enemy|location)\b/i.test(q) ? q : `${q} ${noun?.[0] ?? ''}`
+		// Armored Destrier: "[leadership] or sentinel hero"
+		const f = filterOf(full.replace(/^(?:an? )?sentinel (hero|character)$/i, 'a $1 with sentinel'), { name: '', players: 1 })
 		if (!f || !noun) return null
 		out.push({ f })
 	}

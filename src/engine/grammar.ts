@@ -92,7 +92,7 @@ export function readGeneral(t0: string, ctx: Ctx, again: (t: string) => Step[] |
 	if (!t) return []
 	let m: RegExpExecArray | null
 	// wait for the attack to end
-	if ((m = /^if this attack (destroys|damages|deals (?:any )?damage to|deals (?:at least 1|any|any amount of) damage|deals no damage)(?: (?:an?|any|1 or more|at least 1))? ?(character|ally|hero|allies|characters)?(?: you control)?,? (.+)$/i.exec(t))) {
+	if ((m = /^if this attack (destroys|damages|deals (?:any )?damage to|deals (?:at least 1|any|any amount of) damage|deals no damage)(?: (?:an?|any|1 or more|at least 1))? ?(character|ally|hero|enemy|allies|characters)?(?: you control)?,? (.+)$/i.exec(t))) {
 		const then = again(cap(m[3]))
 		if (!then) return null
 		const one = m[2]?.toLowerCase().replace('allies', 'ally').replace('characters', 'character') as 'character' | undefined

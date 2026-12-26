@@ -110,6 +110,8 @@ export interface Player {
 	engagedRound?: number
 	/** O Lórien!: the next Silvan ally played in this phase (`round:phase`) costs `n` less. */
 	cheaper?: { at: string; n: number }
+	/** Heir of Valandil. */
+	heir?: { at: string; n: number }
 	/** Gríma: the round in which the next card played from hand costs 1 less and gains Doomed 1. */
 	grima?: number
 	/** “Only 1 copy each phase” cards played (`name:round:phase`). */
@@ -291,7 +293,7 @@ export interface Game {
 	/** Cards the current effect has discarded from a deck. */
 	found?: string[]
 	/** "After this attack" / "if this attack destroys a character": waits for the attack to be over. */
-	later?: { kill?: 'character' | 'ally' | 'hero' | 'nodamage' | 'damage'; enemy: number; job: Job }[]
+	later?: { kill?: 'character' | 'ally' | 'hero' | 'enemy' | 'nodamage' | 'damage'; enemy: number; job: Job }[]
 	/** "Until the end of the round, …": rules for these cards. */
 	lasting?: { src: number; uids: number[]; rule: Rule; until: 'phase' | 'round' | 'game' }[]
 	/** The attack being resolved: "while attacking / defending". */
