@@ -175,7 +175,7 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^while making a burgle attempt, the first player may spend 2 \[baggins\] resources to take the revealed card into hand/i, () => true],
 	[/^while there is at least 1 card stacked underneath .+, the players cannot advance to stage \d\.?$/i, () => true],
 	[/^when answering a riddle, spend 1 \[baggins\] resource to discard an additional player card from the top of your deck\.?$/i, () => true],
-	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
+	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy|ally))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
 	[/^limit 1 cop(y|ies) of .+ in play\.?$/i, () => true],
 	[/use resources from (\d|three|two) different heroes/i, () => true],
 	[/^(if |when )?(the players (have )?(defeat|defeated) this stage|this stage is defeated),? .*(win|won) the game\.?$/i, (_c, s) => s.type === 'Quest'],

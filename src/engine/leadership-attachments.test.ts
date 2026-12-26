@@ -164,3 +164,142 @@ test('Dúnedain Remedy heals when played and again when moved', () => {
 	assert.equal(g.inst[r.uid].attachedTo, b.uid)
 	assert.equal(g.inst[b.uid].damage, 1)
 })
+
+
+// ── L-Z ──
+const phaseTo = (g: Game, to: 'travel') => {
+	g.queue = []
+	g.jobs.push({ title: 'x', sys: { k: 'phase', to }, steps: [], i: 0, src: null, player: 0, that: [], picks: {} } as Job)
+	runJobs(g)
+}
+const staged = (g: Game, n: number) => Object.values(CARDS).filter((c) => c.type === 'Location').slice(0, n).map((c) => put(g, c.id, 'staging', { side: 'A', ctl: null, owner: null, enc: true }))
+
+test('Ranger Provisions pays every hero of the first player', () => {
+	let g = start()
+	const [loc] = staged(g, 1)
+	loc.zone = 'active'
+	g.active = loc.uid
+	on(g, 'Ranger Provisions', loc)
+	const hs = Object.values(g.inst).filter((i) => i.zone === 'play' && card(i.id).type === 'Hero')
+	const res = hs.map((h) => h.res)
+	loc.progress = 99
+	g.queue = [{ kind: 'manual' } as Game['queue'][number]]
+	g = settle(act(g, { t: 'manualDone' }))
+	assert.deepEqual(hs.map((h) => g.inst[h.uid].res), res.map((r) => r + 1))
+})
+
+test('Rune-master pays the hero who gets a Signal', () => {
+	let g = start()
+	const [a, b] = Object.values(g.inst).filter((i) => i.zone === 'play' && card(i.id).type === 'Hero')
+	const rune = on(g, 'Rune-master', a)
+	const signal = Object.values(CARDS).find((c) => c.type === 'Attachment' && /Signal/.test(c.traits ?? '') && /Attach to a hero/.test(c.text ?? ''))!
+	b.res = 5
+	g.phase = 'planning'
+	g.players[0].anyMatch = signal.id
+	g.players[0].hand = [signal.id]
+	g = act(g, { t: 'play', player: 0, hand: 0, target: b.uid })
+	const paid = g.inst[b.uid].res
+	g = settle(g)
+	assert.equal(g.inst[b.uid].res, paid + 1)
+	assert.equal(g.inst[rune.uid].exhausted, true)
+})
+
+test('Roheryn: Aragorn gets tactics and strikes the enemy he engages', () => {
+	let g = start()
+	const a = put(g, id('Aragorn', 'Hero'))
+	const s = on(g, 'Roheryn', a)
+	const e = put(g, id('Hill Troll', 'Enemy'), 'staging', { enc: true, ctl: null, owner: null })
+	g.phase = 'encounter'
+	g.queue = [{ kind: 'optEngage', player: 0, options: [e.uid] }]
+	g = settle(act(g, { t: 'engage', uid: e.uid }), (x) => x.queue[0]?.kind === 'action')
+	assert.equal(g.inst[s.uid].exhausted, true)
+	assert.equal(g.inst[a.uid].exhausted, true)
+	assert.equal(g.inst[e.uid].damage, Math.max(0, stat(g, a.uid, 'atk') - stat(g, e.uid, 'def')))
+})
+
+test('Squire\'s Helm: one for each ally', () => {
+	const g = start()
+	const a = put(g, id('Gandalf', 'Ally'))
+	assert.equal(attachTargetOk(g, id('Squire\'s Helm'), a.uid, 0), null)
+	on(g, 'Squire\'s Helm', a)
+	assert.match(attachTargetOk(g, id('Squire\'s Helm'), a.uid, 0)!, /Only 1/)
+})
+
+test('Sword of Númenor pays for a big enemy only', () => {
+	for (const [name, more] of [['Hill Troll', 1], ['Dol Guldur Orcs', 0]] as const) {
+		let g = start()
+		const h = hero(g)
+		on(g, 'Sword of Númenor', h)
+		const e = put(g, id(name, 'Enemy'), 'engaged', { enc: true })
+		e.damage = stat(g, e.uid, 'hp') - 1
+		h.mods.push({ stat: 'atk', n: 20 } as Inst['mods'][number])
+		const res = h.res
+		g = attack(g, g.inst[h.uid], e)
+		assert.equal(g.inst[h.uid].res, res + more, name)
+	}
+})
+
+test('Staff of Lebethron takes the shadow card off a proud attacker', () => {
+	let g = start()
+	const h = hero(g)
+	const s = on(g, 'Staff of Lebethron', h)
+	g.players[0].threat = 20
+	const e = foe(g, { shadows: [g.encounter[0]] })
+	h.mods.push({ stat: 'hp', n: 20 } as Inst['mods'][number])
+	g = enemyAttack(g, e, h)
+	assert.equal(g.inst[s.uid].exhausted, true)
+	assert.equal(g.inst[e.uid].shadows.length, 0)
+})
+
+test('Tome of Atanatar plays a Leadership event from the discard pile, then buries it', () => {
+	let g = start()
+	const h = hero(g)
+	const t = on(g, 'Tome of Atanatar', h)
+	const ev = id('Sneak Attack', 'Event')
+	g.phase = 'planning'
+	g.queue = []
+	for (const x of Object.values(g.inst)) if (x.zone === 'play') x.res = 5
+	g.players[0].hand = [id('Gandalf', 'Ally')]
+	g.players[0].discard = [ev]
+	const line = card(t.id).text!.includes('Response') ? 0 : 1
+	g = act(g, { t: 'ability', player: 0, uid: t.uid, line })
+	g = act(g, { t: 'search', picks: [0] })
+	g = settle(act(g, { t: 'offer', id: ev }))
+	assert.equal(g.players[0].deck.at(-1), ev)
+	assert.deepEqual(g.players[0].discard, [])
+})
+
+test('Lord of Morthond draws only when every hero is Leadership', () => {
+	for (const extra of [false, true]) {
+		let g = start()
+		const h = hero(g)
+		on(g, 'Lord of Morthond', h)
+		if (extra) put(g, id('Éowyn', 'Hero'))
+		const ally = id('Gandalf', 'Ally')
+		const spirit = Object.values(CARDS).find((c) => c.type === 'Ally' && c.sphere === 'Spirit' && !/Response/.test(c.text ?? ''))!
+		for (const x of Object.values(g.inst)) if (x.zone === 'play') x.res = 9
+		g.phase = 'planning'
+		g.players[0].anyMatch = spirit.id
+		g.players[0].hand = [spirit.id, ally]
+		const deck = g.players[0].deck.length
+		g = act(g, { t: 'play', player: 0, hand: 0 })
+		g = settle(g)
+		assert.equal(g.players[0].deck.length, extra ? deck : deck - 1, `extra ${extra} ${deck} ${g.log.slice(-6).join(' / ')}`)
+	}
+})
+
+test('Mariner\'s Compass switches a location from the deck with one in staging', () => {
+	let g = start()
+	const h = hero(g)
+	const s = on(g, 'Mariner\'s Compass', h)
+	for (const i of Object.values(g.inst)) if (i.zone === 'staging') delete g.inst[i.uid]
+	const [old] = staged(g, 1)
+	const next = Object.values(CARDS).filter((c) => c.type === 'Location')[1].id
+	g.encounter = [next, ...g.encounter]
+	phaseTo(g, 'travel')
+	g = settle(g, (x) => x.queue[0]?.kind === 'travel')
+	assert.equal(g.inst[s.uid].exhausted, true)
+	const now = Object.values(g.inst).filter((i) => i.zone === 'staging' && card(i.id).type === 'Location').map((i) => i.id)
+	assert.ok(now.includes(next) && !now.includes(old.id))
+	assert.ok(g.encounter.includes(old.id))
+})

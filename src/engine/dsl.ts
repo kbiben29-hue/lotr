@@ -26,6 +26,8 @@ export interface Filter {
 	/** The first player's. */
 	first?: boolean
 	sphere?: string
+	/** Printed sphere is not this one. */
+	otherSphere?: string
 	/** …or the card with this name, whatever its traits ("a Noldor, or Aragorn"). */
 	orName?: string
 	/** Has this keyword. */
@@ -162,7 +164,11 @@ export type Step =
 	| { s: 'if'; cond: string; then: Step[] }
 	| { s: 'shadowAgain' }
 	/** Armored Destrier: a shadow card off another enemy engaged with the defending player. */
-	| { s: 'dropShadow' }
+	| { s: 'dropShadow'; /** Off the enemy of this attack (Staff of Lebethron). */ that?: boolean }
+	/** Mariner's Compass: a location from the top 5 of the encounter deck changes places with one in staging. */
+	| { s: 'compass' }
+	/** Tome of Atanatar: play a Leadership event from your discard pile; it goes under your deck. */
+	| { s: 'tome' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
 	| { s: 'pick'; to: Ref }
@@ -184,7 +190,7 @@ export type Step =
 	/** Marks a limited ability as used ("Limit once per round"). */
 	| { s: 'used'; key: string }
 	/** Response events in a player's hand that fit this moment. */
-	| { s: 'offer'; ids: string[]; that: number[] }
+	| { s: 'offer'; ids: string[]; that: number[]; /** From the discard pile; then to the bottom of the deck. */ pile?: boolean }
 	| { s: 'end'; win: boolean }
 	/** A player is out of the game. */
 	| { s: 'eliminate'; who: Who }
@@ -396,7 +402,7 @@ export type Step =
 	| { s: 'together' }
 	/** Exhaust a character of yours: it attacks an enemy it can reach, right now. */
 	/** `self`: the card itself attacks (Haldir); `that`: the character just exhausted (Hands Upon the Bow); `where`: only enemies not engaged with you / in the staging area. */
-	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number; /** Against the enemy of the attack that set it off. */ back?: boolean; defLess?: number }
+	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number; /** Against the enemy of the attack that set it off. */ back?: boolean; defLess?: number; /** The attached hero, against "that enemy". */ rider?: boolean }
 	/** Ready a character of the player the trigger was about. */
 	| { s: 'readyOf' }
 	/** Return the attachments of the character that left to their owners' hands. */
@@ -911,6 +917,12 @@ const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^choose a location in the staging area\. Until the end of the phase, that location gets -X \[threat\], where X is .+?'s \[willpower\]\. If this effect reduces the location's \[threat\] to 0, place 1 progress on it\./i, () => [{ s: 'hero', do: 'nurn' }]],
 	[/^choose an enemy in the staging area\. Until the end of the phase, that enemy gets -X \[threat\], where X is .+?'s \[attack\]\. If this effect reduces the enemy's \[threat\] to 0, deal 1 damage to it\./i, () => [{ s: 'hero', do: 'nurn', stat: 'atk' }]],
+	// Leadership attachments L-Z
+	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
+	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],
+	[/^search the top 5 cards of the encounter deck for a location\. Switch that location with a location in the staging area\. Shuffle the encounter deck\.?$/i, () => [{ s: 'compass' }]],
+	[/^play any \[leadership\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, () => [{ s: 'tome' }]],
+	[/^the first player adds 1 resource to each of his heroes['’] resource pools\.?$/i, () => [{ s: 'resource', to: { r: 'each', f: { type: 'hero', first: true } }, n: 1 }]],
 	[/^put it into play under your control\.?$/i, () => [{ s: 'decked', do: 'play' }]],
 	[/^add 2 resources to the resource pool of a hero you control\.?$/i, () => [{ s: 'decked', do: 'cache' }]],
 	[/^place that card on the bottom of your deck\.?$/i, () => [{ s: 'decked', do: 'pipe' }]],

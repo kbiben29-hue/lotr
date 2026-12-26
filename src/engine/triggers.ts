@@ -99,6 +99,10 @@ export interface Trig {
 	after?: boolean
 	active?: boolean
 	optional?: boolean
+	/** The attachment went onto this. */
+	host?: Who
+	/** Printed hit points of at least this. */
+	hp?: number
 	ok?: boolean
 	undefended?: boolean
 	attack?: boolean
@@ -173,6 +177,10 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) becomes (?:the|your) active location$/, (m) => [{ k: 'active', who: W(m[1]) }]],
 	[/^placing progress (?:from|as the result of) questing successfully$/, () => [{ k: 'progress', quest: true }]],
 	// quest stages and time
+	// Sword of Númenor
+	[/^(.+?) participates in an attack that destroys an enemy with (\d+) or more printed hit points$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W('an enemy'), hp: Number(m[2]) }]],
+	// Staff of Lebethron
+	[/^(.+?) exhausts to defend an attack from an enemy with engagement cost higher than your threat$/, (m) => [{ k: 'defender', who: W(m[1]), above: true }]],
 	// (on an enemy: destroyed)
 	[/^~ is defeated$/, () => [{ k: 'stageDone', who: 'self' }, { k: 'destroyed', who: 'self' }]],
 	[/^(.+?) is discarded by the mire keyword$/, (m) => [{ k: 'mired', who: W(m[1]) }]],
@@ -228,6 +236,10 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) takes damage from an enemy attack$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W('an enemy'), attack: true }]],
 	// Dúnedain Remedy: played onto them, or moved there
 	[/^~ is attached to an? (?:hero|character|ally)$/, () => [{ k: 'attached', who: 'self' }]],
+	// Rune-master
+	[/^(an? \w+ attachment) is attached to (an? (?:hero|character|ally))$/, (m) => [{ k: 'attached', who: W(m[1]), host: W(m[2]) }]],
+	// Lord of Morthond
+	[/^you play a \[(\w+)\], \[(\w+)\], or \[(\w+)\] ally$/, (m) => m.slice(1, 4).map((x) => ({ k: 'played', p: 'you', who: { type: 'ally', sphere: x[0].toUpperCase() + x.slice(1) } }))],
 	[/^(.+?) takes damage from an attack made by (.+)$/, (m) => [{ k: 'damaged', who: W(m[1]), by: W(m[2]) }]],
 	// engagement
 	[/^you engage (.+?) with an? (?:engagement cost higher|higher engagement cost) than your threat$/, (m) => [{ k: 'engaged', p: 'you', who: W(m[1]), above: true }]],
@@ -316,6 +328,8 @@ export interface Look {
 	phase: () => string
 	/** Engagement cost of an enemy, threat of a player. */
 	eng: (uid: number) => number
+	/** Printed hit points. */
+	hp: (uid: number) => number
 	threat: (p: number) => number
 	/** The card (uid) is still in play. */
 	has: (uid: number) => boolean
@@ -363,6 +377,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 	const id = 'id' in ev ? ev.id : undefined
 	if (!is(x.who, uid, id)) return false
 	if (x.by !== undefined && !('by' in ev && ev.by.some((b) => is(x.by, b)))) return false
+	if (x.host !== undefined && !('host' in ev && is(x.host, ev.host))) return false
 	if (x.foe !== undefined && !('foe' in ev && is(x.foe, ev.foe))) return false
 	if (x.p && x.p !== 'any') {
 		const p = 'player' in ev ? ev.player : null
@@ -394,11 +409,14 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return (!x.riddle || !!ev.riddle) && (!x.burgle || !!ev.burgle)
 		case 'engaged':
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
+		case 'defender':
+			return !x.above || L.eng(ev.foe) > L.threat(you)
 		case 'drawn':
 			return (!x.card || !!ev.card) && (!x.res || !!ev.res)
 		case 'played':
 			return (!x.doomed || /\bDoomed \d/i.test(`${card(ev.id).kw ?? ''} ${card(ev.id).text ?? ''}`)) && (!x.bare || !!ev.bare?.some((t) => t.toLowerCase() === x.bare!.toLowerCase()))
 		case 'destroyed':
+			if (x.hp && L.hp(ev.uid) < x.hp) return false
 			return !x.away || (ev.foeOf !== undefined && ev.foeOf !== you)
 		case 'threatUp':
 			return !x.doomed || !!ev.doomed

@@ -227,7 +227,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			}
 			if ((kind === 'response' || kind === 'forced') && !a.timing) a.body = a.body.replace(/^((?:When|After) [^:]+?) \(choose (?:one|1)\):\s*/i, '$1, (choose 1): ')
 			if ((kind === 'response' || kind === 'forced') && !a.timing) {
-				const tm = /^((?:After|When|Each time|At the (?:beginning|start|end) of)[^,]+),\s*(.*)$/i.exec(a.body)
+				const tm = /^((?:After|When|Each time|At the (?:beginning|start|end) of)(?:[^,]|,(?= (?:or )?\[(?:leadership|lore|spirit|tactics)\]))+),\s*(.*)$/i.exec(a.body)
 				const bare = /^(At the (?:beginning|start|end) of (?:the|each) (?:round|(?:resource|planning|quest|travel|encounter|combat|refresh) phase)) (?=[a-z])(.*)$/i.exec(a.body)
 				// "If X is the active location at the end of the quest phase, …" / "Return it to the staging area at the end of the combat phase."
 				const late = /^((?:(?!\. ).)*?),? at the (end|beginning) of (?:the|each|any) (round|(?:quest|combat|encounter|planning|travel|refresh|resource) phase)(.*)$/i.exec(a.body)

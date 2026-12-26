@@ -434,11 +434,13 @@ export function condition(s0: string): C[] | null {
 		const t = target(m[1])
 		return t && [{ x: { c: 'is', t, f: { type: 'card', trait: m[2] } } }]
 	}
-	if ((m = /^attached (?:hero|character) is (.+)$/i.exec(s))) {
+	if ((m = /^(?:the )?attached (?:hero|character) is (.+)$/i.exec(s))) {
 		if (isCardName(m[1])) return [{ x: { c: 'is', t: 'attached', f: { type: 'card', name: m[1] } } }]
 		const f = filter(m[1])
 		return f && [{ x: { c: 'is', t: 'attached', f } }]
 	}
+	// Lord of Morthond: no hero of yours without it
+	if ((m = /^each hero you control has a printed \[(\w+)\] resource icon$/i.exec(s))) return [{ x: { c: 'count', of: { o: 'cards', f: { type: 'hero', ctl: 'you', otherSphere: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() } }, op: '<=', n: 0 } }]
 	if (both) {
 		const a = condition(both[1])
 		const b = condition(both[2])
