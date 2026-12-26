@@ -93,6 +93,8 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Dawn Take You All: cantPlay()
+	[/^play after shadow cards have been dealt, before any attacks have resolved\.?$/i, () => true],
 	// Descendants of Kings: eventAbility()
 	[/^ready up to x d[uú]nedain characters you control\.$/i, () => true],
 	// Redwater Sentry: cheaperOn()

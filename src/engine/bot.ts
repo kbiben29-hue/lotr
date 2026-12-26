@@ -53,7 +53,7 @@ export function botMove(g: Game): Intent | null {
 			return { t: 'engage', uid: null }
 		case 'defend': {
 			const best = h.options.slice().sort((a, b) => stat(g, b, 'def') - stat(g, a, 'def'))[0]
-			return { t: 'defend', uid: best ?? null }
+			return { t: 'defend', uid: best ?? null, ...(h.all ? { more: h.options.filter((u) => u !== best) } : {}) }
 		}
 		case 'undefended': {
 			const hs = h.options.slice().sort((a, b) => stat(g, b, 'hp') - g.inst[b].damage - (stat(g, a, 'hp') - g.inst[a].damage))

@@ -173,6 +173,9 @@ export type Step =
 	| { s: 'heir' }
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
 	| { s: 'lead'; do: 'kin' | 'knowledge' | 'follow' | 'spare' }
+	/** Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch. */
+	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
+	| { s: 'holdReady'; before: Record<number, number> }
 	| { s: 'pick'; to: Ref }
 	| { s: 'spend'; n: number }
 	| { s: 'undef'; yes: Step[]; no: Step[] }
@@ -928,6 +931,13 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Choose a hero you control\. Add 1 resource to its resource pool for each enemy engaged with you\. You can only play 1 .+? each round\.?$/i, () => [{ s: 'lead', do: 'knowledge' }]],
 	[/^Take control of the first player token and draw 1 card\.?$/i, () => [{ s: 'lead', do: 'follow' }]],
 	[/^Each player may put one ally card into play from his hand\. At the end of the phase, shuffle each of those allies that are still in play into their owners' decks\.?$/i, () => [{ s: 'perPlayer', who: 'each', steps: [{ s: 'if', cond: '__may:put one ally card into play from your hand', then: [{ s: 'putFromHand', f: { type: 'ally' } }, { s: 'hero', do: 'sendBack' }] }] }]],
+	[/^Each player may choose and discard 1 facedown shadow card from an enemy with which he is engaged\.?$/i, () => [{ s: 'lead2', do: 'dawn' }]],
+	[/^add its \[attack\] to another character['’]s \[attack\] until the end of the round\.?$/i, () => [{ s: 'lead2', do: 'cairn' }]],
+	[/^that player may declare up to 3 eligible characters as defenders against this attack\. Then, the players as a group may spend 2 \[tactics\] resources to ready each defending character that takes no damage from this attack\.?$/i, () => [{ s: 'lead2', do: 'hold' }]],
+	[/^Search the top 5 cards of the encounter deck for an enemy\. Add that enemy to the staging area to reduce the cost of the first ally you play this phase by X, where X is that enemy['’]s \[threat\]\. Shuffle the encounter deck\.?$/i, () => [{ s: 'lead2', do: 'storm' }]],
+	[/^Until the end of the round, players do not raise their threat from questing unsuccessfully\.?$/i, () => [{ s: 'lead2', do: 'doom' }]],
+	[/^Raise each player['’]s threat by 2 to skip the quest phase this round\.?$/i, () => [{ s: 'lead2', do: 'skip' }]],
+	[/^declare an exhausted character you control as the defender\. Resolve that effect again for each copy of Anchor Watch currently in your discard pile(?: \(all chosen characters are defending against this attack\))?\.?$/i, () => [{ s: 'lead2', do: 'anchor' }]],
 	// Leadership attachments L-Z
 	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],

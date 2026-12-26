@@ -83,7 +83,7 @@ export function keywordsIn(kw?: string, text?: string): string[] {
 /** Text gained by a card is in quotes, sometimes single ones: make them double. */
 const quoted = (t: string) => t.replace(/((?:gains?|text)[:,]?:?) '((?:[^']|'(?=when revealed)|(?<=when revealed)'|(?<=[a-z])'(?=[a-z]))+)'/gi, '$1 "$2"').replace(/(gains)(:?) "/g, '$1: "')
 
-const MARK = /\b((?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valour|Setup)\s+)?(Action|Response|Forced|When Revealed|When revealed|When Sacked|Last Gasp|Resolution|Travel|Shadow|Setup|Wizardry|Valour Action|Valour Response):\s*/g
+const MARK = /\b((?:Valour\s+(?=Planning|Quest|Combat|Refresh|Resource|Encounter|Travel))?(?:Planning|Quest|Combat|Refresh|Resource|Encounter|Travel|Valour|Setup)\s+)?(Action|Response|Forced|When Revealed|When revealed|When Sacked|Last Gasp|Resolution|Travel|Shadow|Setup|Wizardry|Valour Action|Valour Response):\s*/g
 
 /** "Exhaust X to ready Y": what comes before the first "to <do something>" in the first sentence is the cost. */
 const DO = '(?:add|attach|attack|cancel|change|choose|commit|count|deal|declare|discard|discover|draw|engage|exhaust|explore|flip|gain|give|have|heal|increase|look|lower|make|move|name|place|play|prevent|put|raise|ready|reduce|remove|reset|resolve|return|reveal|search|shuffle|switch|swap|take|target|travel|treat|trigger|use|immediately|allow|force|redirect|optionally|reorder|examine|set|skip|spend|pay|turn|double|apply|copy|claim|rescue|pass|lose|unattach|transfer)'
@@ -209,8 +209,9 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 			const a: Ability = { kind, body, raw }
 			if (k === 'last gasp') a.timing = 'When this enemy is destroyed'
 			if (k === 'resolution') a.timing = 'When this stage is defeated'
-			if (mk.phase && mk.phase !== 'Valour') a.phase = mk.phase.toLowerCase()
-			if (mk.phase === 'Valour') a.valour = true
+			const when = mk.phase?.replace(/^Valour\s*/, '')
+			if (when) a.phase = when.toLowerCase()
+			if (mk.phase?.startsWith('Valour')) a.valour = true
 			const lim = /\(Limit (once|twice|\d+ times?) per (phase|round|game|attack)[^)]*\)\.?/i.exec(a.body) ?? /(?<=\. )Limit (once|twice|\d+ times?) per (phase|round|game)\.?$/i.exec(a.body)
 			if (lim) {
 				a.limit = lim[2].toLowerCase() as Ability['limit']

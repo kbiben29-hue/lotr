@@ -94,6 +94,8 @@ export interface Trig {
 	by?: Who
 	foe?: Who
 	p?: Player
+	/** Before the defender is chosen, though the card says "after" (Anchor Watch). */
+	declared?: boolean
 	at?: 'start' | 'end'
 	of?: TimeOf
 	after?: boolean
@@ -209,6 +211,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) gains (?:any number of )?resources from a card effect$/, (m) => [{ k: 'gained', who: W(m[1]) }]],
 	[/^(.+?) is healed(?: by .+)?$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
 	[/^(.+?) (?:attacks|makes an attack)(?: (?:against )?(?:you|a player))?$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
+	[/^(an enemy) is declared as an attacker against you$/, (m) => [{ k: 'attacks', who: W(m[1]), p: 'you', declared: true }]],
 	[/^(.+?) is (?:declared an as|declared as an|declared an) attacker(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
 	[/^(.+?) attacks alone$/, (m) => [{ k: 'alone', who: W(m[1]) }]],
 	[/^(.+?) declares an attack$/, (m) => [{ k: 'attacker', who: W(m[1]) }]],
@@ -313,7 +316,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 		if (!m) continue
 		const out = make(m)
 		if (!out || out.some((x) => !x || x.who === null || x.by === null || x.foe === null)) continue
-		return (out as Trig[]).map((x) => ({ ...x, ...(x.k === 'defender' && /^declare him as an attacker against that enemy/i.test(a.body) ? { k: 'stood' as const } : {}), ...(x.k === 'attacks' ? { after: !when } : {}), ...(phase ? { phase } : {}) }))
+		return (out as Trig[]).map((x) => ({ ...x, ...(x.k === 'defender' && /^declare him as an attacker against that enemy/i.test(a.body) ? { k: 'stood' as const } : {}), ...(x.k === 'attacks' ? { after: !when && !x.declared } : {}), ...(phase ? { phase } : {}) }))
 	}
 	return null
 }

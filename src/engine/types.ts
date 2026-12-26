@@ -112,6 +112,8 @@ export interface Player {
 	cheaper?: { at: string; n: number }
 	/** Heir of Valandil. */
 	heir?: { at: string; n: number }
+	/** The Gathering Storm: the next ally this phase is cheaper. */
+	storm?: { at: string; n: number }
 	/** Gríma: the round in which the next card played from hand costs 1 less and gains Doomed 1. */
 	grima?: number
 	/** “Only 1 copy each phase” cards played (`name:round:phase`). */
@@ -136,6 +138,8 @@ export interface Player {
 
 /** An effect being carried out (card text the engine runs step by step). */
 export interface Job {
+	/** The [attack] of the character that left play (Grave Cairn). */
+	fallen?: number
 	/** Cards an effect discarded and still speaks of (A Very Good Tale). */
 	cards?: string[]
 	/** The character whose damage set this off (Dori). */
@@ -216,7 +220,7 @@ export type SysJob =
 	/** What a phase does, after its "at the beginning of" effects. */
 	| { k: 'body'; phase: Phase }
 	| { k: 'askCommit' }
-	| { k: 'askDefend'; enemy: number; player: number }
+	| { k: 'askDefend'; enemy: number; player: number; /** Hold the Line: up to 3 defenders. */ hold?: boolean; /** Anchor Watch: these are the defenders. */ chosen?: number[] }
 	| { k: 'playerHit'; enemy: number; player: number; attackers: number[]; bonus?: number; defLess?: number }
 	| { k: 'stageDone' }
 	/** Prompts that waited while an ability used in the middle of them was carried out. */
@@ -234,7 +238,7 @@ export type Prompt =
 	| { kind: 'manual'; title: string; text: string; player: number; src?: string }
 	| { kind: 'travel'; options: number[] }
 	| { kind: 'optEngage'; player: number; options: number[] }
-	| { kind: 'defend'; player: number; enemy: number; options: number[]; /** Any number of your own characters (Stand Together). */ many?: boolean }
+	| { kind: 'defend'; player: number; enemy: number; options: number[]; /** Any number of your own characters (Stand Together). */ many?: boolean; /** No more than this many (Hold the Line). */ max?: number; /** All of the options defend (Anchor Watch). */ all?: boolean }
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[]; /** The attack was defended by all of these: one of them takes the damage. */ among?: boolean }
 	| { kind: 'attack'; player: number; options: number[] }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[]; /** These have to be assigned all they can take before the others get any (Plain of Isengard). */ first?: number[] }
@@ -349,6 +353,15 @@ export interface Game {
 	keepFirst?: boolean
 	/** Players who don't raise their threat from this failed quest (Ever Onward). */
 	spared?: number[]
+	/** Doom Hangs Still: the round without threat from failed quests / without a quest phase. */
+	calm?: number
+	skipQuest?: number
+	/** Cards that can't be played twice in a game, once played. */
+	spentOnce?: string[]
+	/** The phase in which an attack has resolved (Dawn Take You All). */
+	resolvedAt?: string
+	/** Hold the Line: the attacking enemy. */
+	hold?: number
 	/** Stage of the current quest (number).  */
 	stage: number
 	/** Flight to the Ford: the Ring-bearer's life (An Evil Wound). */

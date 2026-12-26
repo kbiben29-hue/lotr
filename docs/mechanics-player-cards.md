@@ -44,3 +44,5 @@
 ## Leadership events A-K (`leadership-events.test.ts`)
 
 `lead` steps (Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward). Ever Onward: when someone holds it, the failed-quest threat waits in the `failThreat` job so it is played first.
+
+`lead2` steps (Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch). Hold the Line and Anchor Watch mark the waiting `askDefend` job, which makes the defend prompt `max: 3` or `all`. A `choose` prompt overwrites `job.that`, so remember anything needed from it in `job.picks` first. “Valour Planning Action:” is read as a Valour ability.

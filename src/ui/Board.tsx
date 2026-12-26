@@ -80,8 +80,10 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 	const defs = many ? multi : defender != null ? [defender] : []
 	const toggleDef = (u: number) => {
 		if (!many || head?.kind !== 'defend') return setDefender((d) => (d === u ? null : u))
+		if (head.all) return
 		const own = (x: number) => g.inst[x]?.ctl === head.player
-		setMulti((s) => (s.includes(u) ? s.filter((x) => x !== u) : own(u) ? [...s.filter(own), u] : [u]))
+		const max = head.max
+		setMulti((s) => (s.includes(u) ? s.filter((x) => x !== u) : max ? (s.length < max ? [...s, u] : s) : own(u) ? [...s.filter(own), u] : [u]))
 	}
 	const [trayMini, setTrayMini] = useState(false)
 	const boardRef = useRef<HTMLDivElement>(null)
@@ -100,7 +102,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 		setTarget(null)
 		setDefender(null)
 		setAssignSel([])
-		setMulti([])
+		setMulti(head?.kind === 'defend' && head.all ? head.options : [])
 		setBubble(null)
 		setTrayMini(false)
 	}, [head?.kind, head && 'key' in head ? head.key : '', head && 'player' in head ? head.player : -1, head && 'enemy' in head ? head.enemy : -1])
@@ -929,7 +931,7 @@ function PromptPanel({
 							<Icon k="attack" /> <b>{stat(g, e, 'atk')}</b> attack · {g.inst[e].shadows.length} shadow card{g.inst[e].shadows.length === 1 ? '' : 's'}
 						</span>
 					</div>
-					<p className="sub">{head.many ? <><b>Stand Together:</b> tap as many of your characters as you like (they exhaust; their defense adds up and one of them takes the damage), then confirm. </> : <>Tap the character that defends (it exhausts; damage = attack − its defense), then confirm. </>}{hasKw(g, e, 'Phantom') ? <><b>Phantom:</b> nobody takes damage from this attack; your threat goes up by that much instead (all of it if undefended).</> : 'Or let the attack through: all of it goes to one hero, and shadow effects get worse.'}</p>
+					<p className="sub">{head.all ? <><b>Anchor Watch:</b> these characters are defending (their defense adds up and one of them takes the damage); confirm. </> : head.max ? <><b>Hold the Line:</b> tap up to {head.max} characters (their defense adds up and one of them takes the damage), then confirm. </> : head.many ? <><b>Stand Together:</b> tap as many of your characters as you like (they exhaust; their defense adds up and one of them takes the damage), then confirm. </> : <>Tap the character that defends (it exhausts; damage = attack − its defense), then confirm. </>}{hasKw(g, e, 'Phantom') ? <><b>Phantom:</b> nobody takes damage from this attack; your threat goes up by that much instead (all of it if undefended).</> : 'Or let the attack through: all of it goes to one hero, and shadow effects get worse.'}</p>
 					{row(head.options, (u) => defs.includes(u), toggleDef, (u) => <><Icon k="defense" /> {stat(g, u, 'def')}</>)}
 					{defs.length > 0 && (
 						<p className="total">
@@ -940,7 +942,7 @@ function PromptPanel({
 						<button className="primary" disabled={!defs.length} onClick={() => dispatch({ t: 'defend', uid: defs[0], ...(defs.length > 1 ? { more: defs.slice(1) } : {}) })}>
 							{defs.length ? `Confirm: defend with ${defs.length > 1 ? `${defs.length} characters` : nameOf(g, defs[0])}` : 'Confirm defender'}
 						</button>
-						<button onClick={() => dispatch({ t: 'defend', uid: null })}>No defender (undefended)</button>
+						{!head.all && <button onClick={() => dispatch({ t: 'defend', uid: null })}>No defender (undefended)</button>}
 					</div>
 				</div>
 			)
