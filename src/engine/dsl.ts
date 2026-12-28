@@ -449,7 +449,7 @@ export type Step =
 	/** Erebor Guard: discard from your deck to play it for less? */
 	| { s: 'offerLess'; id: string }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' }
+	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -986,6 +986,16 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^choose a Hobbit hero and an attribute \(.+?\)\. Add .+?'s \[willpower\] to that hero's chosen attribute until the end of the phase\.?/i, () => [{ s: 'ally', do: 'rosie' }]],
 	[/^return Messenger Raven to it'?s owner's hand and name a card type\. Choose a player to look at the top card of (?:his|their) deck\./i, () => [{ s: 'toHand', to: { r: 'self' } }, { s: 'ally', do: 'raven' }]],
 	[/^play an Item attachment on him from your hand for no cost\.?$/i, () => [{ s: 'ally', do: 'wiglaf' }]],
+	// Tactics allies
+	[/^search the top (\d+) cards of your deck for (?:1|a|an) (.+? attachment)\. Add that card to your hand and shuffle the other cards back into your deck\.?$/i, (m) => [{ s: 'searchDeck', top: Number(m[1]), n: 1, what: m[2], to: 'hand', who: 'you' }]],
+	[/^deal 1 damage to an enemy engaged with you\.? ?\(Deal 2 damage instead if that enemy['’]s engagement cost is higher than your threat\.?\)\.?$/i, () => [{ s: 'ally', do: 'maggot' }]],
+	[/^deal X damage to the defending enemy\.(?: X is the amount of damage on .+?\.?)?$|^deal X damage to the defending enemy, where X is the amount of damage on .+?\.?$/i, () => [{ s: 'ally', do: 'beechbone' }]],
+	[/^deal 2 damage to another enemy that shares a Trait with the destroyed enemy\.(?: Any player may trigger this response\.)?$/i, () => [{ s: 'ally', do: 'azain' }]],
+	[/^place X progress on a location, where X is the destroyed enemy['’]s printed \[threat\]\.?$/i, () => [{ s: 'ally', do: 'guardian' }]],
+	[/^pay 1 \[tactics\] resource or discard it from play\.?$/i, () => [{ s: 'ally', do: 'emissary' }]],
+	[/^search the top 5 cards of the encounter deck for a non-unique enemy and put it into play engaged with you\. If no enemy enters play by this effect, discard .+?\. Shuffle the encounter deck\.?$/i, () => [{ s: 'ally', do: 'hunter' }]],
+	[/^search your discard pile for an Eagle ally and put it into play under your control\. At the end of the round, if that ally is still in play, add it to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Eagle' }, to: 'play' }, { s: 'ally', do: 'windlord' }]],
+	[/^Ready (.+?)\. At the end of the phase in which you triggered this effect, shuffle \1 back into your deck\.(?: \(Limit once per phase\.\))?$/i, () => [{ s: 'ready', to: { r: 'self' } }, { s: 'ally', do: 'bear' }]],
 	// (offered as a Gondor character defends: collect() in engine.ts)
 	[/^Ready a defending Gondor character\. That character gets \+1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'ready', to: { r: 'that' } }, { s: 'mod', to: { r: 'that' }, stat: 'def', n: 1, until: 'phase' }]],
 	[/^that enemy cannot attack you until the end of the round\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'attack' }], until: 'round' }]],

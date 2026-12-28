@@ -3775,6 +3775,13 @@ const poolOf = (g: Game, uid: number | null) => {
 	if (!i) return null
 	return isHero(g, i.uid) ? i : i.attachedTo != null ? g.inst[i.attachedTo] ?? null : i.res ? i : null
 }
+const engagedWith = (g: Game, p: number) => Object.values(g.inst).filter((i) => i.zone === 'engaged' && i.ctl === p && isEnemy(g, i.uid)).map((i) => i.uid)
+const locationsOut = (g: Game) => Object.values(g.inst).filter((i) => (i.zone === 'staging' || i.zone === 'active') && isLocation(g, i.uid)).map((i) => i.uid)
+/** Enemies in play sharing a Trait with a (destroyed) card. */
+const sharingFoes = (g: Game, id?: string) => {
+	const traits = (id ? card(id).traits ?? '' : '').split('.').map((t) => bareName(t.trim())).filter(Boolean)
+	return Object.values(g.inst).filter((i) => (i.zone === 'staging' || i.zone === 'engaged') && isEnemy(g, i.uid) && traitsOf(g, i.uid).some((t) => traits.includes(bareName(t)))).map((i) => i.uid)
+}
 const handFits = (id: string, what?: string) => !what || what.split(' or ').some((w) => w.trim().split(' ').every((x) => fits(id, x.toLowerCase()) || (/^unique$/i.test(x) && !!card(id).unique)))
 /** Can these costs be paid right now? (Choices: enough cards to choose from.) */
 function canPay(g: Game, steps: Step[], uid: number | null, p: number): boolean {
@@ -3941,6 +3948,8 @@ function collect(g: Game, ev: Ev): Job[] {
 				if (ev.k === 'destroyed') job.by = ev.by
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
+				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
+				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length)))) continue
 				if (ev.k === 'justRevealed') job.wizard = ev.id
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
@@ -5944,6 +5953,68 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			if (why) log(g, why)
 			return 'ok'
 		}
+		case 'maggot': {
+			const got = chooseCards(g, job, `${key}:foe`, engagedWith(g, p), 1, p, `${job.title}: tap an enemy engaged with you.`)
+			if (!got) return 'wait'
+			const u = got[0]
+			if (u != null) job.steps.splice(job.i + 1, 0, { s: 'damage', to: { r: 'that' }, n: stat(g, u, 'eng') > P.threat ? 2 : 1 })
+			job.that = got
+			return 'ok'
+		}
+		case 'beechbone': {
+			const n = self != null ? g.inst[self].damage : 0
+			if (n) job.steps.splice(job.i + 1, 0, { s: 'damage', to: { r: 'attacker' }, n })
+			return 'ok'
+		}
+		case 'azain': {
+			const got = chooseCards(g, job, `${key}:foe`, sharingFoes(g, job.gone?.id), 1, p, `${job.title}: tap an enemy to deal 2 damage to.`)
+			if (!got) return 'wait'
+			job.that = got
+			if (got.length) job.steps.splice(job.i + 1, 0, { s: 'damage', to: { r: 'that' }, n: 2 })
+			return 'ok'
+		}
+		case 'guardian': {
+			const got = chooseCards(g, job, `${key}:place`, locationsOut(g), 1, p, `${job.title}: tap a location.`)
+			if (!got) return 'wait'
+			job.that = got
+			const n = job.gone?.id ? Number(card(job.gone.id).threat) || 0 : 0
+			if (got.length && n) job.steps.splice(job.i + 1, 0, { s: 'progress', to: { r: 'that' }, n })
+			return 'ok'
+		}
+		case 'emissary': {
+			if (self == null) return 'ok'
+			const can = purse(g, p, 'Tactics').filter((h) => h.res > 0).map((h) => h.uid)
+			const got = chooseCards(g, job, `${key}:pay`, can, 1, p, `${job.title}: tap a [tactics] hero to pay 1 resource, or none to discard ${nameOf(g, self)}.`, true)
+			if (!got) return 'wait'
+			if (got.length) g.inst[got[0]].res -= 1
+			else removeInst(g, self)
+			return 'ok'
+		}
+		case 'hunter': {
+			const can = g.encounter.slice(0, 5).filter((id) => card(id).type === 'Enemy' && !card(id).unique)
+			if (can.length && !job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'encounter', pick: 1, to: 'name', key, rest: 'keep', must: 'put into play engaged with you' })
+				return 'wait'
+			}
+			const id = can.length ? can[g.picked?.[0] ?? 0] : undefined
+			if (id) g.encounter.splice(g.encounter.indexOf(id), 1)
+			g.encounter = shuffle(g.encounter, g.rng)
+			if (id) comeIn(g, id, 'engaged', p)
+			else if (self != null) {
+				log(g, `${job.title}: no enemy to find, so ${nameOf(g, self)} is discarded.`)
+				removeInst(g, self)
+			}
+			return 'ok'
+		}
+		case 'windlord': {
+			// (an empty discard pile leaves "that" as Gwaihir himself)
+			const came = job.that.filter((u) => u !== job.src && g.inst[u])
+			if (came.length) (g.delayed ??= []).push({ at: 'refresh', job: { title: job.title, steps: [{ s: 'toHand', to: { r: 'that' } }], i: 0, src: null, player: p, that: came, picks: {} } })
+			return 'ok'
+		}
+		case 'bear':
+			if (self != null) (g.delayed ??= []).push({ at: g.phase === 'staging' ? 'quest' : g.phase, job: { title: job.title, steps: [{ s: 'rohan', do: 'home' }], i: 0, src: null, player: p, that: [self], picks: {} } })
+			return 'ok'
 		case 'rosie': {
 			const can = Object.values(g.inst).filter((i) => i.zone === 'play' && !i.enc && card(i.id).type === 'Hero' && traitsOf(g, i.uid).includes('Hobbit')).map((i) => i.uid)
 			const got = chooseCards(g, job, `${key}:hero`, can, 1, p, `${job.title}: tap a Hobbit hero.`)

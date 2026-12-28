@@ -52,3 +52,4 @@
 `lead2` steps (Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch). Hold the Line and Anchor Watch mark the waiting `askDefend` job, which makes the defend prompt `max: 3` or `all`. A `choose` prompt overwrites `job.that`, so remember anything needed from it in `job.picks` first. “Valour Planning Action:” is read as a Valour ability.
 
 - Ranger Summons: no set-aside pile; `shuffleAside` with `own` makes the Ranger of the North when played (`Player.rangers`, 3 per player, so old saves work). Its reveal asks the first player who controls it (`takeControl` with `pick`).
+- Tactics allies (`ally` steps): `sharingFoes`, `locationsOut`, `engagedWith` also stop a response being offered with no target; end-of-phase/round returns use `g.delayed` (`refresh` = end of round).
