@@ -272,6 +272,9 @@ for (const re of [
 	// Knight of Minas Tirith: abilitiesOf() in rules.ts; Eagles of the Misty Mountains: stat()
 	/^if each of your heroes has a printed \[\w+\] hero resource icon, .+ gains: "response: after ~/i,
 	/gets \+1 \[attack\] and \+1 \[defense\] for each facedown attachment it has\.?$/i,
+	// Northern Bowmaster: cantPlay(); Skinbark: alonePast()
+	/^you cannot play .+ from your hand unless you are engaged with an enemy\.?$/i,
+	/^while .+ is attacking alone against an orc enemy, that enemy does not count its \[defense\]\.?$/i,
 ]) LIVE_TEXT.push([re, () => true])
 
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */

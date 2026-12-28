@@ -68,6 +68,8 @@ function one(p: string): Step[] | null {
 	if (/^return an enemy engaged with you to the staging area$/i.test(t)) return [{ s: 'toStaging', to: { r: 'choose', f: { type: 'enemy', zone: 'engaged', ctl: 'you' }, n: 1 } }]
 	// Fastred: once the attack is over
 	if (/^return that enemy to the staging area$/i.test(t)) return [{ s: 'after', then: [{ s: 'toStaging', to: { r: 'attacker' } }] }]
+	// Landroval
+	if (/^return (?:this|landroval) to (?:his|its) owner's hand$/i.test(t)) return [{ s: 'toHand', to: { r: 'self' } }]
 	// Wiglaf
 	if (/^exhaust an attachment on this$/i.test(t)) return [{ s: 'ally', do: 'wiglafPay' }]
 	if ((m = /^exhaust (.+)$/i.exec(t))) {

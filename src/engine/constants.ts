@@ -48,6 +48,8 @@ export type Count =
 	/** Printed cost of the allies in the staging area (Retreat from Osgiliath). */
 	| { o: 'strayCost' }
 	| { o: 'discardAllies' }
+	/** Other copies of this card in your discard pile. */
+	| { o: 'discardCopies' }
 	/** Hit points it has left. */
 	| { o: 'hpLeft' }
 	/** The [threat] an enemy had when it left play. */
@@ -219,6 +221,7 @@ export function count(s0: string): Count | null {
 	if (/^progress(?: tokens?)? on (?:the|each) active location$/i.test(s)) return { o: 'activeProgress' }
 	if (/^the mire value of the active location$/i.test(s)) return { o: 'activeMire' }
 	if (/^the total cost of each ally in the staging area$/i.test(s)) return { o: 'strayCost' }
+	if (/^cop(?:y|ies) of ~ in your discard pile$/i.test(s)) return { o: 'discardCopies' }
 	if (/^all(?:y|ies) in your discard pile$/i.test(s)) return { o: 'discardAllies' }
 	if (/^that location's mire value$/i.test(s)) return { o: 'goneMire' }
 	if (/^excess points? of damage$/i.test(s)) return { o: 'excess' }
@@ -632,7 +635,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 		return base && more && [...base, ...more]
 	}
 	// Hobbit Archer
-	if ((m = /^(~ gets \+\d+ \[attack\]) while attacking an enemy with a higher engagement cost than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: 'self', s: 'attacking' } }, { x: { c: 'foeAbove' } }])
+	if ((m = /^(~ gets \+\d+ \[attack\]) while attacking an enemy with (?:a higher engagement cost|an engagement cost higher) than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: 'self', s: 'attacking' } }, { x: { c: 'foeAbove' } }])
 	// "Attached hero gets +1 [attack] when attacking an Orc" (as a trait, or "an Orc enemy")
 	if ((m = /^((?:attached (?:hero|character|ally)|~) gets \+\d+ \[attack\]) (?:when|while) attacking an? (\w+)(?: enemy)?$/i.exec(t)) && isTrait(m[2])) {
 		const r = read(m[1], [...cond, { x: { c: 'state', t: /^~/.test(m[1]) ? 'self' : 'attached', s: 'attacking' } }, { x: { c: 'foe', f: { type: 'enemy', trait: m[2] } } }])

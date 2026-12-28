@@ -105,6 +105,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return about.gone?.mire ?? 0
 		case 'strayCost':
 			return Object.values(g.inst).reduce((t, x) => t + (stray(g, x) ? n(sideDef(g, x.uid).cost) : 0), 0)
+		case 'discardCopies':
+			return (g.players[youOf(g, src)]?.discard ?? []).filter((id) => i && sideOf(id).name === sideOf(i.id).name).length
 		case 'discardAllies':
 			return (g.players[youOf(g, src)]?.discard ?? []).filter((id) => sideOf(id).type === 'Ally').length
 		case 'hpLeft':

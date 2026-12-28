@@ -220,6 +220,9 @@ const T: [RegExp, Make][] = [
 	// Terrible to Behold, Taste it Again!
 	[/^you declare (.+?) as a defender against an attack made by an engaged enemy$/, (m) => [{ k: 'defender', who: W(`${m[1]} you control`) }]],
 	[/^(.+?) defends an attack made by an enemy with (?:an )?engagement cost higher than your threat$/, (m) => [{ k: 'stood', who: W(m[1]), above: true }]],
+	// Winged Guardian, Vassal of the Windlord
+	[/^an attack in which (.+?) defends resolves$/, (m) => [{ k: 'stood', who: W(m[1]) }]],
+	[/^an attack in which (.+?) attacked resolves$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
 	[/^you declare (.+?) as a defender$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) attacks or defends$/, (m) => [{ k: 'attacks', who: W(m[1]) }, { k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) defends (?:an|against an) attack and takes no damage(?: while defending that attack)?$/, (m) => [{ k: 'defended', who: W(m[1]) }]],

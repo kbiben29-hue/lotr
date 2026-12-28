@@ -51,6 +51,8 @@ export interface Inst {
 	mods: Mod[]
 	/** The round in which it last spent resources. */
 	paidRound?: number
+	/** The hero whose pool alone paid for this card. */
+	paidBy?: number
 	/** Man the Walls: cannot quest in this round. */
 	walled?: number
 	/** Resource icons gained until the end of the phase (Narvi's Belt). */
@@ -122,6 +124,8 @@ export interface Player {
 	cheaper?: { at: string; n: number }
 	/** Heir of Valandil. */
 	heir?: { at: string; n: number }
+	/** Soldier of Dol Amroth. */
+	soldier?: { at: string; n: number }
 	/** Man the Walls: the next ally this phase. */
 	walls?: { at: string; n: number }
 	/** The Gathering Storm: the next ally this phase is cheaper. */

@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**79 of 276 jobs done. 2067 of 5229 cards (40%) need nothing more.**
+**80 of 276 jobs done. 2079 of 5229 cards (40%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (7/28)
+## 6. Allies, attachments and events (8/28)
 
 The cards you build decks with, by sphere.
 
@@ -126,13 +126,13 @@ The cards you build decks with, by sphere.
 - [x] **P-leadership-events-a-k** ~~Leadership events A-K~~
 - [x] **P-leadership-events-l-z** ~~Leadership events L-Z~~
 - [x] **P-tactics-allies-a-k** ~~Tactics allies A-K~~
-- [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 13
+- [x] **P-tactics-allies-l-z** ~~Tactics allies L-Z~~
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 19
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 17
 - [ ] **P-tactics-events-a-k** Tactics events A-K · 21
 - [ ] **P-tactics-events-l-z** Tactics events L-Z · 21
 - [ ] **P-spirit-allies-a-k** Spirit allies A-K · 25
-- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 15
+- [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 14
 - [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 11
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 19
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 30

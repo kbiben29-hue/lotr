@@ -449,7 +449,7 @@ export type Step =
 	/** Erebor Guard: discard from your deck to play it for less? */
 	| { s: 'offerLess'; id: string }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' }
+	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -997,7 +997,12 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^deal X damage to the defending enemy\.(?: X is the amount of damage on .+?\.?)?$|^deal X damage to the defending enemy, where X is the amount of damage on .+?\.?$/i, () => [{ s: 'ally', do: 'beechbone' }]],
 	[/^deal 2 damage to another enemy that shares a Trait with the destroyed enemy\.(?: Any player may trigger this response\.)?$/i, () => [{ s: 'ally', do: 'azain' }]],
 	[/^place X progress on a location, where X is the destroyed enemy['’]s printed \[threat\]\.?$/i, () => [{ s: 'ally', do: 'guardian' }]],
-	[/^pay 1 \[tactics\] resource or discard it from play\.?$/i, () => [{ s: 'ally', do: 'emissary' }]],
+	[/^Give .+? sentinel and \+1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'ally', do: 'sentry' }]],
+	[/^put the top card of your discard pile on the bottom of your deck\.?$/i, () => [{ s: 'ally', do: 'nori' }]],
+	[/^reduce the cost of the next +\[tactics\] card you play this phase by 1\.?$/i, () => [{ s: 'ally', do: 'soldier' }]],
+	[/^put that hero back into play, with 1 damage token on it\.?$/i, () => [{ s: 'ally', do: 'landroval' }]],
+	[/^if you paid all of its resource cost from a single hero's resource pool, attach a Weapon or Armor attachment from your hand or discard pile to that hero/i, () => [{ s: 'ally', do: 'smith' }]],
+	[/^pay 1 \[tactics\] resource or discard (?:it|this|Winged Guardian) from play\.?$/i, () => [{ s: 'ally', do: 'emissary' }]],
 	[/^search the top 5 cards of the encounter deck for a non-unique enemy and put it into play engaged with you\. If no enemy enters play by this effect, discard .+?\. Shuffle the encounter deck\.?$/i, () => [{ s: 'ally', do: 'hunter' }]],
 	[/^search your discard pile for an Eagle ally and put it into play under your control\. At the end of the round, if that ally is still in play, add it to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Eagle' }, to: 'play' }, { s: 'ally', do: 'windlord' }]],
 	[/^Ready (.+?)\. At the end of the phase in which you triggered this effect, shuffle \1 back into your deck\.(?: \(Limit once per phase\.\))?$/i, () => [{ s: 'ready', to: { r: 'self' } }, { s: 'ally', do: 'bear' }]],

@@ -3772,6 +3772,11 @@ const look = (g: Game): Look => ({
 })
 /** Events about cards on their way out: their own effects still happen. */
 const GOING = new Set(['destroyed', 'leaves', 'explored', 'stageDone', 'victory', 'mired'])
+/** Mirkwood Runner, Skinbark (Orcs only): attacking alone, the enemy's defense doesn't count. */
+export function alonePast(g: Game, uid: number, foe: number) {
+	const m = /While .+? is attacking alone(?: against an? (\w+) enemy)?, (?:the defending|that) enemy does not count its \[defense\]/i.exec(plain(sideDef(g, uid).text))
+	return !!m && !R.isBlank(g, g.inst[uid]) && (!m[1] || traitsOf(g, foe).includes(m[1]))
+}
 /** Heroes that can pay resources of a sphere (none = any hero). */
 const purse = (g: Game, p: number, sphere?: string) => heroes(g, p).filter((h) => !sphere || hasIcon(g, h.uid, sphere))
 /** The card whose pool "its resource pool" means: the hero itself, or the hero an attachment is on. */
@@ -3799,6 +3804,8 @@ const bearsFor = (g: Game, p: number) => [...new Set([...g.players[p].hand, ...g
 	const c = card(id)
 	return c.type === 'Ally' && /\bBeorning\b/.test(c.traits ?? '') && Number(c.cost) >= 3 && !(c.unique && Object.values(g.inst).some((i) => !i.enc && i.zone === 'play' && card(i.id).name === c.name))
 })
+/** Master Ironsmith: the Weapons and Armor that can go on this hero for free. */
+const smithFor = (g: Game, p: number, host: number) => [...new Set([...g.players[p].hand, ...g.players[p].discard])].filter((id) => card(id).type === 'Attachment' && /\b(Weapon|Armou?r)\b/.test(card(id).traits ?? '') && !attachTargetOk(g, id, host, p))
 const engagedWith = (g: Game, p: number) => Object.values(g.inst).filter((i) => i.zone === 'engaged' && i.ctl === p && isEnemy(g, i.uid)).map((i) => i.uid)
 const locationsOut = (g: Game) => Object.values(g.inst).filter((i) => (i.zone === 'staging' || i.zone === 'active') && isLocation(g, i.uid)).map((i) => i.uid)
 /** Enemies in play sharing a Trait with a (destroyed) card. */
@@ -3974,7 +3981,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
 				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
-				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length)))) continue
+				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
 				if (ev.k === 'justRevealed') job.wizard = ev.id
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
@@ -5151,7 +5158,7 @@ function sysJob(g: Game, k: SysJob) {
 			g.fight = { attackers: who, defender: k.enemy }
 			const atk = attackTotal(g, who, k.enemy) + (k.bonus ?? 0)
 			// Mirkwood Runner: alone, it goes past the defense
-			const past = who.length === 1 && /While .+ is attacking alone, the defending enemy does not count its \[defense\]/i.test(plain(sideDef(g, who[0]).text)) && !R.isBlank(g, g.inst[who[0]])
+			const past = who.length === 1 && alonePast(g, who[0], k.enemy)
 			// Bard the Bowman: a ranged attack (on an enemy engaged with another player) takes 2 off its defense for the phase
 			const foe = g.inst[k.enemy]
 			if (foe.zone === 'engaged' && foe.ctl !== k.player)
@@ -5404,6 +5411,8 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	if (walls && walls.at === phaseKey(g) && card(id).type === 'Ally') k = Math.max(0, k - walls.n)
 	const storm = g.players[p].storm
 	if (storm && storm.at === phaseKey(g) && card(id).type === 'Ally') k = Math.max(0, k - storm.n)
+	const soldier = g.players[p].soldier
+	if (soldier && soldier.at === phaseKey(g) && card(id).sphere === 'Tactics') k = Math.max(0, k - soldier.n)
 	return g.players[p].grima === g.round ? Math.max(0, k - 1) : k
 }
 const dunedainAlly = (id: string) => card(id).type === 'Ally' && /\bDúnedain\./.test(card(id).traits ?? '')
@@ -5546,6 +5555,8 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (g.phase !== 'combat' || g.resolvedAt === phaseKey(g)) return 'Play it in the combat phase, before any attack has resolved.'
 		if (!active(g).some((q) => engaged(g, q).some((e) => e.shadows.length))) return 'No enemy has a shadow card.'
 	}
+	// Northern Bowmaster
+	if (!free && /You cannot play .+? from your hand unless you are engaged with an enemy/i.test(plain(c.text)) && !engagedWith(g, p).length) return 'Play it only while you are engaged with an enemy.'
 	for (const s of sentences(plain(c.text))) {
 		const w = /^(play only|you can only play)/i.test(s) ? readPlayIf(s) : null
 		if (w && 'onceRound' in w && (g.players[p].played ?? []).some((x) => card(x).name === c.name)) return `Only one ${c.name} each round.`
@@ -6081,6 +6092,48 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			;(g.delayed ??= []).push({ at: g.phase === 'staging' ? 'quest' : g.phase, job: { title: job.title, steps: [{ s: 'discard', to: { r: 'that' } }], i: 0, src: null, player: p, that: [uid], picks: {} } })
 			return 'ok'
 		}
+		case 'sentry': {
+			if (self == null) return 'ok'
+			;(g.lasting ??= []).push({ src: self, uids: [self], rule: { cond: [], t: 'self', eff: [{ e: 'kw', kw: 'Sentinel' }] }, until: 'phase' })
+			g.inst[self].mods.push({ stat: 'def', n: 1, until: 'phase' })
+			log(g, `${nameOf(g, self)} gets sentinel and +1 [defense] until the end of the phase.`)
+			return 'ok'
+		}
+		case 'nori': {
+			const id = P.discard.pop()
+			if (id) P.deck.push(id), log(g, `${card(id).name} goes to the bottom of ${P.name}'s deck.`)
+			return 'ok'
+		}
+		case 'soldier': {
+			P.soldier = { at: phaseKey(g), n: (P.soldier?.at === phaseKey(g) ? P.soldier.n : 0) + 1 }
+			log(g, `The next Tactics card ${P.name} plays this phase costs ${P.soldier.n} less.`)
+			return 'ok'
+		}
+		case 'landroval': {
+			const { id, owner = p } = job.gone ?? {}
+			const at = id ? g.players[owner].discard.lastIndexOf(id) : -1
+			if (at < 0) return 'ok'
+			g.players[owner].discard.splice(at, 1)
+			const uid = enterFree(g, id!, owner)
+			g.inst[uid].damage = 1
+			return 'ok'
+		}
+		case 'smith': {
+			const host = self == null ? undefined : g.inst[self].paidBy
+			if (host == null || !g.inst[host]) return 'ok'
+			const can = smithFor(g, p, host)
+			if (!can.length) return 'ok'
+			if (!job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'hand', pick: 1, to: 'name', key, rest: 'keep', note: `Tap a Weapon or Armor (hand or discard pile) to attach to ${nameOf(g, host)} for free, or take nothing.` })
+				return 'wait'
+			}
+			const id = (g.picked ?? []).map((x) => can[x])[0]
+			if (!id) return 'ok'
+			if (!P.hand.includes(id)) P.hand.push(...P.discard.splice(P.discard.lastIndexOf(id), 1))
+			const why = play(g, { t: 'play', player: p, hand: P.hand.lastIndexOf(id), target: host }, p)
+			if (why) log(g, why)
+			return 'ok'
+		}
 		case 'skin': {
 			const can = bearsFor(g, p)
 			if (!can.length) return 'ok'
@@ -6475,8 +6528,11 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	}
 	const full = freeFor != null ? 0 : costOf(g, it.player, id, it.target ?? undefined)
 	const k = full === 'X' ? full : Math.max(0, full - (less ?? 0))
+	// Master Ironsmith: pay() takes from the richest hero first, so one pool pays if it can
+	const single = k !== 'X' && k > 0 ? payers(g, it.player, id).slice().sort((a, b) => g.inst[b].res - g.inst[a].res).find((u) => g.inst[u].res >= k) : undefined
 	const err = pay(g, it.player, id, k === 'X' ? 0 : k)
 	if (err) return err
+	if (c.sphere === 'Tactics') delete P.soldier
 	P.hand.splice(it.hand, 1)
 	P.played = [...(P.played ?? []), id]
 	if (silvanAlly(id)) delete P.cheaper
@@ -6487,6 +6543,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	log(g, `${pname(g, it.player)} plays ${c.name}${k === 'X' ? (paysX(id) ? '' : ' (X cost: pay it by hand)') : k ? ` (${k})` : ''}.`)
 	if (c.type === 'Ally') {
 		const uid = addInst(g, id, 'play', it.player, own)
+		if (single != null) g.inst[uid].paidBy = single
 		startsWith(g, uid)
 		// Man the Walls
 		if (P.walls?.at === phaseKey(g)) {
