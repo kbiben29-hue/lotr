@@ -53,3 +53,4 @@
 
 - Ranger Summons: no set-aside pile; `shuffleAside` with `own` makes the Ranger of the North when played (`Player.rangers`, 3 per player, so old saves work). Its reveal asks the first player who controls it (`takeControl` with `pick`).
 - Tactics allies (`ally` steps): `sharingFoes`, `locationsOut`, `engagedWith` also stop a response being offered with no target; end-of-phase/round returns use `g.delayed` (`refresh` = end of round).
+- Elfhelm’s hand Action is its own intent (`handAct`, button on the lifted card). Knight of Minas Tirith’s gained Response is added in `R.abilitiesOf`. Eagles of the Misty Mountains keep card ids in `Inst.facedown`, discarded when they leave play.

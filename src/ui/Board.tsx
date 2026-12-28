@@ -8,7 +8,9 @@ import {
 	attachments,
 	attachTargetOk,
 	canPayTravel,
+	cantHandAct,
 	cantPlay,
+	handAction,
 	TOP,
 	topCard,
 	unattached,
@@ -568,6 +570,18 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 								return card(inHand(lifted.index)!).type === 'Attachment' ? 'Drag it onto the card to attach it to.' : 'Drag it up onto the table to play it.'
 							})()}
 						</p>
+						{lifted.index !== TOP && handAction(inHand(lifted.index)!) && turnOk && (
+							<button
+								disabled={!!cantHandAct(g, me, lifted.index)}
+								title={cantHandAct(g, me, lifted.index) ?? ''}
+								onClick={() => {
+									tryDispatch({ t: 'handAct', player: me, hand: lifted.index })
+									setLifted(null)
+								}}
+							>
+								{handAction(inHand(lifted.index)!)}
+							</button>
+						)}
 						{playable(lifted.index) && (
 							<button
 								className="primary"

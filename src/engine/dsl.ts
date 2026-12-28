@@ -449,7 +449,7 @@ export type Step =
 	/** Erebor Guard: discard from your deck to play it for less? */
 	| { s: 'offerLess'; id: string }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' }
+	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -987,6 +987,11 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^return Messenger Raven to it'?s owner's hand and name a card type\. Choose a player to look at the top card of (?:his|their) deck\./i, () => [{ s: 'toHand', to: { r: 'self' } }, { s: 'ally', do: 'raven' }]],
 	[/^play an Item attachment on him from your hand for no cost\.?$/i, () => [{ s: 'ally', do: 'wiglaf' }]],
 	// Tactics allies
+	[/^choose an enemy in the staging area\. Engage that enemy and exhaust .+? to declare it as attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'ally', do: 'knight' }]],
+	[/^you may attach that card facedown to Eagles of the Misty Mountains\.?$/i, () => [{ s: 'ally', do: 'nest' }]],
+	[/^cancel 1 point of damage just dealt to a character\.?$/i, () => [{ s: 'ally', do: 'honour' }]],
+	[/^cancel up to 5 damage just dealt to a character\.?$/i, () => [{ s: 'ally', do: 'honour5' }]],
+	[/^Choose a Beorning ally with printed cost 3 or more in your hand or discard pile\. Discard .+? to put that ally into play\.?$/i, () => [{ s: 'ally', do: 'skin' }]],
 	[/^search the top (\d+) cards of your deck for (?:1|a|an) (.+? attachment)\. Add that card to your hand and shuffle the other cards back into your deck\.?$/i, (m) => [{ s: 'searchDeck', top: Number(m[1]), n: 1, what: m[2], to: 'hand', who: 'you' }]],
 	[/^deal 1 damage to an enemy engaged with you\.? ?\(Deal 2 damage instead if that enemy['’]s engagement cost is higher than your threat\.?\)\.?$/i, () => [{ s: 'ally', do: 'maggot' }]],
 	[/^deal X damage to the defending enemy\.(?: X is the amount of damage on .+?\.?)?$|^deal X damage to the defending enemy, where X is the amount of damage on .+?\.?$/i, () => [{ s: 'ally', do: 'beechbone' }]],

@@ -387,8 +387,13 @@ export function abilitiesOf(g: Game, uid: number): Ability[] {
 	const own = isBlank(g, g.inst[uid]) ? [] : printedAbilities(sideDef(g, uid))
 	let more: Ability[] | null = null
 	for (const { e } of on(g, uid, 'text')) if (e.e === 'text') more = [...(more ?? []), ...abilities(e.text.replace(/~/g, sideDef(g, uid).name)).filter((a) => a.kind !== 'passive')]
+	// Knight of Minas Tirith: 'If each of your heroes has a printed [tactics] hero resource icon, … gains: "…"'
+	const gift = own.length ? /^If each of your heroes has a printed \[(\w+)\] hero resource icon, .+? gains: "(.+)"$/i.exec(plain(sideDef(g, uid).text)) : null
+	if (gift && Object.values(g.inst).every((h) => h.zone !== 'play' || h.enc || h.ctl !== g.inst[uid].ctl || !/Hero/.test(card(h.id).type) || card(h.id).sphere?.toLowerCase() === gift[1].toLowerCase())) more = [...(more ?? []), ...giftOf(gift[2])]
 	return more ? [...own, ...more] : own
 }
+const gifts = new Map<string, Ability[]>()
+const giftOf = (t: string) => gifts.get(t) ?? gifts.set(t, abilities(t).filter((a) => a.kind !== 'passive')).get(t)!
 /** Is this forbidden for a card right now? */
 export function forbidden(g: Game, act: Act, uid: number): boolean {
 	// Man the Walls

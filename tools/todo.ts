@@ -37,6 +37,9 @@ const HANDLED: Record<string, string> = {
 	'c10ac747-573f-46c7-a228-8b6d1cd8875a': 'The Ring-bearer Sets Out: splitUp() / takeFirst() / reveal() in engine.ts',
 	'bf56e98f-1aa5-4e79-a116-d99bf2408e07': 'Fire-filled Trench: the cancel step in engine.ts',
 	'51223bd0-ffd1-11df-a976-0801206c9016': 'Mirkwood Runner: playerHit in engine.ts (the rest of its box is a quotation)',
+	'0ff72c0f-a6d6-48d3-8781-1988a7e3ba11': 'Elfhelm: an Action used from your hand (cantHandAct() / handAction() in engine.ts)',
+	'14484ab5-ed04-4091-b7fc-b3d01c59a93b': 'Elfhelm: an Action used from your hand (cantHandAct() / handAction() in engine.ts)',
+	'51223bd0-ffd1-11df-a976-0801205c9005': 'Elfhelm: an Action used from your hand (cantHandAct() / handAction() in engine.ts)',
 	'8948aa81-f7fb-4979-9add-555598df529a': 'Seat of Seeing: no burden cards outside campaign mode',
 }
 
@@ -266,6 +269,9 @@ for (const re of [
 	/^the players cannot (advance|defeat this stage) unless the first player controls smeagol( and there are at least \d+ locations in the victory display)?\.?$/i,
 	// Knight of the White Tower: funds() in engine.ts
 	/resource cost must be paid from a single hero.s resource pool\.?$/i,
+	// Knight of Minas Tirith: abilitiesOf() in rules.ts; Eagles of the Misty Mountains: stat()
+	/^if each of your heroes has a printed \[\w+\] hero resource icon, .+ gains: "response: after ~/i,
+	/gets \+1 \[attack\] and \+1 \[defense\] for each facedown attachment it has\.?$/i,
 ]) LIVE_TEXT.push([re, () => true])
 
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */

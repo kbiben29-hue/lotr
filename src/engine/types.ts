@@ -41,6 +41,8 @@ export interface Inst {
 	/** Resource tokens (a hero's resource pool, or tokens on an encounter card). */
 	res: number
 	attachedTo: number | null
+	/** Cards facedown on it (Eagles of the Misty Mountains). */
+	facedown?: string[]
 	/** Encounter cards dealt face down as shadow cards (card ids). */
 	shadows: string[]
 	committed?: boolean
@@ -402,6 +404,8 @@ export type Intent =
 	| { t: 'keep'; player: number; mulligan: boolean; discard?: number[] }
 	| { t: 'play'; player: number; hand: number; target?: number | null }
 	| { t: 'ability'; player: number; uid: number; line: number }
+	/** An Action used from your hand (Elfhelm). */
+	| { t: 'handAct'; player: number; hand: number }
 	| { t: 'commit'; player: number; uids: number[] }
 	| { t: 'pass' }
 	| { t: 'choose'; uids: number[] }

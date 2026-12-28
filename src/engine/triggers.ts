@@ -297,6 +297,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 		if (a.kind === 'response' && /^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card/i.test(b)) return [{ k: 'wr', who: /treachery/i.test(b.slice(0, 70)) ? { type: 'treachery' } : 'any' }]
 		if (a.kind === 'response' && /^cancel the effect of an encounter card just revealed/i.test(b)) return [{ k: 'justRevealed' }]
 		if (a.kind === 'response' && /^cancel (?:a|the) shadow effect/i.test(b)) return [{ k: 'shadowFx' }]
+		if (a.kind === 'response' && /^cancel (?:up to )?\d+ (?:point of )?damage just dealt to a character/i.test(b)) return [{ k: 'damaged', who: W('a character') }]
 		return null
 	}
 	const first = bare(name).split(/[ ,]/)[0]
