@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**76 of 276 jobs done. 2045 of 5229 cards (39%) need nothing more.**
+**78 of 276 jobs done. 2050 of 5229 cards (39%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (5/28)
+## 6. Allies, attachments and events (6/28)
 
 The cards you build decks with, by sphere.
 
@@ -124,7 +124,7 @@ The cards you build decks with, by sphere.
 - [x] **P-leadership-attachments-a-k** ~~Leadership attachments A-K~~
 - [x] **P-leadership-attachments-l-z** ~~Leadership attachments L-Z~~
 - [x] **P-leadership-events-a-k** ~~Leadership events A-K~~
-- [ ] **P-leadership-events-l-z** Leadership events L-Z · 1
+- [x] **P-leadership-events-l-z** ~~Leadership events L-Z~~
 - [ ] **P-tactics-allies-a-k** Tactics allies A-K · 25
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 13
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 19
@@ -278,7 +278,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-the_siege_of_annuminas** Campaign cards, boons and burdens: The Siege of Annuminas · 9
 - [ ] **C-the_treason_of_saruman** Campaign cards, boons and burdens: The Treason of Saruman · 22
 
-## 9. Everything else (1/10)
+## 9. Everything else (2/10)
 
 Cards that no quest in the game uses, by the box they came in.
 
@@ -286,9 +286,9 @@ Cards that no quest in the game uses, by the box they came in.
 - [ ] **M-angmar_awakened_campaign_expansion** Angmar Awakened Campaign Expansion · 9
 - [ ] **M-dreamchaser_campaign_expansion** Dream-chaser Campaign Expansion · 46
 - [ ] **M-escape_from_khazaddum** Escape from Khazad-dum · 1
-- [ ] **M-roam_across_rhovanion** Roam Across Rhovanion · 2
+- [ ] **M-roam_across_rhovanion** Roam Across Rhovanion · 1
 - [x] **M-the_crossings_of_poros** ~~The Crossings of Poros~~
-- [ ] **M-the_lost_realm** The Lost Realm · 1
+- [x] **M-the_lost_realm** ~~The Lost Realm~~
 - [ ] **M-the_mountain_of_fire** The Mountain of Fire · 3
 - [ ] **M-the_treachery_of_rhudaur** The Treachery of Rhudaur · 5
 - [ ] **M-wrath_and_ruin** Wrath and Ruin · 4
@@ -312,12 +312,12 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 - [ ] **Q-alep_fire_on_the_eastemnet** Fire on the Eastemnet (ALeP - Children of Eorl & Oaths of the Rohirrim) · 31
 - [ ] **Q-alep_the_gap_of_rohan** The Gap of Rohan (ALeP - Children of Eorl & Oaths of the Rohirrim) · 22
 - [ ] **Q-alep_the_glittering_caves** The Glittering Caves (ALeP - Children of Eorl & Oaths of the Rohirrim) · 75
-- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 33
+- [ ] **Q-alep_mustering_of_the_rohirrim** Mustering of the Rohirrim (ALeP - Children of Eorl & Oaths of the Rohirrim) · 32
 - [ ] **Q-alep_blood_in_the_isen** Blood in the Isen (ALeP - Children of Eorl & Oaths of the Rohirrim) · 40
 - [ ] **Q-alep_the_scouring_of_the_shire** The Scouring of the Shire (ALeP - Print on Demand) · 70
 - [ ] **Q-alep_the_nine_are_abroad** The Nine are Abroad (ALeP - Print on Demand) · 131
 - [ ] **Q-alep_the_siege_of_erebor** The Siege of Erebor (ALeP - Print on Demand) · 72
-- [ ] **Q-alep_the_hobbit** The Hobbit (ALeP - Print on Demand) · 112
+- [ ] **Q-alep_the_hobbit** The Hobbit (ALeP - Print on Demand) · 107
 - [ ] **Q-alep_the_mirror_of_galadriel** The Mirror of Galadriel (ALeP - Print on Demand) · 74
 - [ ] **Q-alep_pies_for_the_party** Pies for the Party (ALeP - The Shire's Reckoning & Fell Summer) · 51
 - [ ] **Q-alep_sundown_on_the_shire** Sundown on the Shire (ALeP - The Shire's Reckoning & Fell Summer) · 69

@@ -99,6 +99,8 @@ export interface Player {
 	deck: string[]
 	hand: string[]
 	discard: string[]
+	/** Set-aside allies this player has shuffled into the encounter deck (Ranger Summons). */
+	rangers?: number
 	threat: number
 	/** Threat at the start of the game ("cannot reduce his threat below his initial threat level"). */
 	start?: number

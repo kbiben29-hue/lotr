@@ -2352,6 +2352,18 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'shuffleAside': {
 			const want = bareName(s.name)
+			if (s.own) {
+				const P = g.players[job.player]
+				const ally = Object.values(CARDS).find((c) => c.type === 'Ally' && c.back === 'encounter' && bareName(c.name) === want)
+				if (!ally || (P.rangers ?? 0) >= (ally.limit ?? 3)) {
+					log(g, `(No set aside ${s.name} is left.)`)
+					return 'ok'
+				}
+				P.rangers = (P.rangers ?? 0) + 1
+				g.encounter = shuffle([...g.encounter, ally.id], g.rng)
+				log(g, `A set aside ${ally.name} is shuffled into the encounter deck.`)
+				return 'ok'
+			}
 			if (s.all) {
 				for (const pile of Object.values(g.piles)) for (let k = pile.length - 1; k >= 0; k--) if (bareName(card(pile[k]).name) === want) g.encounter.push(...pile.splice(k, 1))
 				g.encounter = shuffle(g.encounter, g.rng)
@@ -3209,10 +3221,20 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'takeControl': {
 			const us = refs(g, s.to, job, key, 'take control of')
 			if (!us) return 'wait'
+			let to = s.you ? job.player : g.first
+			if (s.pick) {
+				const who = turnOrder(g)
+				const a = (job.asked ??= {})
+				if (who.length > 1 && a[key] == null) {
+					g.queue.push({ kind: 'ask', title: job.title, text: 'Who takes control?', player: g.first, key, options: who.map((q) => pname(g, q)) })
+					return 'wait'
+				}
+				to = who[Number(a[key] ?? 0)]
+			}
 			for (const u of us) {
 				const i = g.inst[u]
 				i.zone = 'play'
-				i.ctl = s.you ? job.player : g.first
+				i.ctl = to
 				i.attachedTo = null
 				log(g, `${pname(g, i.ctl)} takes control of ${nameOf(g, u)}.`)
 			}
@@ -5519,6 +5541,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (a?.phase && a.phase !== g.phase && !(a.phase === 'quest' && g.phase === 'staging')) return `Play it in the ${a.phase} phase.`
 	} else return `${c.type} cards aren't played from hand.`
 	if (c.type === 'Event' && offeredOnly(id)) return 'It is offered to you when it happens.'
+	if (c.name === 'Ranger Summons' && (g.players[p].rangers ?? 0) >= 3) return 'No set aside Ranger of the North is left.'
 	if (c.type === 'Event') {
 		const a = eventAbility(id)
 		if (a && !costSteps(g, a.cost, null, p, c.name).ok) return `You can’t pay for that now: ${a.cost}.`

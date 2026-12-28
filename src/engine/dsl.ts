@@ -305,7 +305,7 @@ export type Step =
 	/** "Choose a different quest to be the current quest until the end of the round, if able. If it did not change, this card gains Doomed 3." */
 	| { s: 'switchQuest'; doomed: number }
 	/** "take control of Misty Mountain Eagle" (the first player) */
-	| { s: 'takeControl'; to: Ref; /** You, not the first player. */ you?: boolean }
+	| { s: 'takeControl'; to: Ref; /** You, not the first player. */ you?: boolean; /** The first player picks who. */ pick?: boolean }
 	/** "The players (as a group) exhaust X characters": the first player picks them. */
 	| { s: 'exhaustN'; n: Amt }
 	/** After the attacks of an `ire` step: "the players cannot place progress on the current quest this round". */
@@ -315,7 +315,7 @@ export type Step =
 	/** "shuffle a Nazgûl enemy from the discard pile into the encounter deck" */
 	| { s: 'reshuffle'; f: Filter }
 	/** "shuffle 1 out of play Ringwraith into the encounter deck" (from the set-aside cards) */
-	| { s: 'shuffleAside'; name: string; all?: boolean }
+	| { s: 'shuffleAside'; name: string; all?: boolean; /** One of the player's own 3 set-aside copies (Ranger Summons). */ own?: boolean }
 	/** "Search the encounter deck and discard pile and add each Nazgûl enemy found to the staging area." */
 	| { s: 'fetchAll'; f: Filter }
 	/** Weather Hills: an enemy goes face down under this location, out of play / comes back when it leaves. */
@@ -1237,6 +1237,8 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 		const ts = m[1].split(/,? or |, /).map((x) => x.trim())
 		if (ts.length > 1) return [{ s: 'perPlayer', who: 'each', steps: [{ s: 'fetchEnc', f: { type: 'enemy', trait: ts.join('|') }, discardToo: true, to: 'staging', differ: true }] }]
 	}
+	if ((m = /^Shuffle 1 of your set aside (.+?) allies with the encounter keyword into the encounter deck\.?$/i.exec(s))) return [{ s: 'shuffleAside', name: m[1], own: true }]
+	if ((m = /^The first player chooses a player to take control of (.+?)\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'takeControl', to: { r: 'self' }, pick: true }]
 	if ((m = /^Shuffle ([A-Z][\w'-]+) into the encounter deck\.?$/.exec(s)) && isCardName(m[1])) return [{ s: 'shuffleAside', name: m[1] }]
 	if (/^(?:This stage cannot be defeated|Each round the players survive gives the Ring-bearer more time to fulfill the quest to Mount Doom)\.?$/i.test(s)) return []
 	if (/^Then, he puts that enemy into play engaged with him\.?$/i.test(s) && flat(out).some((x) => x.s === 'until')) return [{ s: 'perPlayer', who: 'first', steps: [{ s: 'found', to: 'engaged' }] }]

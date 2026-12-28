@@ -422,3 +422,39 @@ test('Tighten Our Belts: only heroes that spent nothing gain', () => {
 	run(g, 'Tighten Our Belts', [], { asked: { '0': 0 } })
 	assert.deepEqual(hs.map((h) => g.inst[h.uid].res), hs.map((_, k) => (k ? 1 : 0)))
 })
+
+test('Ranger Summons shuffles a set aside Ranger of the North in, at most 3 per player', () => {
+	let g = start()
+	const ranger = id('Ranger of the North', 'Ally')
+	const size = g.encounter.length
+	for (let k = 0; k < 4; k++) g = play(g, 'Ranger Summons')
+	assert.equal(g.encounter.filter((x) => x === ranger).length, 3)
+	assert.equal(g.encounter.length, size + 3)
+	g.players[0].hand = [id('Ranger Summons')]
+	assert.equal(cantPlay(g, 0, 0), 'No set aside Ranger of the North is left.')
+})
+
+test('a revealed Ranger of the North joins the player the first player picks', () => {
+	let g = start()
+	const ranger = id('Ranger of the North', 'Ally')
+	foe(g)
+	g.encounter = [ranger, ...g.encounter]
+	g.queue = []
+	g.jobs = [{ title: 'reveal', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'reveal', player: 0 } }]
+	runJobs(g)
+	const q = g.queue[0]
+	assert.equal(q.kind === 'ask' && q.text, 'Who takes control?')
+	g = act(g, { t: 'answer', yes: true, pick: 1 })
+	const r = Object.values(g.inst).find((i) => i.id === ranger)!
+	assert.equal(r.zone, 'play')
+	assert.equal(r.ctl, 1)
+})
+
+test('Ranger Summons needs a Dúnedain hero', () => {
+	const g = start()
+	g.phase = 'planning'
+	g.queue = []
+	g.players[0].hand = [id('Ranger Summons')]
+	for (const h of Object.values(g.inst)) if (card(h.id).name === 'Aragorn' && h.ctl === 0) delete g.inst[h.uid] // the only Dúnedain
+	assert.match(cantPlay(g, 0, 0) ?? '', /D[uú]nedain/)
+})
