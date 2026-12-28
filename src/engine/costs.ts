@@ -97,7 +97,7 @@ function one(p: string): Step[] | null {
 		return [{ s: 'discardHand', who: 'you', n, ...(what ? { what } : {}) }]
 	}
 	if ((m = /^discard (?:the top (?:(\d+|two|three) )?cards? (?:of|from) your deck|(\d+) cards from the top of your deck)$/i.exec(t))) return [{ s: 'discardTop', who: 'you', n: NUM[(m[1] ?? m[2] ?? '1').toLowerCase()] ?? 1 }]
-	if ((m = /^remove this from the game$/i.exec(t))) return [{ s: 'discard', to: { r: 'self' }, gone: true }]
+	if ((m = /^(?:remove this from the game|remove Book of Eldacar from the game)$/i.exec(t))) return [{ s: 'discard', to: { r: 'self' }, gone: true }]
 	if ((m = /^remove (\d+) progress(?: tokens?)? from (.+)$/i.exec(t))) {
 		const to: Ref | null = /^this( cave| location)?$/i.test(m[2]) ? { r: 'self' } : /^this stage|this quest|the (main|current) quest$/i.test(m[2]) ? { r: 'quest' } : refOf(m[2])
 		return to && [{ s: 'unprogress', to, n: Number(m[1]) }]

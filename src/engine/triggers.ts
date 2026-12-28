@@ -51,7 +51,7 @@ export type Ev =
 	| { k: 'gained'; uid: number }
 	| { k: 'engaged'; uid: number; player: number; optional?: boolean }
 	/** An attack by an enemy or a character: before it resolves, and after. */
-	| { k: 'attacks'; uid: number; after: boolean; player: number }
+	| { k: 'attacks'; uid: number; after: boolean; player: number; foe?: number }
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
 	/** A character that attacked by itself, and the damage the enemy didn't need. */
 	| { k: 'alone'; uid: number; excess: number; player: number }
@@ -304,7 +304,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 		return null
 	}
 	const first = bare(name).split(/[ ,]/)[0]
-	let t = a.timing.toLowerCase().replace(/\s+/g, ' ').replace(/ +$/, '')
+	let t = a.timing.toLowerCase().replace(/\s+/g, ' ').replace(/ +$/, '').replace(/\battach hero\b/, 'attached hero')
 	const nm = bare(name)
 	t = bare(t).split(nm).join('~')
 	// "After Aragorn commits…" on "Aragorn, son of…", "After Beorn…"

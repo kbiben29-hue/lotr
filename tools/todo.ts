@@ -119,12 +119,19 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^you may optionally engage 1 additional enemy during the encounter phase/i, () => true],
 	[/instead of taking a mulligan, you may discard any number of cards/i, () => true],
 	[/^you may use resources from .+ resource pool to pay for Outlands ally cards of any sphere\.?$/i, () => true],
+	// Tactics attachments A-K: stat() (Dagger, Keeping Count), attachTargetOk() (Golden Belt), engage() and questTotals() (Followed)
+	[/^attached hero gets \+1 \[attack\] \(\+2 \[attack\] instead if attacking an enemy with an engagement cost higher than your threat\)\.?$/i, () => true],
+	[/^attached hero gets \+1 \[attack\] for each resource token on another copy of (Keeping Count|~)/i, () => true],
+	[/^attached hero can have 1 additional restricted attachment\.?$/i, () => true],
+	[/^play into your play area unattached\.?$/i, () => true],
+	[/^while unattached, attach to the next eligible enemy that engages you\.?$/i, () => true],
+	[/^while attached enemy is engaged with you, reduce the total \[threat\] in the staging area by X/i, () => true],
 	// Glorfindel (Tactics): stat()
 	[/^.+ gets \+\d+ \[attack\] while attacking (alone|a unique enemy)\.?$/i, () => true],
 	// Elves of Lórien: the commit intent, payers(), stat()
 	[/^allies you control do not exhaust to commit to the quest during the round they enter play\.?$/i, () => true],
 	[/^you may spend resources from (elrond|~)'s resource pool to pay for/i, () => true],
-	[/^attached character gets \+1 \[attack\] \(\+2 \[attack\] instead if attacking an enemy not engaged with you\.?\)?$/i, () => true],
+	[/^attached character gets \+1 \[attack\] \(\+2 \[attack\] instead if attacking an enemy not engaged with you[.)]*$/i, () => true],
 	[/no more than X resources may be spent from Bilbo Baggins's resource pool/i, () => true],
 	// engine.ts: the undefended prompt, riddlesOff(), the riddle step
 	[/^damage from undefended attacks made by .+ must be placed on .+\.?$/i, (_c, s) => s.type === 'Quest'],

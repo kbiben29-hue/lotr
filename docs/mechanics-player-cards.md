@@ -53,5 +53,6 @@
 
 - Ranger Summons: no set-aside pile; `shuffleAside` with `own` makes the Ranger of the North when played (`Player.rangers`, 3 per player, so old saves work). Its reveal asks the first player who controls it (`takeControl` with `pick`).
 - Tactics allies (`ally` steps): `sharingFoes`, `locationsOut`, `engagedWith` also stop a response being offered with no target; end-of-phase/round returns use `g.delayed` (`refresh` = end of round).
-- Tactics allies L-Z: Master Ironsmith reads `Inst.paidBy` (set when one pool paid; the richest hero pays). Soldier of Dol Amroth is `Player.soldier`; Skinbark and Mirkwood Runner share `alonePast`.
+- Tactics allies L-Z: Master Ironsmith reads `Inst.paidBy` (set when one pool paid; if several heroes could pay it all, the `whoPays` step asks which). Soldier of Dol Amroth is `Player.soldier`; Skinbark and Mirkwood Runner share `alonePast`.
 - Elfhelm’s hand Action is its own intent (`handAct`; the lifted card shows the Rohan heroes, tap one to pay). Knight of Minas Tirith’s gained Response is added in `R.abilitiesOf`. Eagles of the Misty Mountains keep card ids in `Inst.facedown`, discarded when they leave play.
+- Tactics attachments A-K (`tactics-attachments-ak.test.ts`): `gear` steps (Grappling Hook sets `Inst.hooked`, Golden Shield), Great Yew Bow is `quickStrike` with `bow`, Followed waits in zone `play` and attaches in `engage()`. Golden Belt leaving play does not force a third restricted card off. Keeping Count with 3 copies counts the biggest difference only.

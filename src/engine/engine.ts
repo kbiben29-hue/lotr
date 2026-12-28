@@ -73,7 +73,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 		if (R.isBlank(g, a)) continue
 		// wordings constants.ts can't read whole: at least the numbers
 		const t = sentences(plain(card(a.id).text))
-			.filter((x) => /^attached/i.test(x) && !readConstant(x, card(a.id).name) && !PER_RESTRICTED.test(x))
+			.filter((x) => /^attached/i.test(x) && !readConstant(x, card(a.id).name) && !PER_RESTRICTED.test(x) && !/for each resource token on another copy of/i.test(x))
 			.join(' ')
 		if (!t) continue
 		const m = ATTACH_MOD.exec(t)
@@ -93,6 +93,14 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// Bow of the Galadhrim: "+2 [attack] instead if attacking an enemy not engaged with you"
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy not engaged with you/i.test(plain(card(a.id).text))).length
+	// Dagger of Westernesse: "+2 [attack] instead if attacking an enemy with an engagement cost higher than your threat"
+	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && stat(g, g.fight.defender, 'eng') > g.players[i.ctl].threat)
+		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy with an engagement cost higher than your threat/i.test(plain(card(a.id).text))).length
+	// Keeping Count: +1 for each token another copy has over this one
+	if (s === 'atk')
+		for (const a of attachments(g, uid))
+			if (!R.isBlank(g, a) && /for each resource token on another copy of Keeping Count/i.test(plain(card(a.id).text)))
+				v += Math.max(0, ...Object.values(g.inst).filter((o) => o.uid !== a.uid && o.zone === 'attached' && card(o.id).name === card(a.id).name).map((o) => o.res - a.res))
 	// War Axe: one for each restricted attachment
 	if (s === 'atk')
 		for (const a of attachments(g, uid))
@@ -1163,7 +1171,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const k = und && s.alt != null ? numberNow(g, s.alt, job) : s.n
 			for (const u of us) {
 				g.inst[u].mods.push({ stat: s.stat, n: k, until: s.until })
-				log(g, `${nameOf(g, u)} gets ${k >= 0 ? '+' : ''}${k} ${STAT_LABEL[s.stat]} until the end of the ${s.until}.`)
+				log(g, `${nameOf(g, u)} gets ${k >= 0 ? '+' : ''}${k} ${STAT_LABEL[s.stat]} ${s.until === 'attack' ? 'for this attack' : `until the end of the ${s.until}`}.`)
 			}
 			job.that = us
 			return 'ok'
@@ -2866,7 +2874,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'tome': {
 			const k2 = `${key}:got`
 			if (!job.picks[k2]) {
-				const ids = tomeable(g, job.player)
+				const ids = tomeable(g, job.player, s.sphere)
 				g.found = []
 				if (!ids.length) {
 					log(g, 'No event to play.')
@@ -3144,7 +3152,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'willAttack': {
 			const ps = active(g)
-			const will = (p: number) => Object.values(g.inst).filter((i) => i.committed && i.ctl === p && isCharacter(g, i.uid)).reduce((t, i) => t + stat(g, i.uid, questStat(g)), 0)
+			const will = (p: number) => Object.values(g.inst).filter((i) => i.committed && i.ctl === p && isCharacter(g, i.uid)).reduce((t, i) => t + stat(g, i.uid, questingWith(g, i)), 0)
 			const top = Math.max(...ps.map(will))
 			const p = ps.find((q) => will(q) === top) ?? g.first
 			for (const u of Object.values(g.inst).filter((i) => matches(g, i.uid, s.f, job.player, job)).map((i) => i.uid).reverse()) g.jobs.splice(1, 0, sys({ k: 'enemyAttack', enemy: u, player: p, noShadow: true }, p))
@@ -3482,6 +3490,36 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			job.i-- // once more
 			return 'ok'
 		}
+		case 'gear': {
+			const self = job.src != null ? g.inst[job.src] : undefined
+			const host = self?.attachedTo != null ? g.inst[self.attachedTo] : undefined
+			if (!self || !host) return 'ok'
+			if (s.do === 'shield') {
+				const k = stat(g, host.uid, 'will')
+				host.mods.push({ stat: 'def', n: k, until: 'attack' })
+				log(g, `${nameOf(g, host.uid)} gets +${k} [defense] for this attack.`)
+				return 'ok'
+			}
+			removeInst(g, self.uid, 'discard')
+			Object.assign(host, { committed: true, exhausted: true, hooked: g.round })
+			log(g, `${nameOf(g, host.uid)} commits to the quest with its [attack].`)
+			g.jobs.splice(1, 0, ...collect(g, { k: 'commit', uid: host.uid }), ...collect(g, { k: 'exhaust', uid: host.uid }))
+			return 'ok'
+		}
+		case 'whoPays': {
+			const P = g.players[job.player]
+			const k = Math.max(0, Number(costOf(g, job.player, s.id)) - s.less)
+			// Gandalf: the card from the deck still counts as played from there
+			if (s.top && P.top) P.top.held = true
+			const can = payers(g, job.player, s.id).filter((u) => g.inst[u].res >= k)
+			const got = chooseCards(g, job, key, can, 1, job.player, `Tap the hero who pays all ${k} for ${card(s.id).name}. A Weapon or Armor can then go on that hero for free.`)
+			if (got && P.hand.includes(s.id)) {
+				const why = play(g, { t: 'play', player: job.player, hand: P.hand.lastIndexOf(s.id) }, undefined, s.less, got[0])
+				if (why) log(g, why)
+			}
+			if (s.top && P.top) P.top.held = false
+			return got ? 'ok' : 'wait'
+		}
 		case 'offerLess': {
 			const P = g.players[job.player]
 			const d = discount(g, job.player, s.id)
@@ -3604,17 +3642,18 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'quickStrike': {
 			const p = job.player
-			const fixed = s.self ? job.src : s.that ? job.that[0] : s.rider ? (g.inst[job.src!]?.attachedTo ?? -1) : undefined
+			const fixed = s.bow ? (g.inst[job.src!]?.attachedTo ?? -1) : s.self ? job.src : s.that ? job.that[0] : s.rider ? (g.inst[job.src!]?.attachedTo ?? -1) : undefined
 			const got = fixed !== undefined ? [fixed!] : chooseCards(g, job, `${key}:who`, strikers(g, p), 1, p, `${job.title}: choose the character that attacks (it exhausts).`)
 			if (!got) return 'wait'
 			const u = got[0]
 			if (u == null || !g.inst[u]) return 'ok'
-			const at = s.rider ? job.that.filter((e) => targetsOf(g, p, u).includes(e)) : s.back ? (job.attack != null && g.inst[job.attack] ? [job.attack] : []) : chooseCards(g, job, `${key}:foe`, s.where ? farTargets(g, p, u, s.where) : targetsOf(g, p, u), 1, p, `${job.title}: choose the enemy ${nameOf(g, u)} attacks.`)
+			const at = s.rider ? job.that.filter((e) => targetsOf(g, p, u).includes(e)) : s.back ? (job.attack != null && g.inst[job.attack] ? [job.attack] : []) : chooseCards(g, job, `${key}:foe`, s.where || s.bow ? farTargets(g, p, u, s.where ?? 'staging') : targetsOf(g, p, u), 1, p, `${job.title}: choose the enemy ${nameOf(g, u)} attacks.`)
 			if (!at) return 'wait'
 			if (at[0] == null) return 'ok'
 			// (Éomer is already exhausted from questing)
 			const was = g.inst[u].exhausted
 			g.inst[u].exhausted = true
+			if (s.bow && g.inst[job.src!]) g.inst[job.src!].exhausted = true
 			g.jobs.splice(1, 0, ...collect(g, { k: 'attacker', uid: u, foe: at[0] }), ...(was ? [] : collect(g, { k: 'exhaust', uid: u })), ...collect(g, { k: 'attacked', uid: at[0], player: p }), sys({ k: 'playerHit', enemy: at[0], player: p, attackers: [u], bonus: s.bonus, defLess: s.defLess }, p))
 			return 'ok'
 		}
@@ -3985,6 +4024,8 @@ function collect(g: Game, ev: Ev): Job[] {
 				if (ev.k === 'justRevealed') job.wizard = ev.id
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
+				// your own attack: "the defending enemy"
+				if ((ev.k === 'attacker' || ev.k === 'attacks') && ev.foe != null) (job as Job & { defender?: number | null }).defender = ev.foe
 				// (Ranger Provisions is discarded with the location it was on)
 				if (!(GOING.has(ev.k) && i.uid === uid) && !(ev.k === 'explored' && i.attachedTo === uid)) job.alive = true
 				else job.last = { damage: i.damage, progress: i.progress, res: i.res }
@@ -4167,6 +4208,13 @@ function engage(g: Game, uid: number, p: number, optional = false) {
 	i.engagedAt = g.round
 	g.players[p].engagedRound = g.round
 	log(g, `⚔ ${nameOf(g, uid)} engages ${pname(g, p)}.`)
+	for (const t of Object.values(g.inst)) {
+		if (t.zone !== 'play' || t.ctl !== p || t.attachedTo != null || !IN_PLAY_AREA.test(plain(card(t.id).text))) continue
+		if (attachments(g, uid).some((a) => card(a.id).name === card(t.id).name) || R.forbidden(g, 'attach', uid) || R.forbidden(g, 'attachPlayer', uid) || hasKw(g, uid, 'Immune to player card effects')) continue
+		Object.assign(t, { zone: 'attached', attachedTo: uid })
+		log(g, `${nameOf(g, t.uid)} is attached to ${nameOf(g, uid)}.`)
+		trapped(g, t.uid, uid)
+	}
 	fire(g, { k: 'engaged', uid, player: p, optional })
 }
 function dealShadow(g: Game, uid: number) {
@@ -5168,10 +5216,11 @@ function sysJob(g: Game, k: SysJob) {
 				}
 			const def = past ? 0 : Math.max(0, stat(g, k.enemy, 'def') - (k.defLess ?? 0))
 			log(g, `${who.map((u) => nameOf(g, u)).join(' + ')} attack ${nameOf(g, k.enemy)}: ${atk} [attack] vs ${def} [defense].`)
-			const after = who.flatMap((u) => collect(g, { k: 'attacks', uid: u, after: true, player: k.player }))
+			const after = who.flatMap((u) => collect(g, { k: 'attacks', uid: u, after: true, player: k.player, foe: k.enemy }))
 			const excess = who.length === 1 ? Math.max(0, atk - def - Math.max(0, stat(g, k.enemy, 'hp') - g.inst[k.enemy].damage)) : 0
 			dealDamage(g, k.enemy, Math.max(0, atk - def), 'attack', who)
 			g.fight = undefined
+			for (const u of who) if (g.inst[u]) g.inst[u].mods = g.inst[u].mods.filter((m) => m.until !== 'attack')
 			checkDeaths(g, who)
 			// "If this attack destroys an enemy, …", "After this attack resolves, …" (Guthwinë, Haradrim Spear)
 			const mine = (g.later ?? []).filter((l) => l.enemy === k.enemy)
@@ -5454,7 +5503,7 @@ function affordsTop(g: Game, p: number, id: string): boolean {
 	else delete P.top
 	return ok
 }
-function pay(g: Game, p: number, id: string, k: number): string | null {
+function pay(g: Game, p: number, id: string, k: number, from?: number): string | null {
 	const ps = payers(g, p, id)
 	const have = funds(g, p, id)
 	if (have < k) return `Not enough ${sphereOf(id) === 'Neutral' ? '' : sphereOf(id) + ' '}resources: ${card(id).name} costs ${k}, you have ${have}.`
@@ -5463,7 +5512,7 @@ function pay(g: Game, p: number, id: string, k: number): string | null {
 	if (apart && ps.filter((u) => g.inst[u].res > 0).length < apart) return `${card(id).name} needs resources from ${apart} different heroes.`
 	let left = k
 	// take from the richest hero first (keeps the others flexible)
-	const order = ps.slice().sort((a, b) => g.inst[b].res - g.inst[a].res)
+	const order = from != null ? [from] : ps.slice().sort((a, b) => g.inst[b].res - g.inst[a].res)
 	if (mustSpread) {
 		for (const u of order) if (left > 0 && g.inst[u].res > 0) {
 			g.inst[u].res -= 1
@@ -5504,7 +5553,8 @@ export function attachTargetOk(g: Game, id: string, target: number, p?: number):
 	if (R.forbidden(g, 'attach', target) || R.forbidden(g, 'attachPlayer', target) || R.forbidden(g, 'attachNonObjective', target)) return `${nameOf(g, target)} can't have attachments.`
 	if (isRestricted(id)) {
 		if (R.forbidden(g, 'attachRestricted', target)) return `${nameOf(g, target)} can't have restricted attachments.`
-		if (attachments(g, target).filter((a) => isRestricted(a.id)).length >= 2) return `${nameOf(g, target)} already has 2 restricted attachments.`
+		const room = 2 + attachments(g, target).filter((a) => /can have 1 additional restricted attachment/i.test(plain(card(a.id).text)) && !R.isBlank(g, a)).length
+		if (attachments(g, target).filter((a) => isRestricted(a.id)).length >= room) return `${nameOf(g, target)} already has ${room} restricted attachments.`
 	}
 	const but = notFrom(g, target)
 	if (but && (c.sphere ?? '').toLowerCase() !== but) return `${nameOf(g, target)} is immune to non-${but[0].toUpperCase() + but.slice(1)} player card effects.`
@@ -5937,7 +5987,9 @@ function gondor(g: Game, what: Extract<Step, { s: 'gondor' }>['do'], job: Job, k
 	}
 }
 /** "Play X into the staging area unattached." (Ranger Spikes, Ithilien Pit) */
-export const unattached = (id: string) => card(id).type === 'Attachment' && /Play .+? into the staging area unattached/i.test(plain(card(id).text))
+const IN_PLAY_AREA = /Play into your play area unattached/i
+/** Played with no host: it waits in the staging area (or your play area) for one. */
+export const unattached = (id: string) => card(id).type === 'Attachment' && (/Play .+? into the staging area unattached/i.test(plain(card(id).text)) || IN_PLAY_AREA.test(plain(card(id).text)))
 /** "If unattached, attach X to the next eligible enemy that enters the staging area." */
 function springTraps(g: Game, uid: number) {
 	if (!isEnemy(g, uid) || g.inst[uid].zone !== 'staging') return
@@ -6501,7 +6553,7 @@ function takeTop(g: Game, p: number): string {
 	return id
 }
 /** `freeFor`: played for 0 cost; the card belongs to this player. */
-function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, less?: number): string | null {
+function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, less?: number, payer?: number): string | null {
 	const why = cantPlay(g, it.player, it.hand, freeFor != null)
 	const own = freeFor ?? it.player
 	if (why) return why
@@ -6528,9 +6580,14 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	}
 	const full = freeFor != null ? 0 : costOf(g, it.player, id, it.target ?? undefined)
 	const k = full === 'X' ? full : Math.max(0, full - (less ?? 0))
-	// Master Ironsmith: pay() takes from the richest hero first, so one pool pays if it can
-	const single = k !== 'X' && k > 0 ? payers(g, it.player, id).slice().sort((a, b) => g.inst[b].res - g.inst[a].res).find((u) => g.inst[u].res >= k) : undefined
-	const err = pay(g, it.player, id, k === 'X' ? 0 : k)
+	// Master Ironsmith: one hero's pool pays if it can; with more than one that can, the player taps who
+	const solo = k !== 'X' && k > 0 ? payers(g, it.player, id).filter((u) => g.inst[u].res >= k).sort((a, b) => g.inst[b].res - g.inst[a].res) : []
+	if (freeFor == null && payer == null && solo.length > 1 && !g.queue.length && c.name === 'Master Ironsmith') {
+		g.jobs.unshift({ title: c.name, steps: [{ s: 'whoPays', id, less: less ?? 0, top: P.top?.id === id && !!P.top.held }], i: 0, src: null, srcId: id, player: it.player, that: [], picks: {} })
+		return null
+	}
+	const single = payer ?? solo[0]
+	const err = pay(g, it.player, id, k === 'X' ? 0 : k, payer)
 	if (err) return err
 	if (c.sphere === 'Tactics') delete P.soldier
 	P.hand.splice(it.hand, 1)
@@ -6553,8 +6610,9 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 		fire(g, { k: 'enter', uid })
 		fire(g, { k: 'played', uid, id, player: it.player })
 	} else if (unattached(id)) {
-		const uid = addInst(g, id, 'staging', it.player, own)
-		log(g, `${c.name} waits in the staging area.`)
+		const mine = IN_PLAY_AREA.test(plain(c.text))
+		const uid = addInst(g, id, mine ? 'play' : 'staging', it.player, own)
+		log(g, `${c.name} waits in ${mine ? `${pname(g, it.player)}’s play area` : 'the staging area'}.`)
 		fire(g, { k: 'played', uid, id, player: it.player })
 	} else if (c.type === 'Attachment') {
 		if (keywordsIn(c.kw, c.text).some((k) => /^Guarded/.test(k))) {
@@ -6584,12 +6642,12 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	}
 	return null
 }
-/** Tome of Atanatar: the Leadership events in your discard pile that could be played right now. */
-function tomeable(g: Game, p: number): string[] {
+/** Tome of Atanatar, Book of Eldacar: the events of that sphere in your discard pile that could be played right now. */
+function tomeable(g: Game, p: number, sphere: string): string[] {
 	const P = g.players[p]
 	return [...new Set(P.discard)].filter((id) => {
 		const c = card(id)
-		if (c.type !== 'Event' || c.sphere !== 'Leadership' || !eventAbility(id) || abilities(c.text).some((a) => a.kind === 'response')) return false
+		if (c.type !== 'Event' || c.sphere !== sphere || !eventAbility(id) || abilities(c.text).some((a) => a.kind === 'response')) return false
 		P.hand.push(id)
 		const why = cantPlay(g, p, P.hand.length - 1)
 		P.hand.pop()
@@ -6618,7 +6676,11 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (a.phase && a.phase !== g.phase) return `Use it in the ${a.phase} phase.`
 	const by = a.each || a.anyone ? p : i.ctl ?? p
 	if (a.valour && !valiant(g, by)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
-	if (/^play any \[leadership\] event card in your discard pile/i.test(a.body) && !tomeable(g, by).length) return 'No event in your discard pile can be played now.'
+	const tome = /^play any \[(leadership|tactics)\] event card in your discard pile/i.exec(a.body)?.[1]
+	if (tome && !tomeable(g, by, /^tactics$/i.test(tome) ? 'Tactics' : 'Leadership').length) return 'No event in your discard pile can be played now.'
+	const host = i.attachedTo != null ? g.inst[i.attachedTo] : undefined
+	if (/to commit attached character to the quest|^commit attached character to the quest/i.test(`${a.cost} ${a.body}`) && (!host || host.committed || R.forbidden(g, 'commit', host.uid))) return 'The attached character can’t commit.'
+	if (/ranged attack against that enemy\. Declare attached hero as the attacker/i.test(a.body) && (!host || host.exhausted || i.exhausted || g.noAttacks === g.round || R.forbidden(g, 'attack', host.uid) || !farTargets(g, by, host.uid, 'staging').length)) return 'No ranged attack on the staging area right now.'
 	if (/^Choose a Hobbit hero and an attribute/i.test(a.body) && !Object.values(g.inst).some((x) => x.zone === 'play' && !x.enc && card(x.id).type === 'Hero' && traitsOf(g, x.uid).includes('Hobbit'))) return 'There is no Hobbit hero.'
 	if (/^Choose an enemy not engaged with you\. Engage/i.test(a.body) && !awayFrom(g, by).length) return 'There is no enemy to engage.'
 	if (/^If you have not engaged an enemy this round, exhaust .+ to declare him as an attacker/i.test(a.body)) {
@@ -6645,7 +6707,7 @@ function useAbility(g: Game, it: Extract<Intent, { t: 'ability' }>): string | nu
 	if (a.limit) i.used = { ...(i.used ?? {}), [limitKey(i, it.line, a, p)]: true }
 	log(g, `${pname(g, p)} uses ${nameOf(g, it.uid)}.`)
 	const eff = effJob(g, nameOf(g, it.uid), a.body, it.uid, p, {})
-	eff.steps.unshift(...costSteps(g, a.cost, it.uid, p, nameOf(g, it.uid)).steps)
+	if (!eff.steps.some((s) => s.s === 'gear' && s.do === 'hook')) eff.steps.unshift(...costSteps(g, a.cost, it.uid, p, nameOf(g, it.uid)).steps)
 	g.jobs.unshift(eff)
 	return null
 }
@@ -7220,10 +7282,10 @@ export const questStat = (g: Game): Stat => {
 	const q = g.current ?? g.quest
 	return q == null || !g.inst[q] ? 'will' : hasKw(g, q, 'Battle') ? 'atk' : hasKw(g, q, 'Siege') ? 'def' : 'will'
 }
+const questingWith = (g: Game, i: Inst): Stat => (i.hooked === g.round ? 'atk' : questStat(g))
 export function questTotals(g: Game) {
-	const s = questStat(g)
 	let will = 0
-	for (const i of Object.values(g.inst)) if (i.committed && isCharacter(g, i.uid)) will += stat(g, i.uid, s)
+	for (const i of Object.values(g.inst)) if (i.committed && isCharacter(g, i.uid)) will += stat(g, i.uid, questingWith(g, i))
 	let threat = (g.stagingBonus ?? 0) + (g.stagingDamage ?? 0) * actives(g).reduce((t, u) => t + g.inst[u].damage, 0)
 	for (const i of staging(g)) {
 		threat += stat(g, i.uid, 'threat')
@@ -7234,6 +7296,11 @@ export function questTotals(g: Game) {
 	if (actives(g).some((u) => /is the active location, reduce the total \[threat\] in the staging area by X, where X is the total \[threat\] of each engaged enemy/i.test(plain(sideDef(g, u).text))))
 		threat = Math.max(0, threat - inZone(g, 'engaged').reduce((t, i) => t + (isEnemy(g, i.uid) ? stat(g, i.uid, 'threat') : 0), 0))
 	if (g.engagedThreat?.round === g.round) for (const i of inZone(g, 'engaged')) if (g.engagedThreat.players.includes(i.ctl!)) threat += stat(g, i.uid, 'threat')
+	// Followed: its enemy's printed threat comes off while it is engaged with the card's owner
+	for (const a of Object.values(g.inst)) {
+		const e = a.attachedTo != null ? g.inst[a.attachedTo] : undefined
+		if (e?.zone === 'engaged' && e.ctl === a.owner && /reduce the total \[threat\] in the staging area by X, where X is attached enemy's printed \[threat\]/i.test(plain(card(a.id).text))) threat = Math.max(0, threat - n(sideDef(g, e.uid).threat))
+	}
 	return { will, threat }
 }
 export type { Game }

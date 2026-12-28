@@ -46,6 +46,8 @@ export interface Inst {
 	/** Encounter cards dealt face down as shadow cards (card ids). */
 	shadows: string[]
 	committed?: boolean
+	/** Grappling Hook: quests with its attack this round. */
+	hooked?: number
 	/** Riddermark Knight: discarded once this attack is over. */
 	spent?: boolean
 	mods: Mod[]

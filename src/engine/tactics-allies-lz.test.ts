@@ -120,3 +120,24 @@ test('Landroval flies home and brings a destroyed hero back', () => {
 	assert.ok(r.g.players[0].hand.includes(ally('Landroval').id))
 	assert.ok(Object.values(r.g.inst).some((i) => i.id === find('Legolas', 'Hero') && i.zone === 'play' && i.damage === 1))
 })
+
+test('Master Ironsmith: with two heroes able to pay, the player picks which', () => {
+	const g = start()
+	for (const i of Object.values(g.inst)) if (CARDS[i.id].type === 'Hero') i.res = 0
+	const a = put(g, find('Legolas', 'Hero'), 'play', { res: 5 })
+	const b = put(g, '51223bd0-ffd1-11df-a976-0801200c9004', 'play', { res: 3 })
+	g.phase = 'planning'
+	g.players[0].hand = [ally('Master Ironsmith').id]
+	g.players[0].discard = [find('Dwarrowdelf Axe', 'Attachment')]
+	let r = tryApply(g, { t: 'play', player: 0, hand: 0 })
+	assert.equal(r.err, null)
+	const h = r.g.queue[0]
+	assert.equal(h.kind, 'choose')
+	assert.ok(h.kind === 'choose' && h.options.includes(a) && h.options.includes(b))
+	r = tryApply(r.g, { t: 'choose', uids: [b] } as never)
+	assert.equal(r.err, null)
+	assert.equal(r.g.inst[b].res, 0)
+	assert.equal(r.g.inst[a].res, 5)
+	assert.equal(Object.values(r.g.inst).find((i) => i.id === ally('Master Ironsmith').id)!.paidBy, b)
+	assert.deepEqual(r.g.players[0].hand, [])
+})

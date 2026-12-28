@@ -130,7 +130,7 @@ export type Step =
 	| { s: 'heal'; to: Ref; n: Amt | 'all' }
 	| { s: 'ready'; to: Ref }
 	| { s: 'exhaust'; to: Ref; alt?: number }
-	| { s: 'mod'; to: Ref; stat: Stat | 'eng'; n: Amt; until: 'phase' | 'round' | 'game'; alt?: Amt }
+	| { s: 'mod'; to: Ref; stat: Stat | 'eng'; n: Amt; until: 'phase' | 'round' | 'game' | 'attack'; alt?: Amt }
 	/** `bypass`: straight on the quest; otherwise the active location comes first. */
 	| { s: 'progress'; to: Ref; n: Amt; bypass?: boolean; /** On any active location first, then here. */ first?: boolean }
 	| { s: 'unprogress'; to: Ref; n: Amt | 'all' }
@@ -168,7 +168,9 @@ export type Step =
 	/** Mariner's Compass: a location from the top 5 of the encounter deck changes places with one in staging. */
 	| { s: 'compass' }
 	/** Tome of Atanatar: play a Leadership event from your discard pile; it goes under your deck. */
-	| { s: 'tome' }
+	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' }
+	/** Tactics attachments: Grappling Hook, Golden Shield. */
+	| { s: 'gear'; do: 'hook' | 'shield' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
@@ -409,7 +411,7 @@ export type Step =
 	| { s: 'together' }
 	/** Exhaust a character of yours: it attacks an enemy it can reach, right now. */
 	/** `self`: the card itself attacks (Haldir); `that`: the character just exhausted (Hands Upon the Bow); `where`: only enemies not engaged with you / in the staging area. */
-	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number; /** Against the enemy of the attack that set it off. */ back?: boolean; defLess?: number; /** The attached hero, against "that enemy". */ rider?: boolean }
+	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number; /** Against the enemy of the attack that set it off. */ back?: boolean; defLess?: number; /** The attached hero, against "that enemy". */ rider?: boolean; /** Great Yew Bow: the attached hero, against an enemy in the staging area. */ bow?: boolean }
 	/** Ready a character of the player the trigger was about. */
 	| { s: 'readyOf' }
 	/** Return the attachments of the character that left to their owners' hands. */
@@ -448,6 +450,7 @@ export type Step =
 	| { s: 'tale' }
 	/** Erebor Guard: discard from your deck to play it for less? */
 	| { s: 'offerLess'; id: string }
+	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
 	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
@@ -962,7 +965,13 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],
 	[/^search the top 5 cards of the encounter deck for a location\. Switch that location with a location in the staging area\. Shuffle the encounter deck\.?$/i, () => [{ s: 'compass' }]],
-	[/^play any \[leadership\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, () => [{ s: 'tome' }]],
+	[/^play any \[(leadership|tactics)\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, (m) => [{ s: 'tome', sphere: /^tactics$/i.test(m[1]) ? 'Tactics' : 'Leadership' }]],
+	// Tactics attachments A-K
+	[/^commit attached character to the quest, using its \[attack\] instead of its \[willpower\] \(or instead of its \[defense\] if the current quest has the siege keyword\)\.?$/i, () => [{ s: 'gear', do: 'hook' }]],
+	[/^deal 1 damage to the defending (?:enemy|character)\.?$/i, () => [{ s: 'damage', to: { r: 'defender' }, n: 1 }]],
+	[/^choose an enemy in the staging area\. Exhaust .+ and attached hero to make a ranged attack against that enemy\. Declare attached hero as the attacker\. No other attackers can be declared for this attack\.?$/i, () => [{ s: 'quickStrike', bow: true }]],
+	[/^add attached hero's \[willpower\] to it's \[defense\] for this attack\.?$/i, () => [{ s: 'gear', do: 'shield' }]],
+	[/^add .+ to the victory display to give attached hero \+5 \[attack\] for this attack\.?$/i, () => [{ s: 'victory', to: { r: 'self' } }, { s: 'mod', to: { r: 'that' }, stat: 'atk', n: 5, until: 'attack' }]],
 	[/^the first player adds 1 resource to each of his heroes['’] resource pools\.?$/i, () => [{ s: 'resource', to: { r: 'each', f: { type: 'hero', first: true } }, n: 1 }]],
 	[/^put it into play under your control\.?$/i, () => [{ s: 'decked', do: 'play' }]],
 	[/^add 2 resources to the resource pool of a hero you control\.?$/i, () => [{ s: 'decked', do: 'cache' }]],
