@@ -103,6 +103,8 @@ const FIXES: Record<string, Partial<Side>> = {
 	// The Tower of Cirith Ungol: X [threat] and no quest points printed as 0, a missing word
 	'78f780fd-fcc0-495e-b132-772ce71dbfa9': { threat: 'X', qp: '-' },
 	'66489fc6-7074-4cbb-8a60-37acd641f7a6': { text: data.cards['66489fc6-7074-4cbb-8a60-37acd641f7a6']?.text?.replace('damage to each in the', 'damage to each enemy in the') },
+	// Gwaihir (Tactics ally): the keyword line repeats the card's one rule, misspelled
+	'2e7f22cc-218e-4dad-b4e4-00b2208713d9': { kw: undefined },
 	// The Black Gate Opens: what the scans of the cards say (X printed as 0, a wrong [defense], Gwaihir's numbers, missing words)
 	'e5b56e5a-3286-4ea6-bbdd-da7e47750125': { threat: 'X' },
 	'c6b0a8d2-32fe-4750-9270-7270cd5f062b': { qp: '-' },

@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**78 of 276 jobs done. 2050 of 5229 cards (39%) need nothing more.**
+**78 of 276 jobs done. 2052 of 5229 cards (39%) need nothing more.**
 
 For Claude, each time:
 
@@ -125,7 +125,7 @@ The cards you build decks with, by sphere.
 - [x] **P-leadership-attachments-l-z** ~~Leadership attachments L-Z~~
 - [x] **P-leadership-events-a-k** ~~Leadership events A-K~~
 - [x] **P-leadership-events-l-z** ~~Leadership events L-Z~~
-- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 25
+- [ ] **P-tactics-allies-a-k** Tactics allies A-K · 22
 - [ ] **P-tactics-allies-l-z** Tactics allies L-Z · 13
 - [ ] **P-tactics-attachments-a-k** Tactics attachments A-K · 19
 - [ ] **P-tactics-attachments-l-z** Tactics attachments L-Z · 17
@@ -327,7 +327,7 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 - [ ] **Q-alep_the_brandywine_pursuit** The Brandywine Pursuit (ALeP - The Shire's Reckoning & Fell Summer) · 54
 - [ ] **C-alep_the_hobbit** Campaign cards, boons and burdens: ALeP - The Hobbit · 23
 - [ ] **C-alep_the_mirror_of_galadriel** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel · 18
-- [ ] **C-alep_the_mirror_of_galadriel_2** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel 2 · 10
+- [ ] **C-alep_the_mirror_of_galadriel_2** Campaign cards, boons and burdens: ALeP - The Mirror of Galadriel 2 · 9
 - [ ] **C-alep_the_scouring_of_the_shire** Campaign cards, boons and burdens: ALeP - The Scouring of the Shire · 3
 - [ ] **M-alep_backup** ALeP - Backup · 5
 - [ ] **M-alep_errata_pack** ALeP - Errata Pack · 4

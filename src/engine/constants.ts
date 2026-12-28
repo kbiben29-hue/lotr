@@ -130,6 +130,8 @@ export type Cond =
 	| { c: 'foeAbove' }
 	/** The attacking enemy has a higher engagement cost than your threat. */
 	| { c: 'attackerAbove' }
+	/** An enemy engaged with you has an engagement cost higher than your threat. */
+	| { c: 'engagedAbove' }
 	/** A player isn't engaged with any enemy. */
 	| { c: 'idle' }
 	/** Defense: the encounter deck put progress on the stage at the last quest. */
@@ -619,8 +621,10 @@ function read(t: string, cond: C[]): Rule[] | null {
 		return [{ cond: [...cond, { x: { c: 'count', of: { o: 'spheres', f: { type: 'ally', trait: canonTrait(m[1]) ?? m[1], ctl: 'you' } }, op: '>=', n: Number(m[2]) } }], t: 'self', eff: [{ e: 'phaseReady' }] }]
 	// Denethor
 	if ((m = /^discard ~ if (?:his|her|its) \[willpower\] is (\d+) or less$/i.exec(t))) return [{ cond, t: 'self', eff: [{ e: 'discardAt', will: Number(m[1]) }] }]
-	// Hobbit Cloak
-	if ((m = /^(attached hero gets \+\d+ \[defense\]) while defending against an attack by an enemy with an engagement cost higher than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: 'attached', s: 'defending' } }, { x: { c: 'attackerAbove' } }])
+	// Hobbit Cloak, Boromir (Tactics ally)
+	if ((m = /^((?:attached hero|~) gets \+\d+ \[defense\]) while defending against (?:an attack by )?an enemy with an engagement cost higher than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: /^~/.test(m[1]) ? 'self' : 'attached', s: 'defending' } }, { x: { c: 'attackerAbove' } }])
+	// Bywater Shirriff
+	if ((m = /^(.+?) while you are engaged with an enemy with (?:an )?engagement cost higher than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'engagedAbove' } }])
 	// Hauberk of Mail
 	if ((m = /^(attached (?:hero|character|ally)) (gets \+\d+ \[\w+\]) \(and (\+\d+ hit points?) if attached character has the (sentinel|ranged) keyword\)$/i.exec(t))) {
 		const base = read(`${m[1]} ${m[2]}`, cond)

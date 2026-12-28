@@ -289,6 +289,10 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 				const a = g.fight?.attackers[0]
 				return a != null && !!g.inst[a] && stat(g, a, 'eng') > (g.players[youOf(g, src)]?.threat ?? 0)
 			}
+			case 'engagedAbove': {
+					const p = youOf(g, src)
+					return Object.values(g.inst).some((i) => i.zone === 'engaged' && i.ctl === p && stat(g, i.uid, 'eng') > (g.players[p]?.threat ?? 0))
+				}
 			case 'foeAbove': {
 					const d = g.fight?.defender
 					return d != null && !!g.inst[d] && stat(g, d, 'eng') > (g.players[youOf(g, src)]?.threat ?? 0)

@@ -303,3 +303,29 @@ test('Wiglaf takes a free Item and exhausts it to ready', () => {
 	use(g, g.inst[w.uid], 1)
 	assert.ok(g.inst[got.uid].exhausted && !g.inst[w.uid].exhausted)
 })
+
+test('Boromir and Bywater Shirriff grow against an enemy above your threat', () => {
+	const g = start()
+	const b = put(g, id('Boromir'))
+	const s = put(g, id('Bywater Shirriff'))
+	const e = put(g, id('Hill Troll', 'Enemy'), 'engaged', { enc: true })
+	const stats = () => (['will', 'atk', 'def'] as const).map((k) => stat(g, s.uid, k))
+	g.players[0].threat = 40
+	const def = stat(g, b.uid, 'def')
+	const own = stats()
+	g.players[0].threat = 20
+	assert.deepEqual(stats(), own.map((n) => n + 1))
+	assert.equal(stat(g, b.uid, 'def'), def) // not defending
+	g.fight = { defender: b.uid, attackers: [e.uid] } as Game['fight']
+	assert.equal(stat(g, b.uid, 'def'), def + 2)
+	g.players[0].threat = 40
+	assert.equal(stat(g, b.uid, 'def'), def)
+})
+
+test('Gwaihir the ally takes no restricted attachments, and says so once', () => {
+	const c = card(id('Gwaihir'))
+	assert.equal(c.kw, undefined)
+	assert.doesNotMatch(c.text!, /attachment\.s/)
+	const g = start()
+	assert.ok(forbidden(g, 'attachRestricted', put(g, c.id).uid))
+})
