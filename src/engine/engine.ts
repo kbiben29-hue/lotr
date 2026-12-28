@@ -3782,8 +3782,8 @@ const poolOf = (g: Game, uid: number | null) => {
 }
 /** Elfhelm: "Spend 1 resource from a Rohan hero's resource pool to put Elfhelm into play from your hand…" */
 const HAND_ACT = /^Action: Spend 1 resource from a Rohan hero's resource pool to put (.+?) into play from your hand under your control\. At the end of the phase, discard \1 if (?:he|she|it) is still in play\./i
-export const handAction = (id: string) => (HAND_ACT.test(plain(card(id).text ?? '')) ? `Spend 1 Rohan resource: ${card(id).name} enters play until the phase ends` : null)
-const rohanPurse = (g: Game, p: number) => heroes(g, p).filter((h) => h.res > 0 && traitsOf(g, h.uid).includes('Rohan')).map((h) => h.uid)
+export const handAction = (id: string) => (HAND_ACT.test(plain(card(id).text ?? '')) ? `Tap a Rohan hero to pay 1: ${card(id).name} enters play until the phase ends` : null)
+export const rohanPurse = (g: Game, p: number) => heroes(g, p).filter((h) => h.res > 0 && traitsOf(g, h.uid).includes('Rohan')).map((h) => h.uid)
 export function cantHandAct(g: Game, p: number, index: number): string | null {
 	const id = g.players[p]?.hand[index]
 	if (!id || !handAction(id)) return 'No such action.'
@@ -6070,7 +6070,8 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 		case 'elfhelm': {
 			const id = job.srcId!
 			const can = rohanPurse(g, p)
-			const got = chooseCards(g, job, `${key}:pay`, can, 1, p, `${job.title}: tap a Rohan hero to pay 1 resource.`)
+			// (the hero tapped on the hand card pays; else ask)
+			const got = can.includes(job.that[0]) ? job.that : chooseCards(g, job, `${key}:pay`, can, 1, p, `${job.title}: tap a Rohan hero to pay 1 resource.`)
 			if (!got) return 'wait'
 			const at = P.hand.indexOf(id)
 			if (at < 0 || got[0] == null) return 'ok'
@@ -6670,7 +6671,7 @@ function step(g: Game, it: Intent): string | null {
 			const id = g.players[it.player].hand[it.hand]
 			// it happens now; the open question comes back after it
 			if (h && h.kind !== 'manual') g.jobs.unshift(sys({ k: 'resume', queue: g.queue.splice(0) }))
-			g.jobs.unshift({ title: card(id).name, steps: [{ s: 'ally', do: 'elfhelm' }], i: 0, src: null, srcId: id, player: it.player, that: [], picks: {} })
+			g.jobs.unshift({ title: card(id).name, steps: [{ s: 'ally', do: 'elfhelm' }], i: 0, src: null, srcId: id, player: it.player, that: it.pay != null && rohanPurse(g, it.player).includes(it.pay) ? [it.pay] : [], picks: {} })
 			return null
 		}
 		case 'ability':

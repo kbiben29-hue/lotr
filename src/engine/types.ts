@@ -405,7 +405,7 @@ export type Intent =
 	| { t: 'play'; player: number; hand: number; target?: number | null }
 	| { t: 'ability'; player: number; uid: number; line: number }
 	/** An Action used from your hand (Elfhelm). */
-	| { t: 'handAct'; player: number; hand: number }
+	| { t: 'handAct'; player: number; hand: number; pay?: number }
 	| { t: 'commit'; player: number; uids: number[] }
 	| { t: 'pass' }
 	| { t: 'choose'; uids: number[] }

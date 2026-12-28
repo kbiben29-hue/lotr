@@ -116,6 +116,13 @@ test('Elfhelm comes in from the hand for a Rohan resource and leaves with the ph
 	assert.equal(r.g.inst[hero].res, 1)
 	assert.ok(Object.values(r.g.inst).some((i) => i.id === id && i.zone === 'play'))
 	assert.ok(r.g.delayed?.length)
+
+	// the hero tapped on the card pays, with no second question
+	const other = put(g, find('Éomer', 'Hero'), 'play', { res: 1 })
+	const t = tryApply(g, { t: 'handAct', player: 0, hand: 0, pay: other })
+	assert.equal(t.g.inst[other].res, 0)
+	assert.equal(t.g.inst[hero].res, 2)
+	assert.equal(t.g.queue.length, 0)
 })
 
 test('Knight of Minas Tirith, Eagles, Honour Guard and Beorning Skin-changer', () => {

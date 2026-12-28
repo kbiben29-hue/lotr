@@ -1149,6 +1149,25 @@ select {
 .bubble .why {
 	color: var(--dmg);
 }
+.hand-act {
+	display: grid;
+	gap: 5px;
+	padding: 0 4px;
+}
+.hand-act > div {
+	display: flex;
+	justify-content: center;
+	gap: 6px;
+}
+.bubble .hand-act button {
+	display: grid;
+	justify-items: center;
+	padding: 2px;
+}
+.hand-act img {
+	width: 62px;
+	border-radius: 5px;
+}
 .statline {
 	padding: 0 4px;
 	color: var(--muted);

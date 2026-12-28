@@ -11,6 +11,7 @@ import {
 	cantHandAct,
 	cantPlay,
 	handAction,
+	rohanPurse,
 	TOP,
 	topCard,
 	unattached,
@@ -544,7 +545,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 						return (
 							<div
 								key={`${id}#${nth}`}
-								className={`hcard ${playable(i) ? 'glow-play' : ''} ${drag?.index === i ? 'dragging' : ''} ${lifted?.index === i ? 'lifted' : ''}`}
+								className={`hcard ${playable(i) || (turnOk && !cantHandAct(g, me, i)) ? 'glow-play' : ''} ${drag?.index === i ? 'dragging' : ''} ${lifted?.index === i ? 'lifted' : ''}`}
 								style={{ ['--r' as string]: `${(i - mid) * Math.min(4, 24 / nn)}deg`, ['--y' as string]: `${Math.abs(i - mid) ** 1.6 * 2}px` }}
 								onPointerDown={(e) => onHandDown(i, e)}
 								onContextMenu={(e) => {
@@ -571,16 +572,29 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 							})()}
 						</p>
 						{lifted.index !== TOP && handAction(inHand(lifted.index)!) && turnOk && (
-							<button
-								disabled={!!cantHandAct(g, me, lifted.index)}
-								title={cantHandAct(g, me, lifted.index) ?? ''}
-								onClick={() => {
-									tryDispatch({ t: 'handAct', player: me, hand: lifted.index })
-									setLifted(null)
-								}}
-							>
-								{handAction(inHand(lifted.index)!)}
-							</button>
+							<div className="hand-act">
+								<small>{cantHandAct(g, me, lifted.index) ?? handAction(inHand(lifted.index)!)}</small>
+								{!cantHandAct(g, me, lifted.index) && (
+									<div>
+										{rohanPurse(g, me).map((h) => (
+											<button
+												key={h}
+												aria-label={`${nameOf(g, h)} pays 1 resource`}
+												onClick={() => {
+													tryDispatch({ t: 'handAct', player: me, hand: lifted.index, pay: h })
+													setLifted(null)
+												}}
+											>
+												<img src={cardImg(g.inst[h].id)} alt={nameOf(g, h)} draggable={false} />
+												<span>
+													<Icon k="resource" />
+													{g.inst[h].res}
+												</span>
+											</button>
+										))}
+									</div>
+								)}
+							</div>
 						)}
 						{playable(lifted.index) && (
 							<button
