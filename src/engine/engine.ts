@@ -206,7 +206,7 @@ export const captives = (g: Game) => Object.values(g.inst).filter((i) => i.capti
 const isengard = (g: Game) => Object.values(g.inst).find((i) => card(i.id).name === 'To Isengard!')?.uid ?? null
 const NO_RETURN = /When (.+?) leaves play, remove it from the game/i
 /** A card leaves play: to its owner's discard, the encounter discard or the victory display. */
-function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | 'deckShuffle' | 'encTop' | 'gone' = 'discard', effect = false) {
+function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | 'deckShuffle' | 'deckBottom' | 'encTop' | 'gone' = 'discard', effect = false) {
 	if (g.inst[uid]?.evil) delete g.inst[uid].evil
 	// Fallen into Evil is discarded: "return attached hero to its owner's control"
 	const host = g.inst[g.inst[uid]?.attachedTo ?? -1]
@@ -257,6 +257,7 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 		const P = g.players[i.owner]
 		if (to === 'hand') P.hand.push(i.id)
 		else if (to === 'deckShuffle') P.deck = shuffle([...P.deck, i.id], g.rng)
+		else if (to === 'deckBottom') P.deck.push(i.id)
 		else P.discard.push(i.id)
 		return
 	}
@@ -1664,6 +1665,56 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				}
 				then({ s: 'draw', who: 'you', n: 1 })
 			} else (g.spared ??= []).push(job.who ?? p)
+			return 'ok'
+		}
+		case 'lead3': {
+			const p = job.player
+			const P = g.players[p]
+			if (s.do === 'breakfast') {
+				for (const q of turnOrder(g)) {
+					const pile = g.players[q].discard
+					const at = pile.map((id) => card(id).type).lastIndexOf('Attachment')
+					if (at < 0) continue
+					const [id] = pile.splice(at, 1)
+					g.players[q].hand.push(id)
+					log(g, `${card(id).name} goes back to ${pname(g, q)}'s hand.`)
+				}
+			} else if (s.do === 'bury') {
+				if (job.that.length) (g.delayed ??= []).push({ at: 'phase', job: { title: job.title, steps: [{ s: 'rohan', do: 'bury' }], i: 0, src: null, player: p, that: [...job.that], picks: {} } })
+			} else if (s.do === 'west') {
+				job.steps.splice(job.i + 1, 0, ...Array.from({ length: job.x ?? 0 }, (): Step => ({ s: 'fromPile', f: { type: 'ally', trait: 'Outlands' }, to: 'hand' })))
+			} else if (s.do === 'gifts') {
+				// (a choice overwrites job.that)
+				const from = chooseCards(g, job, `${key}:from`, givers(g), 1, p, `${job.title}: move resources from whom?`)
+				if (!from) return 'wait'
+				if (!from.length) return 'ok'
+				const to = chooseCards(g, job, `${key}:to`, active(g).flatMap((q) => heroes(g, q)).map((h) => h.uid).filter((u) => u !== from[0]), 1, p, `${job.title}: who gets them?`)
+				if (!to) return 'wait'
+				if (!to.length) return 'ok'
+				const have = g.inst[from[0]].res
+				const a = (job.asked ??= {})
+				if (have > 1 && a[key] == null) {
+					g.queue.push({ kind: 'ask', title: job.title, text: `How many resources from ${nameOf(g, from[0])} to ${nameOf(g, to[0])}?`, player: p, key, options: Array.from({ length: have }, (_, k) => `${have - k}`) })
+					return 'wait'
+				}
+				const k = have - Number(a[key] ?? 0)
+				g.inst[from[0]].res -= k
+				g.inst[to[0]].res += k
+				log(g, `${k} resource${k === 1 ? '' : 's'} moved from ${nameOf(g, from[0])} to ${nameOf(g, to[0])}.`)
+			} else if (s.do === 'swift') {
+				const at = job.srcId ? P.discard.lastIndexOf(job.srcId) : -1
+				if (at >= 0 && P.threat <= 20 && (P.played ?? []).filter((id) => card(id).name === job.title).length === 1) {
+					P.hand.push(...P.discard.splice(at, 1))
+					log(g, `${job.title} returns to ${pname(g, p)}'s hand.`)
+				}
+			} else {
+				const dale = heroes(g, p).filter((h) => /\bDale\b/.test(traitsOf(g, h.uid).join(' '))).map((h) => h.uid)
+				const us = chooseCards(g, job, key, dale, 1, p, `${job.title}: choose a Dale hero.`)
+				if (!us) return 'wait'
+				const k = Object.values(g.inst).filter((i) => (i.zone === 'play' || i.zone === 'attached') && i.ctl === p && isCharacter(g, i.uid) && attachments(g, i.uid).some((a) => !a.enc)).length
+				job.that = us
+				if (us.length && k) job.steps.splice(job.i + 1, 0, { s: 'token', what: 'res', to: { r: 'that' }, n: k })
+			}
 			return 'ok'
 		}
 		case 'lead2': {
@@ -3119,7 +3170,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const most = payers(g, job.player, job.srcId).reduce((t, u) => t + g.inst[u].res, 0)
 			// Stand and Fight: only what an ally in a discard pile costs
 			const ally = job.steps.find((x) => x.s === 'fromPile')
-			const can = ally?.s === 'fromPile' && ally.x ? [...new Set(inPiles(g, ally, job.player, job.srcId).map((c) => n(card(c.id).cost)))].filter((k) => k <= most).sort((a, b) => a - b) : Array.from({ length: most + 1 }, (_, k) => k)
+			const can = ally?.s === 'fromPile' && ally.x ? [...new Set(inPiles(g, ally, job.player, job.srcId).map((c) => n(card(c.id).cost)))].filter((k) => k <= most).sort((a, b) => a - b) : Array.from({ length: Math.min(most, job.steps.some((x) => x.s === 'lead3' && x.do === 'west') ? outlands(g, job.player) : most) + 1 }, (_, k) => k)
 			if (can.length > 1 && job.asked?.[key] == null) {
 				g.queue.push({ kind: 'ask', title: job.title, text: `How much do you pay for X? (You have ${most}.)`, player: job.player, key, options: can.map((k) => `X = ${k}`) })
 				return 'wait'
@@ -3527,6 +3578,10 @@ function inPiles(g: Game, s: Extract<Step, { s: 'fromPile' }>, p: number, event?
 			.filter(({ id }) => s.to === 'hand' || (!(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).unique && card(i.id).name === card(id).name)) && !(card(id).type === 'Ally' && allyFull(g, s.owner ? owner : p))))
 	})
 }
+/** Men of the West: how many there are to take back. */
+const outlands = (g: Game, p: number) => g.players[p].discard.filter((id) => card(id).type === 'Ally' && /\bOutlands\b/.test(card(id).traits ?? '')).length
+/** Parting Gifts: the [leadership] heroes with something to give. */
+const givers = (g: Game) => active(g).flatMap((q) => heroes(g, q)).filter((h) => h.res > 0 && sphereOf(h.id) === 'Leadership').map((h) => h.uid)
 /** Caldara: the other heroes with a printed [spirit] icon. */
 const caldaraCount = (g: Game, p: number, self?: number) => heroes(g, p).filter((h) => h.uid !== self && sphereOf(h.id) === 'Spirit').length
 const STAT_LABEL: Record<Stat | 'eng', string> = { eng: 'engagement cost', will: '[willpower]', atk: '[attack]', def: '[defense]', hp: 'hit points', threat: '[threat]' }
@@ -4473,7 +4528,8 @@ function endPhaseMods(g: Game) {
 }
 function setPhase(g: Game, p: Phase) {
 	if (g.ended) return
-	endPhaseMods(g)
+	// (committing → staging is still the quest phase: “until the end of the phase” lasts)
+	if (!(g.phase === 'quest' && p === 'staging')) endPhaseMods(g)
 	g.phase = p
 	if (g.split && p !== 'staging') {
 		// one staging area at a time from the quest phase to the end of combat
@@ -5353,6 +5409,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		const w = /^(play only|you can only play)/i.test(s) ? readPlayIf(s) : null
 		if (w && 'onceRound' in w && (g.players[p].played ?? []).some((x) => card(x).name === c.name)) return `Only one ${c.name} each round.`
 		if (w && 'when' in w && g.phase !== w.when && !(w.when === 'quest' && g.phase === 'staging')) return `Play it in the ${w.when} phase.`
+		if (w && 'icon' in w && heroes(g, p).some((h) => sphereOf(h.id) !== w.icon)) return s
 		if (w && 'has' in w) {
 			// each "and another" needs its own card
 			const used = new Set<number>()
@@ -5382,6 +5439,11 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (a && !costSteps(g, a.cost, null, p, c.name).ok) return `You can’t pay for that now: ${a.cost}.`
 		// nothing to do it to: don't waste the card
 		if (a && /^Return each Silvan ally you control/i.test(a.body) && !characters(g, p).some((x) => silvanAlly(x.id))) return 'You control no Silvan ally.'
+		const has = (name: string) => heroes(g, p).some((h) => new RegExp(`\\b${name}\\b`).test(traitsOf(g, h.uid).join(' ')))
+		if (c.name === 'To me! O my kinsfolk!' && !has('Dwarf')) return 'You control no Dwarf hero.'
+		if (c.name === 'Traffic from Dale' && !has('Dale')) return 'You control no Dale hero.'
+		if (c.name === 'Men of the West' && !outlands(g, p)) return 'No Outlands ally in your discard pile.'
+		if (c.name === 'Parting Gifts' && !givers(g).length) return 'No [leadership] hero has a resource to move.'
 		if (a && /discard pile|immediately declare/i.test(a.body)) {
 			const steps = parseEffect(a.body, { name: c.name, players: active(g).length, player: true })
 			const q = steps[0]?.s === 'quickStrike' ? steps[0] : null
@@ -5909,7 +5971,8 @@ function rohan(g: Game, what: Extract<Step, { s: 'rohan' }>['do'], job: Job, key
 			return 'ok'
 		}
 		case 'home':
-			for (const u of job.that) if (g.inst[u]?.zone === 'play') removeInst(g, u, 'deckShuffle')
+		case 'bury':
+			for (const u of job.that) if (g.inst[u]?.zone === 'play') removeInst(g, u, what === 'bury' ? 'deckBottom' : 'deckShuffle')
 			return 'ok'
 		case 'muster': {
 			const top = P.deck.slice(0, 10).filter((id) => canEnter(g, p, id) && /\bRohan\b/.test(card(id).traits ?? ''))

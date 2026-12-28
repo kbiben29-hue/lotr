@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
-import { eventAbility, newGame, runJobs, tryApply } from './engine'
+import { cantPlay, eventAbility, newGame, runJobs, stat, tryApply } from './engine'
 import { parseEffect } from './dsl'
 import { abilities } from './text'
 import { forbidden } from './rules'
@@ -206,4 +206,105 @@ test('Grave Cairn: the fallen character’s attack goes to another', () => {
 	runJobs(g)
 	g = act(g, { t: 'choose', uids: [to.uid] })
 	assert.deepEqual(g.inst[to.uid].mods.map((m) => [m.stat, m.n]), [['atk', 3]])
+})
+
+const ally = (trait: string) => Object.values(CARDS).find((c) => c.type === 'Ally' && !c.unique && new RegExp(`\\b${trait}\\b`).test(c.traits ?? ''))!.id
+/** Player 1 plays it from hand, with every hero able to pay, and answers every choice. */
+function cast(g: Game, name: string): Game {
+	for (const i of Object.values(g.inst)) if (i.zone === 'play' && i.ctl === 0 && card(i.id).type === 'Hero') i.res = 5
+	g.players[0].hand = [id(name)]
+	g = act(g, { t: 'play', player: 0, hand: 0 })
+	for (let k = 0; k < 20 && g.queue.length && g.queue[0].kind !== 'action' && g.queue[0].kind !== 'manual'; k++) {
+		const h = g.queue[0]
+		// the most it can for X
+		g = act(g, h.kind === 'ask' && h.options ? { t: 'answer', yes: true, pick: h.options.length - 1 } : botMove(g)!)
+	}
+	assert.notEqual(g.queue[0]?.kind, 'manual')
+	return g
+}
+function planning(): Game {
+	let g = start()
+	for (let k = 0; k < 20 && g.phase !== 'planning'; k++) g = act(g, botMove(g)!)
+	return g
+}
+
+test('Second Breakfast: each player takes back the topmost attachment', () => {
+	const att = id('Steward of Gondor', 'Attachment')
+	let g = planning()
+	for (const P of g.players) P.discard = [att, ally('Gondor')]
+	g = cast(g, 'Second Breakfast')
+	assert.ok(g.players[1].hand.includes(att))
+	assert.ok(g.players[0].hand.includes(att))
+})
+
+test('To me! O my kinsfolk!: the Dwarf goes under the deck when the phase ends', () => {
+	let g = planning()
+	g.players[0].discard = [ally('Dwarf')]
+	g.players[0].hand = [id('To me! O my kinsfolk!')]
+	for (const i of Object.values(g.inst)) if (i.zone === 'play' && i.ctl === 0 && card(i.id).name === 'Glóin') i.id = id('Éowyn', 'Hero')
+	assert.match(cantPlay(g, 0, 0) ?? '', /Dwarf hero/)
+	heroOf(g).id = id('Dáin Ironfoot', 'Hero')
+	g = cast(g, 'To me! O my kinsfolk!')
+	assert.ok(Object.values(g.inst).some((i) => i.id === ally('Dwarf') && i.zone === 'play'))
+	assert.equal(g.delayed?.length, 1)
+})
+
+test('Men of the West: X Outlands allies come back', () => {
+	let g = planning()
+	g.players[0].discard = [ally('Outlands'), ally('Outlands')]
+	g = cast(g, 'Men of the West')
+	assert.equal(g.players[0].discard.filter((x) => x === ally('Outlands')).length, 0)
+})
+
+test('Parting Gifts moves resources; Strength of Arms needs three leadership heroes', () => {
+	let g = planning()
+	const each = (x: Game) => Object.values(x.inst).filter((i) => i.zone === 'play' && card(i.id).type === 'Hero').map((i) => i.res)
+	const total = (x: number[]) => x.reduce((t, n) => t + n, 0)
+	g = cast(g, 'Parting Gifts')
+	// player 1's heroes were given 5 each; nothing is made or lost, only moved
+	assert.equal(total(each(g)), 15 + total(each(planning()).slice(3)))
+	assert.ok(each(g).some((n) => n > 5))
+	g.players[0].hand = [id('Strength of Arms')]
+	heroOf(g).res = 9
+	assert.equal(cantPlay(g, 0, 0), null)
+	heroOf(g).id = id('Éowyn', 'Hero')
+	assert.match(cantPlay(g, 0, 0) ?? '', /printed/)
+})
+
+test('Swift and Silent comes back the first time only', () => {
+	let g = planning()
+	g.players[0].threat = 20
+	heroOf(g).exhausted = true
+	g = cast(g, 'Swift and Silent')
+	assert.ok(g.players[0].hand.includes(id('Swift and Silent')))
+	assert.equal(heroOf(g).exhausted, false)
+	g = act(g, { t: 'play', player: 0, hand: g.players[0].hand.indexOf(id('Swift and Silent')) })
+	for (let k = 0; k < 10 && g.queue.length && g.queue[0].kind !== 'action'; k++) g = act(g, botMove(g)!)
+	assert.ok(g.players[0].discard.includes(id('Swift and Silent')))
+})
+
+test('Unlikely Friendship, Rear Guard and Traffic from Dale', () => {
+	let g = planning()
+	const res = (x: Game) => Object.values(x.inst).filter((i) => i.ctl === 0 && card(i.id).type === 'Hero').reduce((t, i) => t + i.res, 0)
+	const cards = g.players[0].deck.length
+	g = play(g, 'Unlikely Friendship')
+	assert.equal(g.players[0].deck.length, cards - 1)
+	const hero = heroOf(g)
+	hero.committed = true
+	const will = stat(g, hero.uid, 'will')
+	g = play(g, 'Rear Guard')
+	assert.equal(stat(g, hero.uid, 'will'), will + 1)
+	// still there once the staging step begins: that is the same phase
+	let q = start()
+	for (let k = 0; k < 40 && q.phase !== 'quest'; k++) q = act(q, botMove(q)!)
+	heroOf(q).mods.push({ stat: 'will', n: 1, until: 'phase' })
+	const u = heroOf(q).uid
+	for (let k = 0; k < 40 && q.phase === 'quest'; k++) q = act(q, botMove(q)!)
+	assert.equal(q.phase, 'staging')
+	assert.equal(q.inst[u].mods.length, 1)
+	g.inst[hero.uid].id = id('Brand son of Bain', 'Hero')
+	put(g, id('Steward of Gondor', 'Attachment'), 'attached', { attachedTo: hero.uid })
+	const before = res(g)
+	g = play(g, 'Traffic from Dale')
+	assert.equal(res(g), before + 1)
 })

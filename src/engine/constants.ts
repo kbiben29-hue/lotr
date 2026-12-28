@@ -919,7 +919,7 @@ function places(t: string): Place[] | null {
 	return out.length ? out : null
 }
 /** "Play only if you control a Noldor hero", "… no other copies of X have been played this round". */
-export type PlayIf = { has: Filter[] } | { onceRound: true } | { when: 'quest' | 'planning' | 'combat' | 'encounter' }
+export type PlayIf = { has: Filter[] } | { onceRound: true } | { icon: string } | { when: 'quest' | 'planning' | 'combat' | 'encounter' }
 const playMemo = new Map<string, PlayIf | null>()
 export function readPlayIf(sentence: string): PlayIf | null {
 	const hit = playMemo.get(sentence)
@@ -927,7 +927,8 @@ export function readPlayIf(sentence: string): PlayIf | null {
 	const t = bare(sentence).trim().replace(/\.$/, '')
 	let out: PlayIf | null = null
 	let m: RegExpExecArray | null
-	if (/^play only if (?:no other cop(?:y|ies) of .+ ha(?:s|ve) been played|you have not played a copy of .+) this round$|^you can only play 1 .+ each round$/i.test(t)) out = { onceRound: true }
+	if (/^play only if each hero you control has a printed \[leadership\] resource icon$/i.test(t)) out = { icon: 'Leadership' }
+	else if (/^play only if (?:no other cop(?:y|ies) of .+ ha(?:s|ve) been played|you have not played a copy of .+) this round$|^you can only play 1 .+ each round$/i.test(t)) out = { onceRound: true }
 	else if ((m = /^play only (?:during|in) the (quest|planning|combat|encounter) phase$/i.exec(t))) out = { when: m[1].toLowerCase() as 'quest' }
 	else if ((m = /^play only if you control (.+)$/i.exec(t))) {
 		const fs = m[1].split(/ and (?=another|an? )/).map((x) => {

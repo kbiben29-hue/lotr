@@ -41,6 +41,10 @@
 - “If / after this attack …” on a player’s own attack waits in `g.later` and runs in `playerHit` (Guthwinë, Haradrim Spear).
 - `heir` / `dropShadow` steps: Heir of Valandil, Armored Destrier.
 
+## Leadership events L-Z, first half (same test file)
+
+`lead3` steps (Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale); their “can’t play now” checks are in `cantPlay()`. Quest → staging doesn’t end “until the end of the phase”.
+
 ## Leadership events A-K (`leadership-events.test.ts`)
 
 `lead` steps (Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward). Ever Onward: when someone holds it, the failed-quest threat waits in the `failThreat` job so it is played first.

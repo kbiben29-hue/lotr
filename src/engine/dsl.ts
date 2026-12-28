@@ -176,6 +176,8 @@ export type Step =
 	/** Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch. */
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
+	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
+	| { s: 'lead3'; do: 'breakfast' | 'bury' | 'west' | 'gifts' | 'swift' | 'traffic' }
 	| { s: 'pick'; to: Ref }
 	| { s: 'spend'; n: number }
 	| { s: 'undef'; yes: Step[]; no: Step[] }
@@ -448,7 +450,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
 	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' }
-	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' }
+	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
 	/** The card's name (its own references become "this"). */
@@ -938,6 +940,15 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Until the end of the round, players do not raise their threat from questing unsuccessfully\.?$/i, () => [{ s: 'lead2', do: 'doom' }]],
 	[/^Raise each player['’]s threat by 2 to skip the quest phase this round\.?$/i, () => [{ s: 'lead2', do: 'skip' }]],
 	[/^declare an exhausted character you control as the defender\. Resolve that effect again for each copy of Anchor Watch currently in your discard pile(?: \(all chosen characters are defending against this attack\))?\.?$/i, () => [{ s: 'lead2', do: 'anchor' }]],
+	// Leadership events L-Z
+	[/^Each player returns the topmost attachment card from his discard pile to his hand\.?$/i, () => [{ s: 'lead3', do: 'breakfast' }]],
+	[/^If you control at least 1 Dwarf hero, put a Dwarf ally from your discard pile into play under your control\. Put that ally on the bottom of your deck at the end of the phase\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Dwarf' }, to: 'play' }, { s: 'lead3', do: 'bury' }]],
+	[/^Return X Outlands allies from your discard pile to your hand\.?$/i, () => [{ s: 'lead3', do: 'west' }]],
+	[/^Move any number of resource tokens from a \[leadership\] hero['’]s resource pool to any other hero['’]s resource pool\.?$/i, () => [{ s: 'lead3', do: 'gifts' }]],
+	[/^Draw 1 card and add 1 resource to the resource pool of a hero you control\.?$/i, () => [{ s: 'draw', who: 'you', n: 1 }, { s: 'token', what: 'res', to: { r: 'choose', f: { type: 'hero', ctl: 'you' }, n: 1 }, n: 1 }]],
+	[/^Ready a hero you control\. Then, if your threat is 20 or less and this is the first time you played a copy of Swift and Silent this round, return this card to your hand instead of discarding it\.?$/i, () => [{ s: 'ready', to: { r: 'choose', f: { type: 'hero', ctl: 'you', exhausted: true }, n: 1 } }, { s: 'lead3', do: 'swift' }]],
+	[/^give each hero committed to this quest \+1 \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'mod', to: { r: 'each', f: { type: 'hero', committed: true } }, stat: 'will', n: 1, until: 'phase' }]],
+	[/^Choose a Dale hero you control\. Add 1 resource to its pool for each character you control with a player attachment\. You can only play 1 copy of Traffic from Dale each round\.?$/i, () => [{ s: 'lead3', do: 'traffic' }]],
 	// Leadership attachments L-Z
 	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],
