@@ -6,6 +6,8 @@ import { botMove } from './bot'
 import { cantPlay, eventAbility, newGame, runJobs, stat, tryApply } from './engine'
 import { parseEffect } from './dsl'
 import { abilities } from './text'
+import { triggersOf } from './triggers'
+import { traitsOf } from './engine'
 import { forbidden } from './rules'
 import type { Game, Inst, Job } from './types'
 
@@ -307,4 +309,116 @@ test('Unlikely Friendship, Rear Guard and Traffic from Dale', () => {
 	const before = res(g)
 	g = play(g, 'Traffic from Dale')
 	assert.equal(res(g), before + 1)
+})
+
+const have = (g: Game, cid: string, p = 0) => g.players[p].hand.includes(cid)
+/** Answers yes to whatever is offered, until the queue is quiet. */
+function settleAll(g: Game): Game {
+	for (let k = 0; k < 20 && g.queue.length && g.queue[0].kind !== 'action'; k++) {
+		const h = g.queue[0]
+		g = act(g, h.kind === 'offer' ? { t: 'offer', id: h.cards[0] } : h.kind === 'ask' ? { t: 'answer', yes: true, pick: 0 } : h.kind === 'search' ? { t: 'search', picks: [0] } : botMove(g)!)
+	}
+	return g
+}
+const rich = (g: Game) => {
+	for (const i of Object.values(g.inst)) if (i.zone === 'play' && i.ctl === 0 && card(i.id).type === 'Hero') i.res = 5
+}
+const run = (g: Game, name: string, that: number[] = [], more: Partial<Job> = {}) => {
+	const c = card(id(name))
+	const a = abilities(c.text).find((x) => x.kind === 'response') ?? eventAbility(c.id)!
+	const steps = parseEffect(a.body, { name, players: 2, player: true })
+	assert.ok(steps.every((s) => s.s !== 'manual'), name)
+	g.queue = []
+	g.jobs = [{ title: name, steps, i: 0, src: null, srcId: c.id, player: 0, that, picks: {}, ...more }]
+	runJobs(g)
+	return g
+}
+
+test('Rallying Cry: the ally that left goes back to hand; the Valour Action needs 40 threat', () => {
+	const a = ally('Gondor')
+	let g = planning()
+	g.players[0].discard = [a]
+	g = run(g, 'Rallying Cry', [], { runaway: { id: a, owner: 0 } })
+	assert.ok(have(g, a))
+	g = planning()
+	rich(g)
+	g.players[0].hand = [id('Rallying Cry')]
+	assert.match(cantPlay(g, 0, 0) ?? '', /Valour/)
+})
+
+test('Taste it Again! readies the hero, +2 attack against that enemy only', () => {
+	const g = planning()
+	const h = heroOf(g)
+	const e = foe(g)
+	const was = stat(g, h.uid, 'atk')
+	h.exhausted = true
+	run(g, 'Taste it Again!', [h.uid], { attack: e.uid })
+	assert.equal(g.inst[h.uid].exhausted, false)
+	assert.equal(stat(g, h.uid, 'atk'), was)
+	assert.equal(stat({ ...g, fight: { attackers: [h.uid], defender: e.uid } }, h.uid, 'atk'), was + 2)
+})
+
+test('Mutual Accord: Gondor and Rohan cards gain each other’s trait', () => {
+	const g = planning()
+	const u = put(g, ally('Gondor'))
+	run(g, 'Mutual Accord')
+	assert.ok(traitsOf(g, u.uid).includes('Rohan'))
+})
+
+test('Man the Walls: the next ally is cheaper and cannot quest this round', () => {
+	const lead = Object.values(CARDS).find((c) => c.type === 'Ally' && !c.unique && c.sphere === 'Leadership' && Number(c.cost) > 1)!.id
+	let g = planning()
+	rich(g)
+	g.players[0].hand = [id('Man the Walls'), lead]
+	g = settleAll(act(g, { t: 'play', player: 0, hand: 0 }))
+	const res = () => Object.values(g.inst).reduce((t, i) => t + (i.ctl === 0 && i.zone === 'play' ? i.res : 0), 0)
+	const before = res()
+	g = settleAll(act(g, { t: 'play', player: 0, hand: 0 }))
+	assert.equal(before - res(), Number(card(lead).cost) - 1)
+	const u = Object.values(g.inst).find((i) => i.id === lead)!
+	assert.ok(forbidden(g, 'commit', u.uid))
+})
+
+test('Terrible to Behold: the enemy goes back and its attack is off', () => {
+	const g = planning()
+	const e = foe(g)
+	const c = card(id('Terrible to Behold'))
+	g.queue = []
+	g.jobs = [
+		{ title: c.name, steps: parseEffect(abilities(c.text)[0].body, { name: c.name, players: 2, player: true }), i: 0, src: null, player: 0, that: [], picks: {}, attack: e.uid },
+		{ title: '', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'attackDamage', enemy: e.uid, player: 0, defender: null } },
+	]
+	runJobs(g)
+	assert.equal(g.inst[e.uid].zone, 'staging')
+	assert.ok(!g.jobs.some((j) => j.sys?.k === 'attackDamage'))
+	assert.ok(abilities(c.text).some((a) => triggersOf(a, c.name)?.length))
+	assert.ok(abilities(card(id('Taste it Again!')).text).some((a) => triggersOf(a, 'Taste it Again!')?.length))
+})
+
+test('Reinforcements: two allies arrive and go home at the end of the phase', () => {
+	let g = planning()
+	rich(g)
+	const a = ally('Gondor')
+	g.players[0].hand = [id('Reinforcements'), a]
+	g.players[1].hand = [ally('Rohan')]
+	g = settleAll(act(g, { t: 'play', player: 0, hand: 0 }))
+	assert.equal(g.delayed?.length, 2)
+	for (const x of [a, ally('Rohan')]) assert.ok(Object.values(g.inst).some((i) => i.zone === 'play' && i.id === x))
+})
+
+test('Timely Aid puts an ally from the top 5 into play', () => {
+	let g = planning()
+	const a = ally('Gondor')
+	g.players[0].deck = [a, ...g.players[0].deck]
+	g = settleAll(run(g, 'Timely Aid'))
+	assert.ok(Object.values(g.inst).some((i) => i.zone === 'play' && i.ctl === 0 && card(i.id).type === 'Ally'))
+})
+
+test('Tighten Our Belts: only heroes that spent nothing gain', () => {
+	const g = planning()
+	const hs = Object.values(g.inst).filter((i) => i.zone === 'play' && i.ctl === 0 && card(i.id).type === 'Hero')
+	for (const h of hs) h.res = 0
+	hs[0].paidRound = g.round
+	run(g, 'Tighten Our Belts', [], { asked: { '0': 0 } })
+	assert.deepEqual(hs.map((h) => g.inst[h.uid].res), hs.map((_, k) => (k ? 1 : 0)))
 })

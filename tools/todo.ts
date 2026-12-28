@@ -181,7 +181,7 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^when answering a riddle, spend 1 \[baggins\] resource to discard an additional player card from the top of your deck\.?$/i, () => true],
 	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy|ally))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
 	[/^limit 1 cop(y|ies) of .+ in play\.?$/i, () => true],
-	[/use resources from (\d|three|two) different heroes/i, () => true],
+	[/(?:use|spend) resources from (\d|three|two) different heroes/i, () => true],
 	[/^(if |when )?(the players (have )?(defeat|defeated) this stage|this stage is defeated),? .*(win|won) the game\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/cannot (defeat|advance past) this stage (while|if) [^,]+ (is|are) in play\.?$|cannot defeat this stage unless (they have|there are) \d+ victory points\.?$/i, (_c, s) => s.type === 'Quest'],
 	[/must (find and )?defeat [^,]+ to win( this game)?\.?$/i, (_c, s) => s.type === 'Quest'],

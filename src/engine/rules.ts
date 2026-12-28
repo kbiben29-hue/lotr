@@ -387,6 +387,8 @@ export function abilitiesOf(g: Game, uid: number): Ability[] {
 }
 /** Is this forbidden for a card right now? */
 export function forbidden(g: Game, act: Act, uid: number): boolean {
+	// Man the Walls
+	if (act === 'commit' && g.inst[uid]?.walled === g.round) return true
 	for (const { e } of on(g, uid, 'no')) if (e.e === 'no' && e.act === act) return true
 	return false
 }

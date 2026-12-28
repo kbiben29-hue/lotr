@@ -217,6 +217,9 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) declares an attack$/, (m) => [{ k: 'attacker', who: W(m[1]) }]],
 	[/^(.+?) is declared as a defender(?: against (.+))?$/, (m) => [{ k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
 	[/^(.+?) is declared as an attacker or(?: a)? defender(?: against (.+))?$/, (m) => [{ k: 'attacker', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }, { k: 'defender', who: W(m[1]), ...(m[2] ? { foe: W(m[2]) } : {}) }]],
+	// Terrible to Behold, Taste it Again!
+	[/^you declare (.+?) as a defender against an attack made by an engaged enemy$/, (m) => [{ k: 'defender', who: W(`${m[1]} you control`) }]],
+	[/^(.+?) defends an attack made by an enemy with (?:an )?engagement cost higher than your threat$/, (m) => [{ k: 'stood', who: W(m[1]), above: true }]],
 	[/^you declare (.+?) as a defender$/, (m) => [{ k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) attacks or defends$/, (m) => [{ k: 'attacks', who: W(m[1]) }, { k: 'defender', who: W(m[1]) }]],
 	[/^(.+?) defends (?:an|against an) attack and takes no damage(?: while defending that attack)?$/, (m) => [{ k: 'defended', who: W(m[1]) }]],
@@ -412,6 +415,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return (!x.riddle || !!ev.riddle) && (!x.burgle || !!ev.burgle)
 		case 'engaged':
 			return (!x.optional || !!ev.optional) && (!x.above || L.eng(ev.uid) > L.threat(you))
+		case 'stood':
 		case 'defender':
 			return !x.above || L.eng(ev.foe) > L.threat(you)
 		case 'drawn':

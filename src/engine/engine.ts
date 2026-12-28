@@ -32,7 +32,10 @@ export const traitsOf = (g: Game, uid: number) => [
 		.map((s) => s.trim())
 		.filter(Boolean),
 	...R.traitGains(g, uid),
+	// Mutual Accord
+	...(g.accord && g.accord === phaseKey(g) ? accordTraits(sideDef(g, uid)?.traits ?? '') : []),
 ]
+const accordTraits = (t: string) => [...(/\bGondor\b/.test(t) ? ['Rohan'] : []), ...(/\bRohan\b/.test(t) ? ['Gondor'] : [])]
 export const isCharacterType = (t: string) => t === 'Hero' || t === 'Ally' || t === 'Objective Ally' || t === 'Objective Hero'
 export const isEnemyType = (t: string) => t === 'Enemy' || t === 'Ship Enemy'
 export const isHero = (g: Game, uid: number) => /Hero/.test(typeOf(g, uid))
@@ -86,7 +89,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 		const h = HP_MOD.exec(t)
 		if (h && s === 'hp' && !(m && m[8])) v += sgn(h[1])
 	}
-	for (const m of i.mods) if (m.stat === s) v += m.n
+	for (const m of i.mods) if (m.stat === s && (m.vs == null || g.fight?.defender === m.vs)) v += m.n
 	// Bow of the Galadhrim: "+2 [attack] instead if attacking an enemy not engaged with you"
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy not engaged with you/i.test(plain(card(a.id).text))).length
@@ -213,6 +216,8 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 	if (host?.evil && card(g.inst[uid].id).name === 'Fallen into Evil') fallenFree(g, host.uid)
 	const i = g.inst[uid]
 	if (!i) return
+	// Rallying Cry (Valour)
+	if (to === 'discard' && !i.enc && g.rally === phaseKey(g) && card(i.id).type === 'Ally') to = 'hand'
 	if (to !== 'gone' && i.zone !== 'quest' && !(i.ctl != null && g.players[i.ctl]?.out)) {
 		const had = attachments(g, uid).map((a) => ({ id: a.id, owner: a.owner ?? a.ctl ?? g.first }))
 		fire(g, { k: 'leaves', uid, to, effect, ...(had.length && isCharacter(g, uid) ? { had } : {}) })
@@ -1218,6 +1223,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			for (const h of purse(g, job.player, s.sphere).sort((a, b) => b.res - a.res)) {
 				const k = Math.min(left, h.res)
 				h.res -= k
+				if (k) h.paidRound = g.round
 				left -= k
 				if (k && sideDef(g, h.uid).sphere === 'Baggins') bagginsGone(g, k)
 				if (k) log(g, `${nameOf(g, h.uid)} spends ${k} resource${k === 1 ? '' : 's'}.`)
@@ -1282,6 +1288,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					const x = Math.min(Number(job.asked[k2]) || 0, most)
 					if (x) {
 						b.res -= x
+						if (x) b.paidRound = g.round
 						bagginsGone(g, x)
 						k -= x
 						log(g, `Bilbo Baggins spends ${x} resource${x === 1 ? '' : 's'}: ${k} encounter card${k === 1 ? '' : 's'} revealed.`)
@@ -1474,11 +1481,16 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				}
 				const fit = (want ? pool.filter((id) => handFits(id, want)) : pool).filter((id) => (!under || Number(card(id).cost) <= Number(under[1])) && !(s.to === 'play' && card(id).type === 'Ally' && allyFull(g, p)) && !(s.to === 'play' && card(id).type === 'Attachment' && !hosts(id, p).length))
 				if (back && !fit.length) continue
+				if (s.must && !fit.length) {
+					P.deck = shuffle(P.deck, g.rng)
+					log(g, `${pname(g, p)} finds no ${want} to put into play.`)
+					continue
+				}
 				if (s.to === 'play' && allyFull(g, p) && !fit.length) {
 					log(g, `${pname(g, p)} can't put another ally into play this round.`)
 					continue
 				}
-				g.queue.push({ kind: 'search', player: p, title: want ? `${job.title}: find ${s.what}` : job.title, cards: fit.length ? fit : pool, from: 'deck', pick: s.n, to: s.to, key: k2, rest })
+				g.queue.push({ kind: 'search', player: p, title: want ? `${job.title}: find ${s.what}` : job.title, cards: fit.length ? fit : pool, from: 'deck', pick: s.n, to: s.to, key: k2, rest, ...(s.must && fit.length ? { must: 'to put into play' } : {}) })
 				return 'wait'
 			}
 			return 'ok'
@@ -1681,6 +1693,70 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				}
 			} else if (s.do === 'bury') {
 				if (job.that.length) (g.delayed ??= []).push({ at: 'phase', job: { title: job.title, steps: [{ s: 'rohan', do: 'bury' }], i: 0, src: null, player: p, that: [...job.that], picks: {} } })
+			} else if (s.do === 'rally') {
+				const L = job.runaway
+				const at = L ? g.players[L.owner].discard.lastIndexOf(L.id) : -1
+				if (at >= 0) {
+					g.players[L!.owner].hand.push(...g.players[L!.owner].discard.splice(at, 1))
+					log(g, `${card(L!.id).name} goes back to ${pname(g, L!.owner)}'s hand.`)
+				}
+			} else if (s.do === 'rallyAll') {
+				g.rally = phaseKey(g)
+			} else if (s.do === 'accord') {
+				g.accord = phaseKey(g)
+			} else if (s.do === 'walls') {
+				for (const q of active(g)) g.players[q].walls = { at: phaseKey(g), n: 1 }
+			} else if (s.do === 'taste') {
+				if (job.attack != null) for (const u of job.that) g.inst[u]?.mods.push({ stat: 'atk', n: 2, until: 'phase', vs: job.attack })
+			} else if (s.do === 'terrible') {
+				const foe = job.attack
+				if (foe != null && g.inst[foe]) {
+					toStaging(g, foe)
+					g.jobs = g.jobs.filter((j) => j === job || !((j.sys?.k === 'attackDamage' && j.sys.enemy === foe) || (j.fx === 'shadow' && j.attack === foe)))
+					log(g, 'The attack is cancelled.')
+				}
+			} else if (s.do === 'belts') {
+				const who = turnOrder(g)
+				const a = (job.asked ??= {})
+				if (who.length > 1 && a[key] == null) {
+					g.queue.push({ kind: 'ask', title: job.title, text: 'Which player’s heroes?', player: p, key, options: who.map((q) => pname(g, q)) })
+					return 'wait'
+				}
+				for (const h of heroes(g, who[Number(a[key] ?? 0)])) {
+					if (h.paidRound === g.round) continue
+					h.res += 1
+					log(g, `${nameOf(g, h.uid)} gains 1 resource.`)
+				}
+			} else if (s.do === 'reinforce') {
+				const a = (job.asked ??= {})
+				const room = (q: number) => !allyFull(g, q)
+				const fits = (id: string) => card(id).type === 'Ally' && !(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).unique && card(i.id).name === card(id).name))
+				for (const q of turnOrder(g)) {
+					const k = `${key}:${q}`
+					if (!job.picks[k]) {
+						const cards = g.players[q].hand.filter(fits)
+						if (!cards.length || !active(g).some(room)) continue
+						g.found = []
+						g.queue.push({ kind: 'search', player: q, title: `${job.title}: ${pname(g, q)}’s hand`, note: 'Pick an ally to put into play, or nothing.', cards, from: 'hand', pick: 1, to: 'name', key: k, rest: 'keep' })
+						return 'wait'
+					}
+					const at = (job.picks[`${k}:at`] ??= [g.players[q].hand.indexOf(g.found?.[0] ?? '')])[0]
+					const id = g.players[q].hand[at]
+					if (!id) continue
+					const seats = turnOrder(g).filter(room)
+					if (seats.length > 1 && a[`${k}:ctl`] == null) {
+						g.queue.push({ kind: 'ask', title: job.title, text: `Who takes control of ${card(id).name}?`, player: q, key: `${k}:ctl`, options: seats.map((x) => pname(g, x)) })
+						return 'wait'
+					}
+					const to = seats[Number(a[`${k}:ctl`] ?? 0)]
+					g.players[q].hand.splice(at, 1)
+					const uid = addInst(g, id, 'play', to, q)
+					startsWith(g, uid)
+					log(g, `${card(id).name} enters play under ${pname(g, to)}'s control.`)
+					;(g.delayed ??= []).push({ at: 'phase', job: { title: job.title, steps: [{ s: 'toHand', to: { r: 'that' } }], i: 0, src: null, player: q, that: [uid], picks: {} } })
+					fire(g, { k: 'enter', uid })
+					break
+				}
 			} else if (s.do === 'west') {
 				job.steps.splice(job.i + 1, 0, ...Array.from({ length: job.x ?? 0 }, (): Step => ({ s: 'fromPile', f: { type: 'ally', trait: 'Outlands' }, to: 'hand' })))
 			} else if (s.do === 'gifts') {
@@ -1808,7 +1884,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				if (!got.length) return 'ok'
 				paid.push(got[0])
 			}
-			for (const u of paid) g.inst[u].res -= 1
+			for (const u of paid) (g.inst[u].res -= 1), (g.inst[u].paidRound = g.round)
 			job.that = us
 			job.steps.splice(job.i + 1, 0, { s: 'ready', to: { r: 'that' } })
 			return 'ok'
@@ -1913,6 +1989,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const more = bilbo ? Math.min(Number(job.asked?.[`${key}:ring`] ?? 0), bilbo.res) : 0
 			if (bilbo && more) {
 				bilbo.res -= more
+				bilbo.paidRound = g.round
 				bagginsGone(g, more)
 			}
 			const same = (a: string, b: string) => s.on.every((x) => attrMatch(x, a, b))
@@ -1989,6 +2066,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			for (const h of purse2) {
 				const k = Math.min(left, h.res)
 				h.res -= k
+				if (k) h.paidRound = g.round
 				left -= k
 			}
 			if (job.asked.cut) bagginsGone(g, Number(job.asked.cut))
@@ -3091,6 +3169,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			for (const h of purse2) {
 				const k = Math.min(left, h.res)
 				h.res -= k
+				if (k) h.paidRound = g.round
 				left -= k
 			}
 			bagginsGone(g, x)
@@ -3879,7 +3958,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				mine = ev.by.filter((u) => g.inst[u]?.ctl === p && isHero(g, u)).flatMap((u) => attachments(g, u)).filter((a) => !a.exhausted && /\bWeapon\b/.test(card(a.id).traits ?? '')).map((a) => a.uid)
 			if (mine.length) replies.push({ title: 'Play an event now?', steps: [{ s: 'offer', ids: [id], that: mine }], i: 0, src: null, player: p, that: mine, picks: {} })
 		}
-		if (ids.length) replies.push({ title: ids.every((id) => card(id).type === 'Ally') ? 'Put it into play from your hand?' : 'Play an event now?', steps: [{ s: 'offer', ids, that }], i: 0, src: null, player: p, that, picks: {}, ...('foe' in ev ? { attack: ev.foe } : {}), ...(ev.k === 'leaves' && g.inst[ev.uid] && isCharacter(g, ev.uid) ? { fallen: stat(g, ev.uid, 'atk') } : {}), ...(GOING.has(ev.k) && uid != null && g.inst[uid]?.ctl != null ? { who: g.inst[uid].ctl! } : {}) })
+		if (ids.length) replies.push({ title: ids.every((id) => card(id).type === 'Ally') ? 'Put it into play from your hand?' : 'Play an event now?', steps: [{ s: 'offer', ids, that }], i: 0, src: null, player: p, that, picks: {}, ...('foe' in ev ? { attack: ev.foe } : {}), ...(ev.k === 'leaves' && ev.to === 'discard' && g.inst[ev.uid] && !g.inst[ev.uid].enc ? { runaway: { id: g.inst[ev.uid].id, owner: g.inst[ev.uid].owner ?? g.inst[ev.uid].ctl ?? g.first } } : {}), ...(ev.k === 'leaves' && g.inst[ev.uid] && isCharacter(g, ev.uid) ? { fallen: stat(g, ev.uid, 'atk') } : {}), ...(GOING.has(ev.k) && uid != null && g.inst[uid]?.ctl != null ? { who: g.inst[uid].ctl! } : {}) })
 	}
 	return [...add, ...replies]
 }
@@ -5265,6 +5344,8 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	let k = less && less.at === phaseKey(g) && silvanAlly(id) ? Math.min(full, Math.max(1, full - less.n)) : full
 	const heir = g.players[p].heir
 	if (heir && heir.at === phaseKey(g) && dunedainAlly(id)) k = Math.max(0, k - heir.n)
+	const walls = g.players[p].walls
+	if (walls && walls.at === phaseKey(g) && card(id).type === 'Ally') k = Math.max(0, k - walls.n)
 	const storm = g.players[p].storm
 	if (storm && storm.at === phaseKey(g) && card(id).type === 'Ally') k = Math.max(0, k - storm.n)
 	return g.players[p].grima === g.round ? Math.max(0, k - 1) : k
@@ -5312,19 +5393,23 @@ function pay(g: Game, p: number, id: string, k: number): string | null {
 	const ps = payers(g, p, id)
 	const have = funds(g, p, id)
 	if (have < k) return `Not enough ${sphereOf(id) === 'Neutral' ? '' : sphereOf(id) + ' '}resources: ${card(id).name} costs ${k}, you have ${have}.`
-	const mustSpread = /use resources from (\d|three|two) different heroes/i.exec(plain(card(id).text))
+	const mustSpread = /(?:use|spend) resources from (\d|three|two) different heroes/i.exec(plain(card(id).text))
+	const apart = mustSpread ? { two: 2, three: 3 }[mustSpread[1].toLowerCase()] ?? Number(mustSpread[1]) : 0
+	if (apart && ps.filter((u) => g.inst[u].res > 0).length < apart) return `${card(id).name} needs resources from ${apart} different heroes.`
 	let left = k
 	// take from the richest hero first (keeps the others flexible)
 	const order = ps.slice().sort((a, b) => g.inst[b].res - g.inst[a].res)
 	if (mustSpread) {
 		for (const u of order) if (left > 0 && g.inst[u].res > 0) {
 			g.inst[u].res -= 1
+			g.inst[u].paidRound = g.round
 			left -= 1
 		}
 	}
 	for (const u of order) {
 		const t = Math.min(left, g.inst[u].res)
 		g.inst[u].res -= t
+		if (t) g.inst[u].paidRound = g.round
 		left -= t
 	}
 	return null
@@ -5443,6 +5528,8 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (c.name === 'To me! O my kinsfolk!' && !has('Dwarf')) return 'You control no Dwarf hero.'
 		if (c.name === 'Traffic from Dale' && !has('Dale')) return 'You control no Dale hero.'
 		if (c.name === 'Men of the West' && !outlands(g, p)) return 'No Outlands ally in your discard pile.'
+		if (a?.valour && !valiant(g, p)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
+		if ((c.name === 'Man the Walls' || c.name === 'Tighten Our Belts') && active(g).some((q) => g.players[q].played?.includes(id))) return `Only one ${c.name} each round.`
 		if (c.name === 'Parting Gifts' && !givers(g).length) return 'No [leadership] hero has a resource to move.'
 		if (a && /discard pile|immediately declare/i.test(a.body)) {
 			const steps = parseEffect(a.body, { name: c.name, players: active(g).length, player: true })
@@ -5571,6 +5658,7 @@ function heroStep(g: Game, s: Extract<Step, { s: 'hero' }>, job: Job, key: strin
 			const x = Math.min(Number(job.asked[key]) || 0, i.res)
 			if (x) {
 				i.res -= x
+				if (x) i.paidRound = g.round
 				i.mods.push({ stat: s.stat!, n: 2 * x, until: 'attack' })
 				log(g, `${nameOf(g, i.uid)} gets +${2 * x} ${word} for this attack.`)
 			}
@@ -6222,6 +6310,11 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	if (c.type === 'Ally') {
 		const uid = addInst(g, id, 'play', it.player, own)
 		startsWith(g, uid)
+		// Man the Walls
+		if (P.walls?.at === phaseKey(g)) {
+			g.inst[uid].walled = g.round
+			delete P.walls
+		}
 		fire(g, { k: 'enter', uid })
 		fire(g, { k: 'played', uid, id, player: it.player })
 	} else if (unattached(id)) {
@@ -6513,7 +6606,7 @@ function step(g: Game, it: Intent): string | null {
 			const c = card(it.id)
 			log(g, `${pname(g, h.player)} plays ${c.name}${k === 'X' ? (paysX(it.id) ? '' : ' (X cost: pay it by hand)') : k ? ` (${k})` : ''}.`)
 			const a = abilities(c.text).find((x) => x.kind === 'response') ?? eventAbility(it.id)!
-			const eff = { ...effJob(g, c.name, a.body, null, h.player, { srcId: it.id, that: step.that }), attack: job.attack, who: job.who, fallen: job.fallen }
+			const eff = { ...effJob(g, c.name, a.body, null, h.player, { srcId: it.id, that: step.that }), attack: job.attack, who: job.who, fallen: job.fallen, runaway: job.runaway }
 			if (paysX(it.id)) eff.steps.unshift({ s: 'payX' })
 			eff.steps.unshift(...costSteps(g, a.cost, null, h.player, c.name).steps)
 			g.jobs.splice(1, 0, eff)

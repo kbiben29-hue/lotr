@@ -150,7 +150,7 @@ export type Step =
 	| { s: 'engage'; to: Ref; who: Who }
 	| { s: 'attachSelf'; to: Ref; text?: string; /** "Limit 1 per hero": not onto one that has a copy already. */ limit?: boolean; /** To the hero this attack has damaged. */ struck?: boolean }
 	| { s: 'addNamed'; name: string; to: 'staging' | 'active' | 'hand'; /** This side faceup. */ side?: 'B'; /** Search the victory display too. */ vp?: boolean }
-	| { s: 'searchDeck'; top: number | null; n: number; what: string; to: 'hand' | 'play'; who: Who }
+	| { s: 'searchDeck'; top: number | null; n: number; what: string; to: 'hand' | 'play'; who: Who; must?: boolean }
 	| { s: 'searchEnc'; what: string; to: 'staging'; who: Who; discardToo: boolean }
 	| { s: 'extraAttack'; who?: 'you' }
 	/** `at`: against that very player, whoever it is engaged with. */
@@ -177,7 +177,7 @@ export type Step =
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
 	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
-	| { s: 'lead3'; do: 'breakfast' | 'bury' | 'west' | 'gifts' | 'swift' | 'traffic' }
+	| { s: 'lead3'; do: 'breakfast' | 'bury' | 'west' | 'gifts' | 'swift' | 'traffic' | 'rally' | 'rallyAll' | 'taste' | 'accord' | 'walls' | 'terrible' | 'reinforce' | 'belts' }
 	| { s: 'pick'; to: Ref }
 	| { s: 'spend'; n: number }
 	| { s: 'undef'; yes: Step[]; no: Step[] }
@@ -949,6 +949,15 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Ready a hero you control\. Then, if your threat is 20 or less and this is the first time you played a copy of Swift and Silent this round, return this card to your hand instead of discarding it\.?$/i, () => [{ s: 'ready', to: { r: 'choose', f: { type: 'hero', ctl: 'you', exhausted: true }, n: 1 } }, { s: 'lead3', do: 'swift' }]],
 	[/^give each hero committed to this quest \+1 \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'mod', to: { r: 'each', f: { type: 'hero', committed: true } }, stat: 'will', n: 1, until: 'phase' }]],
 	[/^Choose a Dale hero you control\. Add 1 resource to its pool for each character you control with a player attachment\. You can only play 1 copy of Traffic from Dale each round\.?$/i, () => [{ s: 'lead3', do: 'traffic' }]],
+	[/^add it to its owner['’]s hand instead of placing it in the discard pile\.?$/i, () => [{ s: 'lead3', do: 'rally' }]],
+	[/^Until the end of the phase, add each ally that leaves play to its owner['’]s hand instead of placing it in the discard pile\.?$/i, () => [{ s: 'lead3', do: 'rallyAll' }]],
+	[/^ready that hero\. Until the end of the phase, that hero gets \+2 \[attack\] while attacking that enemy\.?$/i, () => [{ s: 'ready', to: { r: 'that' } }, { s: 'lead3', do: 'taste' }]],
+	[/^Until the end of the phase, each Gondor card in play gains the Rohan trait, and each Rohan card in play gains the Gondor trait\.?$/i, () => [{ s: 'lead3', do: 'accord' }]],
+	[/^Reduce the cost of the next ally played by each player this phase by 1\. Those allies cannot quest this round\.?$/i, () => [{ s: 'lead3', do: 'walls' }]],
+	[/^return that enemy to the staging area\. Then, cancel the attack\.?$/i, () => [{ s: 'lead3', do: 'terrible' }]],
+	[/^The players, as a group, can put up to 2 allies into play from their hands\. Each of these allies may enter play under any player['’]s control\. At the end of the phase, return each of those allies that are still in play to their owners['’] hands\.?$/i, () => [{ s: 'lead3', do: 'reinforce' }, { s: 'lead3', do: 'reinforce' }]],
+	[/^Reveal the top 5 cards of your deck and put 1 revealed ally into play, if able\. Shuffle all other revealed cards back into your deck\.?$/i, () => [{ s: 'searchDeck', top: 5, n: 1, what: 'ally', to: 'play', who: 'you', must: true }]],
+	[/^Choose a player\. Each hero that player controls that did not spend any resources this round gains 1 resource\. Only 1 copy of Tighten Our Belts can be played by the players each round\.?$/i, () => [{ s: 'lead3', do: 'belts' }]],
 	// Leadership attachments L-Z
 	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],

@@ -10,6 +10,8 @@ export interface Mod {
 	stat: Stat | 'eng'
 	n: number
 	until: 'phase' | 'round' | 'game' | 'attack'
+	/** Only while attacking this enemy. */
+	vs?: number
 	/** "reduce its [willpower] to 0": the stat is this number, whatever else it gets. */
 	set?: number
 }
@@ -45,6 +47,10 @@ export interface Inst {
 	/** Riddermark Knight: discarded once this attack is over. */
 	spent?: boolean
 	mods: Mod[]
+	/** The round in which it last spent resources. */
+	paidRound?: number
+	/** Man the Walls: cannot quest in this round. */
+	walled?: number
 	/** Resource icons gained until the end of the phase (Narvi's Belt). */
 	icons?: string[]
 	/** Keywords gained ("Sentinel", "Ranged", "Surge"…), for the phase. */
@@ -112,6 +118,8 @@ export interface Player {
 	cheaper?: { at: string; n: number }
 	/** Heir of Valandil. */
 	heir?: { at: string; n: number }
+	/** Man the Walls: the next ally this phase. */
+	walls?: { at: string; n: number }
 	/** The Gathering Storm: the next ally this phase is cheaper. */
 	storm?: { at: string; n: number }
 	/** Gríma: the round in which the next card played from hand costs 1 less and gains Doomed 1. */
@@ -140,6 +148,8 @@ export interface Player {
 export interface Job {
 	/** The [attack] of the character that left play (Grave Cairn). */
 	fallen?: number
+	/** Rallying Cry: the ally that has just left play. */
+	runaway?: { id: string; owner: number }
 	/** Cards an effect discarded and still speaks of (A Very Good Tale). */
 	cards?: string[]
 	/** The character whose damage set this off (Dori). */
@@ -353,6 +363,9 @@ export interface Game {
 	keepFirst?: boolean
 	/** Players who don't raise their threat from this failed quest (Ever Onward). */
 	spared?: number[]
+	/** Rallying Cry (Valour), Mutual Accord: the phase they last for. */
+	rally?: string
+	accord?: string
 	/** Doom Hangs Still: the round without threat from failed quests / without a quest phase. */
 	calm?: number
 	skipQuest?: number
