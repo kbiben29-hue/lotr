@@ -67,3 +67,8 @@
 - Hour of Wrath sets `tireless` on heroes; a Valour player always gets the Valour Action (it covers the single-hero choice).
 - Tactics events L-Z, first part (`tactics-events-lz.test.ts`): `g.battle` (Trained for War, read by `questStat`), `Mod.over` (Unseen Strike), an “As an additional cost to play …, exhaust …” sentence becomes the event’s cost in `eventAbility()`, `play()` raises threat for a player card’s own Doomed X.
 - Tactics events L-Z, second part (`tactics-events-lz2.test.ts`): Responses only from the offer (`MOMENT`); the offer carries `by` / `gone` for destroyed cards and the defender as `that` for shadow effects; offers also check “Play only if you control…” (`partners()`); `Mod.next` = until this character has attacked (Swift and Strong).
+
+## Spirit allies A-K, first part (`spirit-allies-ak.test.ts`)
+
+- Hand Actions are listed in `HAND_ACTS` (engine.ts): Elfhelm, Emery, Bofur, Elven Jeweler. `handPayers()` says which heroes can pay; with none, the UI shows the card itself to tap.
+- Bofur can also be used at the commit prompt; his return is a `questOk` delayed job. `anyCtl` asks who controls (Emery, Curious Brandybuck). Second part is `P-spirit-allies-a-k-2`.

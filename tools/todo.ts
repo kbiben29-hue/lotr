@@ -40,6 +40,10 @@ const HANDLED: Record<string, string> = {
 	'0ff72c0f-a6d6-48d3-8781-1988a7e3ba11': 'Elfhelm: an Action used from your hand (cantHandAct() / handAction() in engine.ts)',
 	'14484ab5-ed04-4091-b7fc-b3d01c59a93b': 'Elfhelm: an Action used from your hand (cantHandAct() / handAction() in engine.ts)',
 	'51223bd0-ffd1-11df-a976-0801205c9005': 'Elfhelm: an Action used from your hand (cantHandAct() / handAction() in engine.ts)',
+	'314eaf40-1554-4c1a-b643-1f4353e25633': 'Emery: an Action used from your hand (HAND_ACTS in engine.ts)',
+	'9c42d496-267e-4822-8df4-6fcc7ae4c2d1': 'Elven Jeweler: an Action used from your hand (HAND_ACTS in engine.ts)',
+	'b1193e7c-538f-4cd4-9926-bb2c814da9b5': 'Bofur: an Action used from your hand (HAND_ACTS in engine.ts)',
+	'c00bdeff-c186-4d83-bf24-2142fdd39b19': 'Bofur: an Action used from your hand (HAND_ACTS in engine.ts)',
 	'8948aa81-f7fb-4979-9add-555598df529a': 'Seat of Seeing: no burden cards outside campaign mode',
 }
 
@@ -448,6 +452,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				const resp = /^(Raise the Shire|Last Stand|Sterner than Steel|To the Eyrie|Proud Hunters|Valour of the North|Swift and Strong)$/
 				add('P-tactics-events-l-z', 'P', 'Tactics events L-Z, first part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !resp.test(c.name)))
 				add('P-tactics-events-l-z-2', 'P', 'Tactics events L-Z, second part (the Responses: Raise the Shire, Last Stand, Sterner than Steel, To the Eyrie, Proud Hunters, Valour of the North, Swift and Strong)', player.filter((c) => c.sphere === sp && c.type === t && resp.test(c.name)))
+				continue
+			}
+			// split in two: allies that come into play from your hand or go back, then the rest
+			if (sp === 'Spirit' && t === 'Ally' && s === 'A-K') {
+				const first = /^(Bofur|Curious Brandybuck|Elven Jeweler|Emery|Háma|Knight of Belfalas)$/
+				add('P-spirit-allies-a-k', 'P', 'Spirit allies A-K, first part (Bofur, Curious Brandybuck, Elven Jeweler, Emery, Háma, Knight of Belfalas)', player.filter((c) => c.sphere === sp && c.type === t && first.test(c.name)))
+				add('P-spirit-allies-a-k-2', 'P', 'Spirit allies A-K, second part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !first.test(c.name)))
 				continue
 			}
 			add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))

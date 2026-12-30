@@ -4149,17 +4149,35 @@ const poolOf = (g: Game, uid: number | null) => {
 }
 /** Elfhelm: "Spend 1 resource from a Rohan hero's resource pool to put Elfhelm into play from your hand…" */
 const HAND_ACT = /^Action: Spend 1 resource from a Rohan hero's resource pool to put (.+?) into play from your hand under your control\. At the end of the phase, discard \1 if (?:he|she|it) is still in play\./i
-export const handAction = (id: string) => (HAND_ACT.test(plain(card(id).text ?? '')) ? `Tap a Rohan hero to pay 1: ${card(id).name} enters play until the phase ends` : null)
+/** Other allies with an Action that brings them in from your hand. */
+const HAND_ACTS: [string, RegExp, string][] = [
+	['elfhelm', HAND_ACT, 'Tap a Rohan hero to pay 1: %s enters play until the phase ends'],
+	['emery', /^Action: Discard the top 3 cards? of your deck to put (.+?) into play from your hand, under any player['’]s control\./i, 'Tap %s: discard the top 3 cards of your deck to put her into play'],
+	['bofur', /^Quest Action: Spend 1 \[spirit\] resource to put (.+?) into play from your hand, exhausted and commit{1,2}ed to a quest\./i, 'Tap a Spirit hero to pay 1: %s joins the quest'],
+	['jeweler', /^Action: Discard 2 cards from your hand to put (.+?) into play from your hand, under your control\./i, 'Tap %s: discard 2 other cards to put it into play'],
+]
+const handKind = (id: string) => HAND_ACTS.find(([, re]) => re.test(plain(card(id).text ?? '')))
+export const handAction = (id: string) => handKind(id)?.[2].replace('%s', card(id).name) ?? null
 export const rohanPurse = (g: Game, p: number) => heroes(g, p).filter((h) => h.res > 0 && traitsOf(g, h.uid).includes('Rohan')).map((h) => h.uid)
+/** The heroes who can pay for this hand Action (null: it costs no resource). */
+export const handPayers = (g: Game, p: number, id: string) => {
+	const k = handKind(id)?.[0]
+	return k === 'elfhelm' ? rohanPurse(g, p) : k === 'bofur' ? purse(g, p, 'Spirit').filter((h) => h.res > 0).map((h) => h.uid) : null
+}
 export function cantHandAct(g: Game, p: number, index: number): string | null {
 	const id = g.players[p]?.hand[index]
-	if (!id || !handAction(id)) return 'No such action.'
+	const k = id ? handKind(id)?.[0] : undefined
+	if (!id || !k) return 'No such action.'
 	const c = card(id)
 	if (g.noTrigger === g.round) return 'No Actions or Responses until the end of the round.'
 	if (g.players[p].noPlay === `${g.round}:${g.phase}`) return 'You can\u2019t play cards this phase.'
 	if (allyFull(g, p)) return 'No more allies can enter play.'
 	if (c.unique && Object.values(g.inst).some((i) => !i.enc && i.zone === 'play' && card(i.id).name === c.name)) return `${c.name} is already in play.`
-	if (!rohanPurse(g, p).length) return 'No Rohan hero has a resource.'
+	if (k === 'elfhelm' && !rohanPurse(g, p).length) return 'No Rohan hero has a resource.'
+	if (k === 'bofur' && g.phase !== 'quest' && g.phase !== 'staging') return 'Only in the quest phase.'
+	if (k === 'bofur' && !handPayers(g, p, id)!.length) return 'No Spirit hero has a resource.'
+	if (k === 'emery' && g.players[p].deck.length < 3) return 'Your deck has fewer than 3 cards.'
+	if (k === 'jeweler' && g.players[p].hand.length < 3) return 'You need 2 other cards to discard.'
 	return null
 }
 const bearsFor = (g: Game, p: number) => [...new Set([...g.players[p].hand, ...g.players[p].discard])].filter((id) => {
@@ -4228,7 +4246,7 @@ function costSteps(g: Game, cost: string | undefined, uid: number | null, p: num
 /** "After an enemy …, exhaust X to … that enemy": paying with X itself doesn't change which card is spoken of. */
 const again = (cost: Step[], that: number[]): Step[] => (cost.length && that.length && cost.every((x) => !('to' in x) || (typeof x.to === 'object' && 'r' in x.to && (x.to.r === 'self' || x.to.r === 'attached'))) ? [{ s: 'them', uids: that }] : [])
 /** "Put X into play from your hand" on X itself. */
-const fromHand = (a: Ability, name: string) => a.body.replace(/\.$/, '').toLowerCase() === `put ${name} into play from your hand`.toLowerCase()
+const fromHand = (a: Ability, name: string) => a.body.replace(/, under any player['’]s control/i, '').replace(/\.$/, '').toLowerCase() === `put ${name} into play from your hand`.toLowerCase()
 /** "Limit 3 times per phase": the next free use (or the last one, when they are all used). */
 const limitKey = (i: Inst, line: number, a: Ability, p = 0): string => {
 	if (a.each) return `${line}p${p}:${a.limit}`
@@ -6534,6 +6552,58 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			;(g.delayed ??= []).push({ at: g.phase === 'staging' ? 'quest' : g.phase, job: { title: job.title, steps: [{ s: 'discard', to: { r: 'that' } }], i: 0, src: null, player: p, that: [uid], picks: {} } })
 			return 'ok'
 		}
+		case 'bofur': {
+			const id = job.srcId!
+			const can = handPayers(g, p, id)!
+			const got = can.includes(job.that[0]) ? job.that : chooseCards(g, job, `${key}:pay`, can, 1, p, `${job.title}: tap a Spirit hero to pay 1 resource.`)
+			if (!got) return 'wait'
+			const at = P.hand.indexOf(id)
+			if (at < 0 || got[0] == null) return 'ok'
+			g.inst[got[0]].res -= 1
+			g.inst[got[0]].paidRound = g.round
+			P.hand.splice(at, 1)
+			const uid = enterFree(g, id, p)
+			g.inst[uid].exhausted = true
+			g.inst[uid].committed = true
+			// comes home only if this phase's quest succeeds (dropped otherwise)
+			;(g.delayed ??= []).push({ at: 'questOk', job: { title: job.title, steps: [{ s: 'toHand', to: { r: 'that' } }], i: 0, src: null, player: p, that: [uid], picks: {} } })
+			return 'ok'
+		}
+		case 'emery': {
+			const at = P.hand.indexOf(job.srcId!)
+			if (at < 0 || P.deck.length < 3) return 'ok'
+			P.hand.splice(at, 1)
+			const top = fromDeck(g, p, 3)
+			const uid = enterFree(g, job.srcId!, p)
+			const off = top.some((id) => /^(Tactics|Lore|Leadership)$/.test(card(id).sphere ?? ''))
+			g.jobs.splice(1, 0, { title: job.title, steps: [{ s: 'ally', do: 'anyCtl' }, ...(off ? [{ s: 'discard', to: { r: 'that' } } as Step] : [])], i: 0, src: null, player: p, that: [uid], picks: {} })
+			return 'ok'
+		}
+		case 'jeweler': {
+			const at = P.hand.indexOf(job.srcId!)
+			if (at < 0 || P.hand.length < 3) return 'ok'
+			P.hand.splice(at, 1)
+			g.jobs.splice(1, 0, { title: job.title, steps: [{ s: 'discardHand', who: 'you', n: 2 }, { s: 'ally', do: 'arrive' }], i: 0, src: null, srcId: job.srcId, player: p, that: [], picks: {} })
+			return 'ok'
+		}
+		case 'arrive':
+			enterFree(g, job.srcId!, p)
+			return 'ok'
+		case 'anyCtl': {
+			const u = job.that[0]
+			const all = active(g)
+			if (u == null || g.inst[u]?.zone !== 'play' || all.length < 2) return 'ok'
+			if (job.asked?.[key] == null) {
+				g.queue.push({ kind: 'ask', title: job.title, text: `Who controls ${nameOf(g, u)}?`, player: p, key, options: all.map((q) => pname(g, q)) })
+				return 'wait'
+			}
+			g.inst[u].ctl = all[Number(job.asked[key])]
+			log(g, `${pname(g, g.inst[u].ctl!)} takes control of ${nameOf(g, u)}.`)
+			return 'ok'
+		}
+		case 'bury1':
+			if (job.src != null && g.inst[job.src]?.zone === 'play') removeInst(g, job.src, 'deckBottom')
+			return 'ok'
 		case 'sentry': {
 			if (self == null) return 'ok'
 			;(g.lasting ??= []).push({ src: self, uids: [self], rule: { cond: [], t: 'self', eff: [{ e: 'kw', kw: 'Sentinel' }] }, until: 'phase' })
@@ -7061,7 +7131,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (!a) return 'No such ability.'
 	if (whilePlaying(a) || DECKED.test(a.timing ?? '') || PAID_STRIKE.test(a.body)) return 'It is offered when it happens.'
 	if (g.noTrigger === g.round) return 'No Actions or Responses until the end of the round.'
-	if (HAND_ACT.test(`Action: ${a.cost ? `${a.cost} to ` : ''}${a.body}`)) return 'Use it while it is in your hand.'
+	if (handKind(i.id) && /into play from your hand/i.test(a.body)) return 'Use it while it is in your hand.'
 	if (/^Choose a Beorning ally with printed cost 3 or more/i.test(a.body) && !bearsFor(g, i.ctl ?? p).length) return 'No Beorning ally to bring in.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`
@@ -7178,13 +7248,14 @@ function step(g: Game, it: Intent): string | null {
 				return err
 			}
 		case 'handAct': {
-			if (h && h.kind !== 'manual' && !isWindow(h)) return 'Finish the open prompt first.'
+			// (Bofur is a Quest Action: he can also come in while characters are being committed)
+			if (h && h.kind !== 'manual' && !isWindow(h) && !(h.kind === 'commit' && handKind(g.players[it.player].hand[it.hand] ?? '')?.[0] === 'bofur')) return 'Finish the open prompt first.'
 			const why = cantHandAct(g, it.player, it.hand)
 			if (why) return why
 			const id = g.players[it.player].hand[it.hand]
 			// it happens now; the open question comes back after it
 			if (h && h.kind !== 'manual') g.jobs.unshift(sys({ k: 'resume', queue: g.queue.splice(0) }))
-			g.jobs.unshift({ title: card(id).name, steps: [{ s: 'ally', do: 'elfhelm' }], i: 0, src: null, srcId: id, player: it.player, that: it.pay != null && rohanPurse(g, it.player).includes(it.pay) ? [it.pay] : [], picks: {} })
+			g.jobs.unshift({ title: card(id).name, steps: [{ s: 'ally', do: handKind(id)![0] as 'elfhelm' }], i: 0, src: null, srcId: id, player: it.player, that: it.pay != null && handPayers(g, it.player, id)?.includes(it.pay) ? [it.pay] : [], picks: {} })
 			return null
 		}
 		case 'ability':
@@ -7292,6 +7363,7 @@ function step(g: Game, it: Intent): string | null {
 				startsWith(g, uid)
 				log(g, `${pname(g, h.player)} puts ${card(it.id).name} into play.`)
 				fire(g, { k: 'enter', uid })
+				if (/into play from your hand, under any player['’]s control/i.test(plain(card(it.id).text ?? ''))) g.jobs.splice(1, 0, { title: card(it.id).name, steps: [{ s: 'ally', do: 'anyCtl' }], i: 0, src: null, player: h.player, that: [uid], picks: {} })
 				return null
 			}
 			const k = costOf(g, h.player, it.id)

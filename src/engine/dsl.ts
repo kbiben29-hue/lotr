@@ -454,7 +454,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' }
+	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -632,7 +632,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^Players ignore that enemy while making engagement checks this round\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'check' }], until: 'round' }]],
 	[/^reduce the cost of the next D[uú]nedain ally you play this phase by 1 for each enemy engaged with you\.?$/i, () => [{ s: 'heir' }]],
 	// Guthwinë
-	[/^return a Rohan ally from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Rohan' }, to: 'hand' }]],
+	[/^return a (Rohan|Gondor) ally from your discard pile to your hand\.?$/i, (m) => [{ s: 'fromPile', f: { type: 'ally', trait: m[1] }, to: 'hand' }]],
 	// Aragorn, Gimli, Legolas, Boromir
 	[/^if that hero is (Legolas|Gimli), he gets \+1 ?\[(willpower|attack)\] until the end of the phase$/i, (m) => ({ s: 'hero', do: 'namesake', name: m[1], stat: STAT[m[2].toLowerCase()], n: 1 })],
 	[/^choose an enemy not engaged with you and engage that enemy$/i, () => ({ s: 'engage', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 }, who: 'you' })],
@@ -1321,7 +1321,10 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	if (/^add 1 resource to his resource pool for each point of damage he just suffered\.?$/i.test(s)) return [{ s: 'token', what: 'res', to: { r: 'self' }, n: { base: 0, mul: 1, of: { o: 'placed' } } }]
 	if ((m = /^add 1 resource to his resource pool for each point of damage he just suffered \(to a maximum of (\d+) resources per round\)\.?$/i.exec(s))) return [{ s: 'token', what: 'res', to: { r: 'self' }, n: { base: 0, mul: 1, of: { o: 'placed' } }, perRound: Number(m[1]) }]
 	if (/^add his \[defense\] to the defending hero's \[defense\] for this attack\.?$/i.test(s)) return [{ s: 'addDefense' }]
-	if ((m = /^put (.+?) into play from your hand\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'putSelf' }]
+	if ((m = /^put (.+?) into play from your hand(?:, under any player['’]s control)?\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'putSelf' }]
+	// Curious Brandybuck, Háma
+	if ((m = /^place (.+?) on the bottom of its owner['’]s deck\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'ally', do: 'bury1' }]
+	if ((m = /^At the end of the phase, discard (.+?)\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'delay', at: 'phase', steps: [{ s: 'discard', to: { r: 'self' } }] }]
 	if (/^choose an enemy(?: card)? in the staging area or (?:currently )?engaged with another player\.?$/i.test(s)) return [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 } }]
 	if (/^that card's controller draws (\d+) cards?\.?$/i.test(s)) return [{ s: 'draw', who: 'that', n: Number(/\d+/.exec(s)![0]) }]
 	if ((m = /^All (\w+) characters also get (.+) until the end of the (phase|round)\.?$/i.exec(s))) return parseSentence(`Until the end of the ${m[3]}, each ${m[1]} character gets ${m[2]}`, ctx)

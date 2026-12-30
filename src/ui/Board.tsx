@@ -11,7 +11,7 @@ import {
 	cantHandAct,
 	cantPlay,
 	handAction,
-	rohanPurse,
+	handPayers,
 	TOP,
 	topCard,
 	unattached,
@@ -577,20 +577,22 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 								<small>{cantHandAct(g, me, lifted.index) ?? handAction(inHand(lifted.index)!)}</small>
 								{!cantHandAct(g, me, lifted.index) && (
 									<div>
-										{rohanPurse(g, me).map((h) => (
+										{(handPayers(g, me, inHand(lifted.index)!) ?? [null]).map((h) => (
 											<button
-												key={h}
-												aria-label={`${nameOf(g, h)} pays 1 resource`}
+												key={h ?? 'self'}
+												aria-label={h == null ? handAction(inHand(lifted.index)!)! : `${nameOf(g, h)} pays 1 resource`}
 												onClick={() => {
-													tryDispatch({ t: 'handAct', player: me, hand: lifted.index, pay: h })
+													tryDispatch({ t: 'handAct', player: me, hand: lifted.index, pay: h ?? undefined })
 													setLifted(null)
 												}}
 											>
-												<img src={cardImg(g.inst[h].id)} alt={nameOf(g, h)} draggable={false} />
-												<span>
-													<Icon k="resource" />
-													{g.inst[h].res}
-												</span>
+												<img src={cardImg(h == null ? inHand(lifted.index)! : g.inst[h].id)} alt={h == null ? card(inHand(lifted.index)!).name : nameOf(g, h)} draggable={false} />
+												{h != null && (
+													<span>
+														<Icon k="resource" />
+														{g.inst[h].res}
+													</span>
+												)}
 											</button>
 										))}
 									</div>
