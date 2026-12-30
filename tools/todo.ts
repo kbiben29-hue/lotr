@@ -292,6 +292,8 @@ for (const re of [
 	/gets \+1 \[attack\] and \+1 \[defense\] for each facedown attachment it has\.?$/i,
 	// Northern Bowmaster: cantPlay(); Skinbark: alonePast()
 	/^you cannot play .+ from your hand unless you are engaged with an enemy\.?$/i,
+	// Glorfindel: pileCards() in engine.ts, shown beside the hand
+	/^(glorfindel|~) can be played from your discard pile\.?$/i,
 	/^while .+ is attacking alone against an orc enemy, that enemy does not count its \[defense\]\.?$/i,
 ]) LIVE_TEXT.push([re, () => true])
 

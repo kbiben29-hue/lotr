@@ -13,6 +13,8 @@ import {
 	handAction,
 	handPayers,
 	TOP,
+	handCard,
+	pileCards,
 	topCard,
 	unattached,
 	maxThreat,
@@ -170,7 +172,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 	const P = g.players[me]
 	const turnOk = !g.ended
 	const top = topCard(g, me)
-	const inHand = (i: number) => (i === TOP ? top : P.hand[i])
+	const inHand = (i: number) => handCard(g, me, i)
 	const playable = (i: number) => !cantPlay(g, me, i) && (!head || head.kind === 'manual' || (head.kind === 'ask' && !!head.window && card(inHand(i)!).type === 'Event'))
 
 	const tryDispatch = (it: Intent) => {
@@ -204,7 +206,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 			if (moved) return
 			held = true
 			setLifted(null)
-			setPeek(cardImg((i === TOP ? g.players[me].deck[0] : g.players[me].hand[i])!))
+			setPeek(cardImg(inHand(i)!))
 		}, 550)
 		const move = (ev: PointerEvent) => {
 			if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 14) return
@@ -539,6 +541,19 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 							<img src={cardImg(top)} alt={`Top of your deck: ${card(top).name}`} draggable={false} />
 						</div>
 					)}
+					{pileCards(g, me).map((i) => (
+						<div
+							key={`pile#${inHand(i)}`}
+							className={`hcard top-of-deck ${playable(i) ? 'glow-play' : ''} ${drag?.index === i ? 'dragging' : ''} ${lifted?.index === i ? 'lifted' : ''}`}
+							onPointerDown={(e) => onHandDown(i, e)}
+							onContextMenu={(e) => {
+								e.preventDefault()
+								setPeek(cardImg(inHand(i)!))
+							}}
+						>
+							<img src={cardImg(inHand(i)!)} alt={`In your discard pile: ${card(inHand(i)!).name}`} draggable={false} />
+						</div>
+					))}
 					{P.hand.map((id, i) => {
 						const nn = P.hand.length
 						const mid = (nn - 1) / 2
@@ -572,7 +587,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 								return card(inHand(lifted.index)!).type === 'Attachment' ? 'Drag it onto the card to attach it to.' : 'Drag it up onto the table to play it.'
 							})()}
 						</p>
-						{lifted.index !== TOP && handAction(inHand(lifted.index)!) && turnOk && (
+						{lifted.index >= 0 && handAction(inHand(lifted.index)!) && turnOk && (
 							<div className="hand-act">
 								<small>{cantHandAct(g, me, lifted.index) ?? handAction(inHand(lifted.index)!)}</small>
 								{!cantHandAct(g, me, lifted.index) && (
@@ -1235,7 +1250,7 @@ function Search1({ g, head, dispatch }: { g: Game; head: Extract<Prompt, { kind:
 function Viewer({ g, sel, me, dispatch, close, setPick }: { g: Game; sel: NonNullable<Sel>; me: number; dispatch: Dispatch; close: () => void; setPick: (p: Pick) => void }) {
 	const op = (o: ManualOp) => dispatch({ t: 'manual', op: o })
 	if (sel.kind === 'card' || sel.kind === 'hand') {
-		const id = sel.kind === 'card' ? sel.id : g.players[sel.player].hand[sel.index]
+		const id = sel.kind === 'card' ? sel.id : handCard(g, sel.player, sel.index)
 		if (!id) return null
 		const c = card(id)
 		const side = sel.kind === 'card' ? sel.side ?? 'A' : 'A'
@@ -1248,7 +1263,7 @@ function Viewer({ g, sel, me, dispatch, close, setPick }: { g: Game; sel: NonNul
 						<CardFace id={id} side={side === 'A' ? 'B' : 'A'} />
 					</details>
 				)}
-				{sel.kind === 'hand' && (
+				{sel.kind === 'hand' && sel.index >= 0 && (
 					<div className="tools">
 						<button
 							onClick={() => {

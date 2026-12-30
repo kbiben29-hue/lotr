@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**88 of 280 jobs done. 2148 of 5229 cards (41%) need nothing more.**
+**89 of 280 jobs done. 2150 of 5229 cards (41%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (16/32)
+## 6. Allies, attachments and events (17/32)
 
 The cards you build decks with, by sphere.
 
@@ -135,7 +135,7 @@ The cards you build decks with, by sphere.
 - [x] **P-tactics-events-l-z-2** ~~Tactics events L-Z, second part (the Responses: Raise the Shire, Last Stand, Sterner than Steel, To the Eyrie, Proud Hunters, Valour of the North, Swift and Strong)~~
 - [x] **P-spirit-allies-a-k** ~~Spirit allies A-K, first part (Bofur, Curious Brandybuck, Elven Jeweler, Emery, Háma, Knight of Belfalas)~~
 - [x] **P-spirit-allies-a-k-2** ~~Spirit allies A-K, second part (Blue Mountain Trader, Derufin, Dunedain Pathfinder, Erebor Toymaker, Galadhrim Weaver, Imladris Stargazer, Jubayr)~~
-- [ ] **P-spirit-allies-a-k-3** Spirit allies A-K, third part (Glorfindel, Greyflood Wanderer: how they are played) · 3
+- [x] **P-spirit-allies-a-k-3** ~~Spirit allies A-K, third part (Glorfindel, Greyflood Wanderer: how they are played)~~
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 14
 - [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 11
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 18

@@ -5782,6 +5782,19 @@ const playsTop = (g: Game, uid: number) => /Play with the top card of your deck 
 export function topCard(g: Game, p: number): string | undefined {
 	return heroes(g, p).some((h) => playsTop(g, h.uid)) ? g.players[p].deck[0] : undefined
 }
+/** Glorfindel: a card that can be played from your discard pile has the hand index TOP - 1 - its place there. */
+const fromPile = (id: string) => sentences(plain(card(id).text))[0] === `${card(id).name} can be played from your discard pile.`
+const pileAt = (index: number) => TOP - 1 - index
+/** One index for each such card in the discard pile. */
+export function pileCards(g: Game, p: number): number[] {
+	const d = g.players[p].discard
+	return d.flatMap((id, at) => (d.indexOf(id) === at && fromPile(id) ? [TOP - 1 - at] : []))
+}
+/** The card a hand index names: in hand, on top of the deck, or in the discard pile. */
+export function handCard(g: Game, p: number, index: number): string | undefined {
+	const P = g.players[p]
+	return index === TOP ? topCard(g, p) : index < TOP ? P.discard.filter((_, at) => at === pileAt(index)).find(fromPile) : P.hand[index]
+}
 const topUsed = (g: Game, p: number) => !!g.players[p].once?.includes(`top:${phaseKey(g)}`)
 /** The card being played from the deck: Gandalf has all four icons for it (also while an X cost is paid). */
 function fromTop(g: Game, p: number, id: string): boolean {
@@ -5995,6 +6008,17 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		P.deck.unshift(top)
 		if (was) P.top = was
 		else delete P.top
+		return why
+	}
+	if (index < TOP) {
+		if (!handCard(g, p, index)) return 'No such card.'
+		// look at it as a card in hand, then put it back
+		const P = g.players[p]
+		const [id] = P.discard.splice(pileAt(index), 1)
+		P.hand.push(id)
+		const why = cantPlay(g, p, P.hand.length - 1, free)
+		P.hand.pop()
+		P.discard.splice(pileAt(index), 0, id)
 		return why
 	}
 	const id = g.players[p].hand[index]
@@ -7126,6 +7150,16 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 			? (P.hand.splice(P.hand.lastIndexOf(top), 1), P.deck.unshift(top), P.once!.pop(), delete P.top, err)
 			: null
 	}
+	if (it.hand < TOP) {
+		const [id] = P.discard.splice(pileAt(it.hand), 1)
+		P.hand.push(id)
+		const err = play(g, { ...it, hand: P.hand.length - 1 }, freeFor, 0)
+		if (err) {
+			P.hand.pop()
+			P.discard.splice(pileAt(it.hand), 0, id)
+		}
+		return err
+	}
 	if (!P.top?.held) delete P.top
 	const id = P.hand[it.hand]
 	const c = card(id)
@@ -7341,7 +7375,7 @@ function step(g: Game, it: Intent): string | null {
 		}
 		case 'play':
 			// a Fortitude test has an action window: events can be played there
-			if (h && h.kind !== 'manual' && !(isWindow(h) && card((it.hand === TOP ? g.players[it.player].deck[0] : g.players[it.player].hand[it.hand]) ?? '').type === 'Event')) return 'Finish the open prompt first.'
+			if (h && h.kind !== 'manual' && !(isWindow(h) && card(handCard(g, it.player, it.hand) ?? '').type === 'Event')) return 'Finish the open prompt first.'
 			{
 				const test = g.jobs[0]
 				const err = play(g, it)

@@ -78,3 +78,5 @@
 - Whole-text entries in `WHOLE` (dsl.ts), steps `ally` `gaze` / `weave` / `trade` / `path` / `tinker` / `jubayr` / `derufin`. `Player.tinker` (Erebor Toymaker) is read by `costOf`.
 - Jubayr: `facedownShadows()` leaves out enemies that have attacked; a shadow taken off the current attacker also drops its queued shadow job.
 - Third part (`P-spirit-allies-a-k-3`): Glorfindel (play from discard) and Greyflood Wanderer (doomed 2 as it is played) need changes to `play()` and the UI.
+
+- **Played from the discard pile** (Glorfindel): `pileCards()` / `handCard()` in engine.ts. Hand index `TOP - 1 - place in discard`; shown beside the hand like Gandalf’s top card. Only the exact sentence “X can be played from your discard pile.” (not the once-per-round or “only” wordings).

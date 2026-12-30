@@ -107,7 +107,7 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 		// "Forced: At the end of the round. Reduce …" (a misprinted comma)
 		let t = quoted(plain(noBurgle(t0))
 			// Herald of Anórien: the doomed you may give it comes with the response it gains
-			.replace(/^You may give (.+?) doomed (\d+) when you play it from your hand\. If you do, it gains: ["“]Response: After you play \1, (.+?)["”]$/i, 'Response: After you play $1 from your hand, give it doomed $2. $3')
+			.replace(/^You may give (.+?) doomed (\d+) when you play (?:it )?from your hand\. If you do, it gains: ["“]Response: After you play \1, (.+?)["”]$/i, 'Response: After you play $1 from your hand, give it doomed $2. $3')
 			// Ceorl: an action printed without the word
 			.replace(/^(Spend \d \[\w+\] resource) to (ready [^.]+\.)(?=.*any player may trigger this action)/i, 'Action: $1 to $2')).replace(/\b(Forced|Response): (At the (?:beginning|end) of (?:the|each) (?:round|\w+ phase))\. ([A-Z])/g, (_, k, w, c) => `${k}: ${w}, ${c.toLowerCase()}`)
 		// drop leading keywords
