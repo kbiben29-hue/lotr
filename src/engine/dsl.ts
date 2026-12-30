@@ -170,6 +170,8 @@ export type Step =
 	/** Tome of Atanatar: play a Leadership event from your discard pile; it goes under your deck. */
 	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' }
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
+	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
+	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' }
 	| { s: 'gear'; do: 'hook' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
@@ -966,6 +968,16 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],
 	[/^search the top 5 cards of the encounter deck for a location\. Switch that location with a location in the staging area\. Shuffle the encounter deck\.?$/i, () => [{ s: 'compass' }]],
 	[/^play any \[(leadership|tactics)\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, (m) => [{ s: 'tome', sphere: /^tactics$/i.test(m[1]) ? 'Tactics' : 'Leadership' }]],
+	// Tactics events A-K
+	[/^cancel X damage just dealt to a hero\.?$/i, () => [{ s: 'tev', do: 'close' }]],
+	[/^cancel up to 2 points of damage just dealt to a Gondor character\.?$/i, () => [{ s: 'tev', do: 'discipline' }]],
+	[/^deal X damage to an enemy in the staging area\.?$/i, () => [{ s: 'tev', do: 'hailHit' }]],
+	[/^deal an additional X damage to that enemy\.(?: \(Limit once per phase\.\))?$/i, () => [{ s: 'tev', do: 'heavy' }]],
+	[/^(?:choose an enemy engaged with you\. )?deal 2 damage to that enemy\.? ?\(Deal 3 damage instead if the enemy is an Orc\.?\)\.?$/i, () => [{ s: 'tev', do: 'cleaver' }]],
+	[/^search the top 5 cards of your deck for any number of Eagle cards and add them to your hand\. Shuffle the other cards back into your deck\.?$/i, () => [{ s: 'searchDeck', top: 5, n: 5, what: 'Eagle card', to: 'hand', who: 'you' }]],
+	[/^search the top 5 cards of your deck for an Eagle or Istari ally and put it into play\. Shuffle your deck\. At the end of the round, if that ally is still in play, return it to your hand\.?$/i, () => [{ s: 'searchDeck', top: 5, n: 1, what: 'Eagle or Istari ally', to: 'play', who: 'you' }, { s: 'tev', do: 'debt' }]],
+	[/^shuffle a set-aside Eagle of the North into the encounter deck\. Then, remove Flight of the Eagles from the game\.?$/i, () => [{ s: 'tev', do: 'flight' }]],
+	[/^choose a player\. Each enemy engaged with that player gets -1 \[defense\] until the end of the phase\. Then, the players as a group may spend 2 \[lore\] resources to have the chosen player draw 1 card each time he attacks and destroys an enemy this phase\.?$/i, () => [{ s: 'tev', do: 'knife' }]],
 	// Tactics attachments L-Z
 	[/^deal 1 damage to another enemy that shares a Trait with the enemy just destroyed\.?$/i, () => [{ s: 'gear', do: 'prowess' }]],
 	[/^choose another hero\. Until the end of the phase, attached hero takes all damage assigned to the chosen hero\.?$/i, () => [{ s: 'gear', do: 'mock' }]],

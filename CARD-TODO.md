@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**82 of 276 jobs done. 2105 of 5229 cards (40%) need nothing more.**
+**83 of 277 jobs done. 2115 of 5229 cards (40%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (10/28)
+## 6. Allies, attachments and events (11/29)
 
 The cards you build decks with, by sphere.
 
@@ -129,7 +129,8 @@ The cards you build decks with, by sphere.
 - [x] **P-tactics-allies-l-z** ~~Tactics allies L-Z~~
 - [x] **P-tactics-attachments-a-k** ~~Tactics attachments A-K~~
 - [x] **P-tactics-attachments-l-z** ~~Tactics attachments L-Z~~
-- [ ] **P-tactics-events-a-k** Tactics events A-K · 21
+- [x] **P-tactics-events-a-k** ~~Tactics events A-K, first part~~
+- [ ] **P-tactics-events-a-k-2** Tactics events A-K, second part (Battle-Fury, Bilbo's Plan, Charge into Battle, Hour of Wrath) · 8
 - [ ] **P-tactics-events-l-z** Tactics events L-Z · 21
 - [ ] **P-spirit-allies-a-k** Spirit allies A-K · 25
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 14
@@ -299,7 +300,7 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 
 - [ ] **A-heroes** ALeP heroes · 62
 - [ ] **A-leadership** ALeP Leadership allies, attachments and events · 48
-- [ ] **A-tactics** ALeP Tactics allies, attachments and events · 56
+- [ ] **A-tactics** ALeP Tactics allies, attachments and events · 54
 - [ ] **A-spirit** ALeP Spirit allies, attachments and events · 47
 - [ ] **A-lore** ALeP Lore allies, attachments and events · 54
 - [ ] **A-neutral** ALeP Neutral allies, attachments and events · 51

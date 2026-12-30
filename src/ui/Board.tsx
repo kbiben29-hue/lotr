@@ -254,7 +254,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 				case 'optEngage':
 					return head.options.includes(uid) ? 'pick' : null
 				case 'choose':
-					return head.options.includes(uid) ? (multi.includes(uid) ? 'commit' : 'pick') : null
+					return head.options.includes(uid) && !head.notes ? (multi.includes(uid) ? 'commit' : 'pick') : null
 				case 'assign':
 					return head.options.includes(uid) ? (assignSel.includes(uid) ? 'commit' : 'pick') : null
 				case 'attack':
@@ -291,7 +291,8 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					if (head.options.includes(uid)) return void tryDispatch({ t: 'engage', uid })
 					break
 				case 'choose':
-					if (head.options.includes(uid)) {
+					// (with notes, the card to tap is the one in the prompt)
+					if (head.options.includes(uid) && !head.notes) {
 						if (head.max === 1) return void tryDispatch({ t: 'choose', uids: [uid] })
 						setMulti((s) => (s.includes(uid) ? s.filter((x) => x !== uid) : s.length < head.max ? [...s, uid] : s))
 						return
@@ -1054,10 +1055,12 @@ function PromptPanel({
 						{who}
 						{head.title}
 					</h3>
-					<p>{head.text}</p>
+					<p>
+						<IconText text={head.text} />
+					</p>
 					<div className="hand mini">
-						{head.options.map((u) => (
-							<HandCard key={u} id={g.inst[u].id} side={g.inst[u].side} selected={multi.includes(u)} onClick={() => (head.max === 1 ? dispatch({ t: 'choose', uids: [u] }) : null)} />
+						{head.options.map((u, k) => (
+							<HandCard key={`${u}:${k}`} id={g.inst[u].id} side={g.inst[u].side} selected={multi.includes(u)} note={head.notes && <IconText text={head.notes[k]} />} onClick={() => (head.max === 1 ? dispatch({ t: 'choose', uids: [u], ...(head.notes ? { at: k } : {}) }) : null)} />
 						))}
 					</div>
 					{head.max > 1 && (

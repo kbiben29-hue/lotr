@@ -109,6 +109,10 @@ export interface Player {
 	discard: string[]
 	/** Set-aside allies this player has shuffled into the encounter deck (Ranger Summons). */
 	rangers?: number
+	/** Set-aside Eagles of the North shuffled in (Flight of the Eagles). */
+	eagles?: number
+	/** Knife-work: draws for each enemy destroyed by his attacks in this phase. */
+	knife?: string
 	threat: number
 	/** Threat at the start of the game ("cannot reduce his threat below his initial threat level"). */
 	start?: number
@@ -166,6 +170,8 @@ export interface Job {
 	cards?: string[]
 	/** The character whose damage set this off (Dori). */
 	hurt?: number
+	/** Who defended the attack that just resolved (Outmatched). */
+	defenders?: number[]
 	title: string
 	steps: Step[]
 	i: number
@@ -253,7 +259,7 @@ export type Phase = 'setup' | 'resource' | 'planning' | 'quest' | 'staging' | 't
 export type Prompt =
 	| { kind: 'mulligan'; player: number }
 	| { kind: 'commit'; player: number }
-	| { kind: 'choose'; title: string; text: string; options: number[]; min: number; max: number; player: number; key: string }
+	| { kind: 'choose'; title: string; text: string; options: number[]; min: number; max: number; player: number; key: string; /** What tapping each option means (the same card may appear twice). */ notes?: string[] }
 	| { kind: 'choosePlayer'; title: string; text: string; options: number[]; player: number; key: string }
 	| { kind: 'ask'; title: string; text: string; player: number; yes?: string; no?: string; key: string; options?: string[]; /** Cards it's about, shown with it. */ cards?: string[]; /** An action window: abilities and events can be used while it's open. */ window?: boolean }
 	| { kind: 'peek'; title: string; player: number; cards: string[]; mayBottom: boolean; /** What they are, if not the top of the encounter deck. */ what?: string }
@@ -416,7 +422,7 @@ export type Intent =
 	| { t: 'handAct'; player: number; hand: number; pay?: number }
 	| { t: 'commit'; player: number; uids: number[] }
 	| { t: 'pass' }
-	| { t: 'choose'; uids: number[] }
+	| { t: 'choose'; uids: number[]; /** Which of the options was tapped, when they carry notes. */ at?: number }
 	| { t: 'choosePlayer'; player: number }
 	| { t: 'answer'; yes: boolean; pick?: number }
 	| { t: 'offer'; id: string | null }

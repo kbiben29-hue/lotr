@@ -432,7 +432,16 @@ for (const s of HALF) add(`H-other-${s.toLowerCase()}`, 'H', `Every other hero $
 const player = ALL.filter((c) => c.back === 'player' && !campaign(c) && !contract(c))
 for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 	for (const [t, name] of [['Ally', 'allies'], ['Attachment', 'attachments'], ['Event', 'events']])
-		for (const s of sp === 'Neutral' ? ['A-Z'] : HALF) add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))
+		for (const s of sp === 'Neutral' ? ['A-Z'] : HALF) {
+			// split in two: these four work through the attack rules
+			if (sp === 'Tactics' && t === 'Event' && s === 'A-K') {
+				const later = /^(Battle-Fury|Bilbo's Plan|Charge into Battle|Hour of Wrath)$/
+				add('P-tactics-events-a-k', 'P', 'Tactics events A-K, first part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
+				add('P-tactics-events-a-k-2', 'P', 'Tactics events A-K, second part (Battle-Fury, Bilbo\'s Plan, Charge into Battle, Hour of Wrath)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
+				continue
+			}
+			add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))
+		}
 add('P-rest', 'P', 'Baggins, Fellowship, player side quests and the rest', player)
 // 4. the quests: The Hobbit and the Saga first (Kris), then in the order the game lists them
 const FIRST = /^(The Hobbit|The Lord of the Rings)/

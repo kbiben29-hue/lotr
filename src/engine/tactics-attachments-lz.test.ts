@@ -101,8 +101,20 @@ test('Song of Mocking moves damage; Support of the Eagles adds an Eagle’s atta
 	assert.equal(g.inst[h].damage, 1)
 	const eagle = put(g, find('Winged Guardian', 'Ally'))
 	const base = stat(g, h, 'atk')
-	g = yes(use(g, on(g, 'Support of the Eagles', h)), eagle)
-	assert.equal(stat(g, h, 'atk'), base + stat(g, eagle, 'atk'))
+	const def = stat(g, h, 'def')
+	g = use(g, on(g, 'Support of the Eagles', h))
+	// the Eagle shown twice: the first card is its attack, the second its defense
+	const q = g.queue[0] as { kind: string; options: number[]; notes: string[] }
+	assert.equal(q.kind, 'choose')
+	assert.deepEqual(q.options, [eagle, eagle])
+	assert.match(q.notes[0], /attack/)
+	assert.match(q.notes[1], /defense/)
+	const atk = tryApply(g, { t: 'choose', uids: [eagle], at: 0 }).g
+	assert.equal(stat(atk, h, 'atk'), base + stat(g, eagle, 'atk'))
+	assert.equal(stat(atk, h, 'def'), def)
+	const dfn = tryApply(g, { t: 'choose', uids: [eagle], at: 1 }).g
+	assert.equal(stat(dfn, h, 'def'), def + stat(g, eagle, 'def'))
+	assert.equal(stat(dfn, h, 'atk'), base)
 })
 
 test('Raven-winged Helm and Vigilant Guard answer damage', () => {
@@ -158,4 +170,33 @@ test('Outmatched waits for an enemy; after its attack the defender readies; Roun
 	g = yes(r.g)
 	assert.equal(g.inst[h].exhausted, false)
 	assert.ok(g.log.some((l) => /Round Shield is exhausted/.test(l)))
+})
+
+test('Outmatched: with two defenders the player taps which one readies; with one there is no prompt', () => {
+	for (const two of [true, false]) {
+		let g = start()
+		const a = hero(g, 'Gimli')
+		const b = hero(g)
+		const foe = troll(g)
+		on(g, 'Outmatched', foe)
+		g.phase = 'combat'
+		g.queue = [{ kind: 'defend', player: 0, enemy: foe, options: [a, b], many: true } as never]
+		g.jobs = []
+		const r = tryApply(g, { t: 'defend', uid: a, ...(two ? { more: [b] } : {}) })
+		assert.equal(r.err, null)
+		g = r.g
+		// damage goes on one of the defenders, then the response is offered
+		if (g.queue[0]?.kind === 'undefended') g = tryApply(g, { t: 'undefended', uid: a }).g
+		assert.equal(g.queue[0]?.kind, 'ask')
+		g = tryApply(g, { t: 'answer', yes: true }).g
+		if (two) {
+			assert.equal(g.queue[0]?.kind, 'choose')
+			g = tryApply(g, { t: 'choose', uids: [b] }).g
+			assert.equal(g.inst[b].exhausted, false)
+			assert.equal(g.inst[a].exhausted, true)
+		} else {
+			assert.notEqual(g.queue[0]?.kind, 'choose')
+			assert.equal(g.inst[a].exhausted, false)
+		}
+	}
 })

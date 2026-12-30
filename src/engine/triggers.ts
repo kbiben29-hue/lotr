@@ -51,7 +51,7 @@ export type Ev =
 	| { k: 'gained'; uid: number }
 	| { k: 'engaged'; uid: number; player: number; optional?: boolean }
 	/** An attack by an enemy or a character: before it resolves, and after. */
-	| { k: 'attacks'; uid: number; after: boolean; player: number; foe?: number; defender?: number }
+	| { k: 'attacks'; uid: number; after: boolean; player: number; foe?: number; defenders?: number[] }
 	| { k: 'attacker' | 'defender'; uid: number; foe: number }
 	/** A character that attacked by itself, and the damage the enemy didn't need. */
 	| { k: 'alone'; uid: number; excess: number; player: number }
@@ -211,6 +211,7 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) gains (?:any number of )?resources from a card effect$/, (m) => [{ k: 'gained', who: W(m[1]) }]],
 	[/^(.+?) is healed(?: by .+)?$/, (m) => [{ k: 'healed', who: W(m[1]) }]],
 	[/^(.+?) (?:attacks|makes an attack)(?: (?:against )?(?:you|a player))?$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
+	[/^a dwarf deals x damage to an enemy during combat$/, () => [{ k: 'damaged', by: W('a Dwarf character'), who: W('an enemy'), attack: true }]],
 	[/^(attached (?:character|hero)) attacks an enemy$/, (m) => [{ k: 'attacker', who: W(m[1]) }]],
 	[/^(attached enemy) resolves (?:its|an) attack$/, (m) => [{ k: 'attacks', who: W(m[1]) }]],
 	[/^another character would be assigned any amount of damage$/, () => [{ k: 'damaged', who: W('a character') }]],
@@ -305,6 +306,8 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 		if (a.kind === 'response' && /^cancel the effect of an encounter card just revealed/i.test(b)) return [{ k: 'justRevealed' }]
 		if (a.kind === 'response' && /^cancel (?:a|the) shadow effect/i.test(b)) return [{ k: 'shadowFx' }]
 		if (a.kind === 'response' && /^cancel (?:up to )?\d+ (?:point of )?damage just dealt to a character/i.test(b)) return [{ k: 'damaged', who: W('a character') }]
+		if (a.kind === 'response' && /^cancel X damage just dealt to a hero/i.test(b)) return [{ k: 'damaged', who: W('a hero') }]
+		if (a.kind === 'response' && /^cancel up to 2 points of damage just dealt to a Gondor character/i.test(b)) return [{ k: 'damaged', who: W('a Gondor character') }]
 		if (a.kind === 'response' && /^prevent 1 point of damage just dealt to attached character/i.test(b)) return [{ k: 'damaged', who: W('attached character') }]
 		return null
 	}
