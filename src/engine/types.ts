@@ -14,6 +14,8 @@ export interface Mod {
 	vs?: number
 	/** Unseen Strike: only while attacking an enemy whose engagement cost is higher than this player's threat. */
 	over?: number
+	/** Swift and Strong: gone once this character has attacked. */
+	next?: boolean
 	/** "reduce its [willpower] to 0": the stat is this number, whatever else it gets. */
 	set?: number
 }

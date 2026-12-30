@@ -58,6 +58,9 @@ function one(p: string): Step[] | null {
 	// Hail of Stones, Goblin-cleaver
 	if (/^exhaust X characters$/i.test(t)) return [{ s: 'tev', do: 'hail' }]
 	if (/^exhaust a weapon card attached to a hero you control$/i.test(t)) return [{ s: 'tev', do: 'weapon' }]
+	// Sterner than Steel, Swift and Strong (which card is known only when it is offered)
+	if (/^exhaust a weapon or armor card attached to the defending character$/i.test(t)) return [{ s: 'tev', do: 'steel' }]
+	if (/^exhaust a weapon(?: card)? attached to that character$/i.test(t)) return [{ s: 'tev', do: 'swiftPay' }]
 	// one of several copies the players may have (Breaking Isengard)
 	if ((m = /^exhaust (Ent of Fangorn)$/i.exec(t))) return [{ s: 'exhaust', to: { r: 'choose', f: { type: 'character', name: m[1], ctl: 'you' }, n: 1 } }]
 	// Foe-hammer: which hero is known only when it is offered (collect() in engine.ts)

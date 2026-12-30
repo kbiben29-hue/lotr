@@ -66,3 +66,4 @@
 - Charge into Battle marks the non-unique staging enemies engaged while its `attack` prompts (`charge`) are open, then returns them.
 - Hour of Wrath sets `tireless` on heroes; a Valour player always gets the Valour Action (it covers the single-hero choice).
 - Tactics events L-Z, first part (`tactics-events-lz.test.ts`): `g.battle` (Trained for War, read by `questStat`), `Mod.over` (Unseen Strike), an “As an additional cost to play …, exhaust …” sentence becomes the event’s cost in `eventAbility()`, `play()` raises threat for a player card’s own Doomed X.
+- Tactics events L-Z, second part (`tactics-events-lz2.test.ts`): Responses only from the offer (`MOMENT`); the offer carries `by` / `gone` for destroyed cards and the defender as `that` for shadow effects; offers also check “Play only if you control…” (`partners()`); `Mod.next` = until this character has attacked (Swift and Strong).

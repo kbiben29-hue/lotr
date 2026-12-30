@@ -42,7 +42,7 @@ export type Ev =
 	| { k: 'drawn'; player: number; card?: boolean; res?: boolean }
 	/** `player`: whoever controlled the character. */
 	/** `foeOf`: the player a destroyed enemy was engaged with. */
-	| { k: 'destroyed'; uid: number; by: number[]; player?: number; foeOf?: number }
+	| { k: 'destroyed'; uid: number; by: number[]; player?: number; foeOf?: number; /** The enemy whose attack it was defending. */ foe?: number }
 	/** A character defended this attack and is still there afterwards. */
 	| { k: 'stood'; uid: number; player: number; foe: number }
 	| { k: 'damaged'; uid: number; by: number[]; undefended?: boolean; /** By an attack, not an effect. */ attack?: boolean; was?: number; now?: number; /** A location with as much damage as its quest points (City Wall). */ full?: boolean }
@@ -93,6 +93,8 @@ export interface Trig {
 	effect?: boolean
 	by?: Who
 	foe?: Who
+	/** Valour of the North: the enemy has an attachment. */
+	foeAtt?: boolean
 	p?: Player
 	/** Before the defender is chosen, though the card says "after" (Anchor Watch). */
 	declared?: boolean
@@ -183,6 +185,9 @@ const T: [RegExp, Make][] = [
 	[/^(.+?) participates in an attack that destroys an enemy with (\d+) or more printed hit points$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W('an enemy'), hp: Number(m[2]) }]],
 	// Staff of Lebethron
 	[/^(.+?) exhausts to defend an attack from an enemy with engagement cost higher than your threat$/, (m) => [{ k: 'defender', who: W(m[1]), above: true }]],
+	// Last Stand, Valour of the North
+	[/^(.+?) is destroyed while defending against an enemy attack$/, (m) => [{ k: 'destroyed', who: W(m[1]), foe: W('an enemy') }]],
+	[/^(.+?) is declared as an attacker or defender against an enemy with an attachment$/, (m) => [{ k: 'attacker', who: W(m[1]), foeAtt: true }, { k: 'defender', who: W(m[1]), foeAtt: true }]],
 	// (on an enemy: destroyed)
 	[/^~ is defeated$/, () => [{ k: 'stageDone', who: 'self' }, { k: 'destroyed', who: 'self' }]],
 	[/^(.+?) is discarded by the mire keyword$/, (m) => [{ k: 'mired', who: W(m[1]) }]],
@@ -352,6 +357,8 @@ export interface Look {
 	threat: (p: number) => number
 	/** The card (uid) is still in play. */
 	has: (uid: number) => boolean
+	/** How many attachments are on it. */
+	atts: (uid: number) => number
 }
 const typeFits = (c: Side, f: Filter) => {
 	if (f.trait && !f.trait.split('|').some((x) => (c.traits ?? '').split('.').some((y) => y.trim() === x))) return false
@@ -398,6 +405,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 	if (x.by !== undefined && !('by' in ev && ev.by.some((b) => is(x.by, b)))) return false
 	if (x.host !== undefined && !('host' in ev && is(x.host, ev.host))) return false
 	if (x.foe !== undefined && !('foe' in ev && is(x.foe, ev.foe))) return false
+	if (x.foeAtt && !('foe' in ev && ev.foe != null && L.atts(ev.foe) > 0)) return false
 	if (x.p && x.p !== 'any') {
 		const p = 'player' in ev ? ev.player : null
 		if (x.p === 'first') {

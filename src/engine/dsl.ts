@@ -171,7 +171,7 @@ export type Step =
 	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' }
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
 	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
-	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' | 'battle' | 'unseen' | 'skyward' }
+	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' | 'battle' | 'unseen' | 'skyward' | 'shire' | 'laststand' | 'steel' | 'eyrie' | 'proud' | 'swiftPay' | 'swift' }
 	| { s: 'gear'; do: 'hook' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
@@ -939,6 +939,12 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Each player chooses 1 enemy engaged with him\. Until the end of the phase, each chosen enemy cannot attack the player that chose it\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', zone: 'engaged', ctl: 'you' }, n: 1, by: 'each' } }, { s: 'truce' }]],
 	[/^Choose an enemy not engaged with you\. Engage that enemy\. Then, discard a shadow card from that enemy, if able\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 } }, { s: 'engage', to: { r: 'that' }, who: 'you' }, { s: 'dropShadow', picked: true }]],
 	[/^Deal 2 damage to an enemy engaged with a player\. Resolve that effect again for each copy of Skyward Volley currently in your discard pile \(you may choose different targets\)\.?$/i, () => [{ s: 'tev', do: 'skyward' }]],
+	[/^search the top 5 cards of your deck for a Hobbit ally and put it into play \(search you entire deck instead if that enemy['\u2019]s engagement cost is higher than your threat\)\. Shuffle your deck\. At the end of the round, if that ally is still in play, return it to your hand\.?$/i, () => [{ s: 'tev', do: 'shire' }]],
+	[/^deal damage to the attacking enemy equal to that character['\u2019]s printed \[attack\]\.?$/i, () => [{ s: 'tev', do: 'laststand' }]],
+	[/^Move that ally from the discard pile to its owner['\u2019]s hand\.?$/i, () => [{ s: 'tev', do: 'eyrie' }]],
+	[/^add X resources to that hero['\u2019]s pool\. X is the just destroyed enemy['\u2019]s printed \[threat\]\.?$/i, () => [{ s: 'tev', do: 'proud' }]],
+	[/^that character gets \+3 \[attack\] and \+3 \[defense\] until the end of this attack\.?$/i, () => (['atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'that' }, stat, n: 3, until: 'attack' }))],
+	[/^Ready that character and give it \+2 \[attack\] for its next attack this phase\.?$/i, () => [{ s: 'tev', do: 'swift' }]],
 	// Leadership events A-K
 	[/^Ready up to X D[uú]nedain characters you control\. X is the number of enemies engaged with you\.?$/i, () => [{ s: 'lead', do: 'kin' }]],
 	[/^Ready up to X D[uú]nedain characters you control, where X is the number of enemies engaged with you\.?$/i, () => [{ s: 'lead', do: 'kin' }]],
