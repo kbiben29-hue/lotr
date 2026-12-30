@@ -24,7 +24,13 @@ export interface GameSetup {
 
 export const sideDef = (g: Game, uid: number): Side => sideOf(g.inst[uid].id, g.inst[uid].side)
 export const nameOf = (g: Game, uid: number) => sideDef(g, uid)?.name ?? '?'
-export const typeOf = (g: Game, uid: number): string => (g.inst[uid]?.evil ? 'Enemy' : printedType(g, uid))
+export const typeOf = (g: Game, uid: number): string => (g.inst[uid]?.evil ? 'Enemy' : g.inst[uid]?.mount ? 'Attachment' : risen(g, uid) ? 'Hero' : printedType(g, uid))
+/** Prince Imrahil (ally): a hero while there is a hero in his controller's discard pile. */
+function risen(g: Game, uid: number): boolean {
+	const i = g.inst[uid]
+	if (i?.zone !== 'play' || i.ctl == null || !/^Prince Imrahil$/.test(sideDef(g, uid)?.name ?? '')) return false
+	return /loses the ally card type and gains the hero card type/i.test(sideDef(g, uid).text ?? '') && g.players[i.ctl].discard.some((id) => card(id).type === 'Hero')
+}
 const printedType = (g: Game, uid: number) => sideDef(g, uid)?.type ?? ''
 export const traitsOf = (g: Game, uid: number) => [
 	...(sideDef(g, uid)?.traits ?? '')
@@ -32,6 +38,7 @@ export const traitsOf = (g: Game, uid: number) => [
 		.map((s) => s.trim())
 		.filter(Boolean),
 	...R.traitGains(g, uid),
+	...(g.inst[uid]?.mount ? ['Mount'] : []),
 	// Mutual Accord
 	...(g.accord && g.accord === phaseKey(g) ? accordTraits(sideDef(g, uid)?.traits ?? '') : []),
 ]
@@ -231,7 +238,7 @@ function removeInst(g: Game, uid: number, to: 'discard' | 'hand' | 'victory' | '
 	const i = g.inst[uid]
 	if (!i) return
 	// Rallying Cry (Valour)
-	if (to === 'discard' && !i.enc && g.rally === phaseKey(g) && card(i.id).type === 'Ally') to = 'hand'
+	if (to === 'discard' && !i.enc && !i.mount && g.rally === phaseKey(g) && card(i.id).type === 'Ally') to = 'hand'
 	for (const id of i.facedown ?? []) g.players[i.owner ?? i.ctl ?? g.first].discard.push(id)
 	delete i.facedown
 	if (to !== 'gone' && i.zone !== 'quest' && !(i.ctl != null && g.players[i.ctl]?.out)) {
@@ -3832,7 +3839,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			// Gandalf: the card from the deck still counts as played from there
 			if (s.top && P.top) P.top.held = true
 			const can = payers(g, job.player, s.id).filter((u) => g.inst[u].res >= k)
-			const got = chooseCards(g, job, key, can, 1, job.player, `Tap the hero who pays all ${k} for ${card(s.id).name}. A Weapon or Armor can then go on that hero for free.`)
+			const got = chooseCards(g, job, key, can, 1, job.player, `Tap the hero who pays all ${k} for ${card(s.id).name}. ${card(s.id).name === 'Master Ironsmith' ? 'A Weapon or Armor can then go on that hero for free.' : 'Neither of the two will exhaust to quest this round.'}`)
 			if (got && P.hand.includes(s.id)) {
 				const why = play(g, { t: 'play', player: job.player, hand: P.hand.lastIndexOf(s.id) }, undefined, s.less, got[0])
 				if (why) log(g, why)
@@ -4373,7 +4380,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
 				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
-				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'jubayr' && !facedownShadows(g, job.attack).length) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
+				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'jubayr' && !facedownShadows(g, job.attack).length) || (x.do === 'linhir' && i.paidBy == null) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
 				if (ev.k === 'justRevealed') job.wizard = ev.id
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
@@ -4615,6 +4622,14 @@ function reveal(g: Game, p: number, engages = false) {
 	const c = card(id)
 	g.revealed = (g.revealed ?? 0) + 1
 	log(g, `🂠 Revealed: ${c.name} (${c.type}).`)
+	// Minas Tirith Lampwright: the card after the naming, whatever it is
+	const named = g.lamp
+	delete g.lamp
+	if (named === c.type) {
+		g.encDiscard.push(id)
+		log(g, `Minas Tirith Lampwright: ${c.name} is discarded without resolving its effects.`)
+		return
+	}
 	if (g.phase === 'quest' || g.phase === 'staging')
 		for (const w of Object.values(g.inst)) {
 			const h = w.attachedTo != null ? g.inst[w.attachedTo] : undefined
@@ -5950,7 +5965,7 @@ export function attachTargetOk(g: Game, id: string, target: number, p?: number):
 	if (slots(id)) {
 		if (R.forbidden(g, 'attachRestricted', target)) return `${nameOf(g, target)} can't have restricted attachments.`
 		const room = 2 + attachments(g, target).filter((a) => /can have 1 additional restricted attachment/i.test(plain(card(a.id).text)) && !R.isBlank(g, a)).length
-		if (attachments(g, target).reduce((t, a) => t + slots(a.id), 0) + slots(id) > room) return `${nameOf(g, target)} already has ${room} restricted attachments.`
+		if (attachments(g, target).reduce((t, a) => t + (a.mount ? 1 : slots(a.id)), 0) + slots(id) > room) return `${nameOf(g, target)} already has ${room} restricted attachments.`
 	}
 	const but = notFrom(g, target)
 	if (but && (c.sphere ?? '').toLowerCase() !== but) return `${nameOf(g, target)} is immune to non-${but[0].toUpperCase() + but.slice(1)} player card effects.`
@@ -6463,6 +6478,12 @@ function facedownShadows(g: Game, attacking?: number) {
 		})
 		.map((i) => i.uid)
 }
+/** Allies Wild Stallion can be attached to: room for a Restricted Mount, and no other copy. */
+const mountsFor = (g: Game, p: number, self: number) =>
+	characters(g, p)
+		.filter((c) => c.uid !== self && typeOf(g, c.uid) === 'Ally' && !R.forbidden(g, 'attach', c.uid) && !R.forbidden(g, 'attachRestricted', c.uid))
+		.filter((c) => !attachments(g, c.uid).some((a) => card(a.id).name === 'Wild Stallion') && attachments(g, c.uid).reduce((t, a) => t + (a.mount ? 1 : slots(a.id)), 0) < 2)
+		.map((c) => c.uid)
 function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -6760,6 +6781,57 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			g.players[owner].discard.splice(at, 1)
 			const uid = enterFree(g, id!, owner)
 			g.inst[uid].damage = 1
+			return 'ok'
+		}
+		case 'fisher': {
+			const a = (job.asked ??= {})
+			const costs = [0, 1, 2, 3, 4, 5, 6]
+			if (a.n === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'Name a number: you may take a card with that cost from the top 5 cards of your deck.', player: p, key: 'n', options: costs.map(String) })
+				return 'wait'
+			}
+			const top = P.deck.slice(0, 5)
+			const can = top.filter((id) => String(card(id).cost) === String(costs[Number(a.n)]))
+			if (can.length && !job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'deck', pick: 1, to: 'name', key, rest: 'keep', must: 'add to your hand' })
+				return 'wait'
+			}
+			const id = can[g.picked?.[0] ?? 0]
+			if (id) P.hand.push(...P.deck.splice(P.deck.indexOf(id), 1))
+			log(g, id ? `${job.title}: ${card(id).name} goes to ${pname(g, p)}’s hand.` : `${job.title}: no card with that cost in the top 5.`)
+			P.deck = shuffle(P.deck, g.rng)
+			return 'ok'
+		}
+		case 'linhir': {
+			const host = self == null ? undefined : g.inst[self].paidBy
+			if (host == null || !g.inst[host]) return 'ok'
+			for (const u of [self!, host]) g.inst[u].easy = g.round
+			log(g, `${job.title}: ${nameOf(g, self!)} and ${nameOf(g, host)} don't exhaust to quest this round.`)
+			return 'ok'
+		}
+		case 'lamp': {
+			const a = (job.asked ??= {})
+			const types = ['Enemy', 'Location', 'Treachery']
+			if (a.n === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'Name a card type. If the next encounter card revealed has it, it is discarded.', player: p, key: 'n', options: types })
+				return 'wait'
+			}
+			g.lamp = types[Number(a.n)]
+			log(g, `${job.title}: ${g.lamp} is named.`)
+			return 'ok'
+		}
+		case 'mount': {
+			if (self == null) return 'ok'
+			const can = mountsFor(g, p, self)
+			if (!can.length) return 'ok'
+			const us = chooseCards(g, job, key, can, 1, p, `${job.title}: tap the ally that rides it.`)
+			if (!us) return 'wait'
+			if (!us.length) return 'ok'
+			const i = g.inst[self]
+			Object.assign(i, { zone: 'attached', attachedTo: us[0], mount: true, exhausted: false, damage: 0, mods: [] })
+			delete i.committed
+			log(g, `${nameOf(g, self)} is attached to ${nameOf(g, us[0])}.`)
+			fire(g, { k: 'attached', uid: self, host: us[0] })
 			return 'ok'
 		}
 		case 'smith': {
@@ -7184,7 +7256,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	const k = full === 'X' ? full : Math.max(0, full - (less ?? 0))
 	// Master Ironsmith: one hero's pool pays if it can; with more than one that can, the player taps who
 	const solo = k !== 'X' && k > 0 ? payers(g, it.player, id).filter((u) => g.inst[u].res >= k).sort((a, b) => g.inst[b].res - g.inst[a].res) : []
-	if (freeFor == null && payer == null && solo.length > 1 && !g.queue.length && c.name === 'Master Ironsmith') {
+	if (freeFor == null && payer == null && solo.length > 1 && !g.queue.length && /^(Master Ironsmith|Linhir Sea-captain)$/.test(c.name)) {
 		g.jobs.unshift({ title: c.name, steps: [{ s: 'whoPays', id, less: less ?? 0, top: P.top?.id === id && !!P.top.held }], i: 0, src: null, srcId: id, player: it.player, that: [], picks: {} })
 		return null
 	}
@@ -7274,6 +7346,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (!a) return 'No such ability.'
 	if (whilePlaying(a) || DECKED.test(a.timing ?? '') || PAID_STRIKE.test(a.body)) return 'It is offered when it happens.'
 	if (g.noTrigger === g.round) return 'No Actions or Responses until the end of the round.'
+	if (/^Attach Wild Stallion to an ally/i.test(a.body) && (i.mount || !mountsFor(g, i.ctl ?? p, uid).length)) return i.mount ? 'Already attached.' : 'No ally can take it.'
 	if (handKind(i.id) && /into play from your hand/i.test(a.body)) return 'Use it while it is in your hand.'
 	if (/^Choose a Beorning ally with printed cost 3 or more/i.test(a.body) && !bearsFor(g, i.ctl ?? p).length) return 'No Beorning ally to bring in.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
@@ -7443,7 +7516,7 @@ function step(g: Game, it: Intent): string | null {
 				const i = g.inst[u]
 				i.committed = true
 				const fresh = i.came === g.round && heroes(g, it.player).some((h) => !R.isBlank(g, h) && /Allies you control do not exhaust to commit to the quest/i.test(plain(sideDef(g, h.uid).text)))
-				if (!fresh && !R.forbidden(g, 'tireQuest', u)) i.exhausted = true
+				if (!fresh && i.easy !== g.round && !R.forbidden(g, 'tireQuest', u)) i.exhausted = true
 			}
 			log(g, `${pname(g, it.player)} commits ${it.uids.length ? it.uids.map((u) => nameOf(g, u)).join(', ') : 'no one'} to the quest.`)
 			const evs: Ev[] = it.uids.map((u) => ({ k: 'commit', uid: u }))

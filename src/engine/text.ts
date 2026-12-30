@@ -39,6 +39,8 @@ export const plain = (t?: string) =>
 		.replace(/\bdestoys\b/g, 'destroys')
 		.replace(/"when revealed' effect/gi, "'when revealed' effect")
 		.replace(/^Cannot have attachments or be optionally engaged, While (.+?) is in the staging area it gains, "Forced" AFter a player plays an ally, he must /, 'Cannot have attachments. Cannot be optionally engaged. While $1 is in the staging area, it gains: "Forced: After a player plays an ally, that player must ')
+		// Wild Stallion: no full stop after the first line
+		.replace(/^Cannot have attachments (?=(?:<b>)?Planning Action)/, 'Cannot have attachments. ')
 		// (Helm's Deep)
 		.replace(/\bImmmune\b/g, 'Immune')
 		.replace(/\bBloodied Berserker\b/g, 'Blooded Berserker')

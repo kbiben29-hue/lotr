@@ -100,6 +100,8 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Prince Imrahil (ally): risen() in engine.ts
+	[/^while there is a hero in your discard pile, .+ loses the ally card type and gains the hero card type\.?$/i, () => true],
 	// Raiment of War: slots(); Rivendell Bow: stat(); Outmatched: engage()
 	[/counts as 2 restricted attachments\.?$/i, () => true],
 	[/^if attached character has the printed ranged keyword, it gets \+1 \[attack\] during a ranged attack\.?$/i, () => true],

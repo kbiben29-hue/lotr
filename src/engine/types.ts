@@ -63,6 +63,10 @@ export interface Inst {
 	paidRound?: number
 	/** The hero whose pool alone paid for this card. */
 	paidBy?: number
+	/** Linhir Sea-captain: the round in which it doesn't exhaust to quest. */
+	easy?: number
+	/** Wild Stallion: it is a Mount attachment now. */
+	mount?: boolean
 	/** Man the Walls: cannot quest in this round. */
 	walled?: number
 	/** Rounds in which this enemy skips a player's engagement checks, by player (Rohirrim Scout). */
@@ -287,6 +291,8 @@ export type Prompt =
 	| { kind: 'gameOver'; win: boolean; reason: string }
 
 export interface Game {
+	/** Minas Tirith Lampwright: the card type named for the next encounter card revealed. */
+	lamp?: string
 	v: 1
 	rng: { seed: number }
 	scenario: string

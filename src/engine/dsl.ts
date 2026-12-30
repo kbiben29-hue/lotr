@@ -454,7 +454,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -934,6 +934,11 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^if you have less than 3 cards in your hand, draw until you have 3 cards in your hand\.?$/i, () => [{ s: 'ally', do: 'lindir' }]],
 	[/^place 1 progress on a location \(2 progress instead if that location has the Forest trait\.?\)?\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'location' }, n: 1 } }, { s: 'when', cond: [{ x: { c: 'fighter', who: 'that', f: { type: 'card', trait: 'Forest' } } }], then: [{ s: 'progress', to: { r: 'that' }, n: 2 }], else: [{ s: 'progress', to: { r: 'that' }, n: 1 }] }]],
 	[/^that player may spend 1 \[spirit\] resource to ready Sam Gamgee\. He gets \+1 \[willpower\],? \+1 \[attack\],? and \+1 \[defense\] until the end of the round\.?(?: \(Limit once per round\.\))?$/i, () => [{ s: 'perPlayer', who: 'that', steps: [{ s: 'buy', cost: [{ s: 'pay', n: 1, sphere: 'Spirit' }], text: 'spend 1 [spirit] resource to ready this', then: [{ s: 'ready', to: { r: 'self' } }, ...(['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))] }] }]],
+	// Spirit allies L-Z, second part (allyStep() in engine.ts)
+	[/^name a number\. Then, search the top 5 cards of your deck for a card whose printed cost is equal to that number and add it to your hand\. Shuffle your deck\.?$/i, () => [{ s: 'ally', do: 'fisher' }]],
+	[/^if you paid all of its resour?ce cost from a single hero's resource pool, both that hero and .+? do not exhaust to quest this round\.?$/i, () => [{ s: 'ally', do: 'linhir' }]],
+	[/^(?:discard .+? to )?name enemy, location, or treachery\. If the next encounter card revealed is the named type, discard it without resolving its effects\.?$/i, () => [{ s: 'ally', do: 'lamp' }]],
+	[/^Attach Wild Stallion to an ally you control\.(?: \(Counts as .+\)\.?)?$/i, () => [{ s: 'ally', do: 'mount' }]],
 	// Spirit allies A-K, second part (allyStep() in engine.ts)
 	[/^choose a player\. That player looks at the top 5 cards of his deck and then returns them to the top of his deck in any order\.?$/i, () => [{ s: 'pickPlayer', who: 'choose' }, { s: 'ally', do: 'gaze' }]],
 	[/^shuffle the top card of your discard pile into your deck\.?$/i, () => [{ s: 'ally', do: 'weave' }]],

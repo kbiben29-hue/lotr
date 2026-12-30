@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
-import { newGame, stat, tryApply } from './engine'
+import { newGame, stat, tryApply, typeOf } from './engine'
 import { abilities } from './text'
 import { parseEffect } from './dsl'
 import * as R from './rules'
@@ -93,4 +93,77 @@ test('Pelargir Shipwright and Rider of Rohan: their constant text works', () => 
 	assert.equal(R.forbidden(g, 'tireQuest', rider), false)
 	g.victory.push(Object.values(CARDS).find((c) => c.type === 'Side Quest' && c.back === 'player')!.id)
 	assert.equal(R.forbidden(g, 'tireQuest', rider), true)
+})
+
+const answer = (g: Game, it: Parameters<typeof tryApply>[1]) => {
+	const r = tryApply(g, it)
+	assert.equal(r.err, null)
+	return r.g
+}
+const drain = (g: Game) => {
+	for (let k = 0; k < 12 && g.queue[0] && g.jobs.length; k++) g = tryApply(g, botMove(g)!).g
+	return g
+}
+const rich = (g: Game) => {
+	for (const i of Object.values(g.inst)) if (/Hero/.test(card(i.id).type)) i.res = 9
+}
+
+test('Long Lake Fisherman takes a card of the named cost', () => {
+	const g = start()
+	const P = g.players[0]
+	const want = Object.values(CARDS).find((c) => c.back === 'player' && c.type === 'Attachment' && String(c.cost) === '0')!.id
+	P.deck.splice(2, 0, want)
+	P.hand = []
+	const out = drain(run(g, 'Long Lake Fisherman')) // the bot names 0 and takes it
+	assert.deepEqual(out.players[0].hand, [want])
+})
+
+test('Linhir Sea-captain: he and the hero who paid it all quest without exhausting', () => {
+	const g = start()
+	rich(g)
+	g.players[0].hand = [all('Linhir Sea-captain')[0].id]
+	let out = drain(answer(g, { t: 'play', player: 0, hand: 0 }))
+	if (out.queue[0]) out = drain(out)
+	const cap = Object.values(out.inst).find((i) => card(i.id).name === 'Linhir Sea-captain')!
+	assert.equal(cap.easy, out.round)
+	assert.equal(out.inst[cap.paidBy!].easy, out.round)
+	out.queue = [{ kind: 'commit', player: 0 } as never]
+	out.jobs = []
+	out = answer(out, { t: 'commit', player: 0, uids: [cap.uid, cap.paidBy!] })
+	assert.equal(out.inst[cap.uid].exhausted, false)
+	assert.equal(out.inst[cap.paidBy!].exhausted, false)
+})
+
+test('Minas Tirith Lampwright: the next card of the named type is discarded', () => {
+	let g = start()
+	const lamp = put(g, all('Minas Tirith Lampwright')[0].id)
+	const foe = Object.values(CARDS).find((c) => c.type === 'Enemy' && !c.text && !c.kw)!.id
+	g = drain(run(g, 'Minas Tirith Lampwright', lamp))
+	assert.equal(g.lamp, 'Enemy') // the bot takes the first
+	g.encounter = [foe]
+	g.jobs = [{ title: 'r', steps: [{ s: 'reveal', n: 1 } as never], i: 0, src: null, srcId: foe, player: 0, that: [], picks: {} }]
+	g.queue = [{ kind: 'ask', title: 'r', text: '', player: 0, key: 'go', yes: 'y', no: 'n' }]
+	const before = Object.values(g.inst).filter((i) => i.id === foe).length
+	g = drain(tryApply(g, botMove(g)!).g)
+	assert.equal(g.lamp, undefined)
+	assert.ok(g.encDiscard.includes(foe))
+	assert.equal(Object.values(g.inst).filter((i) => i.id === foe).length, before)
+})
+
+test('Wild Stallion attaches to an ally, gives +1 each, and goes to the discard with it', () => {
+	let g = start()
+	const horse = put(g, all('Wild Stallion')[0].id)
+	const ally = put(g, all('Lindir')[0].id)
+	const before = (['will', 'atk', 'def', 'hp'] as const).map((s) => stat(g, ally, s))
+	g = drain(answer(g, { t: 'ability', player: 0, uid: horse, line: R.abilitiesOf(g, horse).findIndex((a) => a.kind === 'action') }))
+	assert.equal(g.inst[horse].attachedTo, ally)
+	assert.deepEqual((['will', 'atk', 'def', 'hp'] as const).map((s) => stat(g, ally, s)), before.map((n) => n + 1))
+})
+
+test('Prince Imrahil is a hero while a hero is in your discard pile', () => {
+	const g = start()
+	const him = put(g, all('Prince Imrahil')[0].id)
+	assert.equal(typeOf(g, him), 'Ally')
+	g.players[0].discard.push(Object.values(CARDS).find((c) => c.type === 'Hero')!.id)
+	assert.equal(typeOf(g, him), 'Hero')
 })

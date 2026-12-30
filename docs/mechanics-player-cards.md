@@ -85,3 +85,10 @@
 
 - Lindir and Rohirrim Scout are `ally` steps. The Scout marks the enemy in `Inst.unchecked[player] = round`: only that player's engagement checks skip it.
 - Rider of the Mark: trigger event `control`, fired by `giveSelf`.
+
+## Spirit allies L-Z, second part (`spirit-allies-lz.test.ts`)
+
+- `ally` steps `fisher` / `linhir` / `lamp` / `mount`. Linhir: `Inst.easy` (no exhausting to quest that round); he uses `whoPays` like Master Ironsmith.
+- Lampwright: `Game.lamp` is checked (and cleared) by the next `reveal()`.
+- Wild Stallion: the ally becomes an attachment (`Inst.mount`: type Attachment, trait Mount, one Restricted slot); its quoted stats come from `readConstant` in rules.ts.
+- Prince Imrahil (ally): `risen()` makes `typeOf` say Hero while a hero is in his controller's discard pile.
