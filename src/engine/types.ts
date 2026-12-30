@@ -12,6 +12,8 @@ export interface Mod {
 	until: 'phase' | 'round' | 'game' | 'attack'
 	/** Only while attacking this enemy. */
 	vs?: number
+	/** Unseen Strike: only while attacking an enemy whose engagement cost is higher than this player's threat. */
+	over?: number
 	/** "reduce its [willpower] to 0": the stat is this number, whatever else it gets. */
 	set?: number
 }
@@ -346,6 +348,8 @@ export interface Game {
 	notes?: string[]
 	/** "Raise the total [threat] in the staging area by N" until the end of the phase. */
 	stagingBonus?: number
+	/** Trained for War: a quest without Siege has Battle until the end of the phase. */
+	battle?: boolean
 	/** Each damage on an active location adds this much [threat] to the staging area until the end of the phase (Shelterless Land). */
 	stagingDamage?: number
 	/** The Council of Elrond: the faceup cards, with whose they are. */

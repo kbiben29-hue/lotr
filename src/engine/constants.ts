@@ -934,7 +934,7 @@ export function readPlayIf(sentence: string): PlayIf | null {
 	const t = bare(sentence).trim().replace(/\.$/, '')
 	let out: PlayIf | null = null
 	let m: RegExpExecArray | null
-	if (/^play only if each hero you control has a printed \[leadership\] resource icon$/i.test(t)) out = { icon: 'Leadership' }
+	if (/^play only if each hero you control has (?:a|the) printed \[(leadership|tactics)\] resource icon$/i.test(t)) out = { icon: /tactics/i.test(t) ? 'Tactics' : 'Leadership' }
 	else if (/^play only if (?:no other cop(?:y|ies) of .+ ha(?:s|ve) been played|you have not played a copy of .+) this round$|^you can only play 1 .+ each round$/i.test(t)) out = { onceRound: true }
 	else if ((m = /^play only (?:during|in) the (quest|planning|combat|encounter) phase$/i.exec(t))) out = { when: m[1].toLowerCase() as 'quest' }
 	else if ((m = /^play only (before|after) (?:the )?staging step$/i.exec(t))) out = { staging: m[1].toLowerCase() as 'before' | 'after' }

@@ -164,14 +164,14 @@ export type Step =
 	| { s: 'if'; cond: string; then: Step[] }
 	| { s: 'shadowAgain' }
 	/** Armored Destrier: a shadow card off another enemy engaged with the defending player. */
-	| { s: 'dropShadow'; /** Off the enemy of this attack (Staff of Lebethron). */ that?: boolean }
+	| { s: 'dropShadow'; /** Off the enemy of this attack (Staff of Lebethron). */ that?: boolean; /** Off the enemy just chosen (Tireless Hunters). */ picked?: boolean }
 	/** Mariner's Compass: a location from the top 5 of the encounter deck changes places with one in staging. */
 	| { s: 'compass' }
 	/** Tome of Atanatar: play a Leadership event from your discard pile; it goes under your deck. */
 	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' }
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
 	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
-	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' }
+	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' | 'battle' | 'unseen' | 'skyward' }
 	| { s: 'gear'; do: 'hook' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
@@ -276,7 +276,7 @@ export type Step =
 	/** `at: 'phase'`: the phase it is now. */
 	| { s: 'delay'; at: string; steps: Step[] }
 	/** "Treat its printed text box as if it were blank until the end of the round." */
-	| { s: 'blank'; to: Ref; till?: 'combat' }
+	| { s: 'blank'; to: Ref; till?: 'combat' | 'phase' }
 	/** Poison tokens on characters (negative: discard). */
 	| { s: 'poison'; to: Ref; n: Amt }
 	/** "Discard 4 poison": from characters in play, the first player choosing. */
@@ -932,6 +932,13 @@ const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^choose a location in the staging area\. Until the end of the phase, that location gets -X \[threat\], where X is .+?'s \[willpower\]\. If this effect reduces the location's \[threat\] to 0, place 1 progress on it\./i, () => [{ s: 'hero', do: 'nurn' }]],
 	[/^choose an enemy in the staging area\. Until the end of the phase, that enemy gets -X \[threat\], where X is .+?'s \[attack\]\. If this effect reduces the enemy's \[threat\] to 0, deal 1 damage to it\./i, () => [{ s: 'hero', do: 'nurn', stat: 'atk' }]],
+	// Tactics events L-Z
+	[/^Until the end of the phase, if the current quest does not have Siege, it gains Battle\.?$/i, () => [{ s: 'tev', do: 'battle' }]],
+	[/^Choose a non-unique enemy\. Until the end of the phase, treat the chosen enemy['\u2019]s printed text box as if it were blank \(except for Traits\)\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', common: true }, n: 1 } }, { s: 'blank', to: { r: 'that' }, till: 'phase' }]],
+	[/^Choose a character you control\. Until the end of the phase, that character gets \+3 \[attack\] while attacking an enemy with a higher engagement cost than your threat\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'character', ctl: 'you' }, n: 1 } }, { s: 'tev', do: 'unseen' }]],
+	[/^Each player chooses 1 enemy engaged with him\. Until the end of the phase, each chosen enemy cannot attack the player that chose it\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', zone: 'engaged', ctl: 'you' }, n: 1, by: 'each' } }, { s: 'truce' }]],
+	[/^Choose an enemy not engaged with you\. Engage that enemy\. Then, discard a shadow card from that enemy, if able\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'enemy', apart: true }, n: 1 } }, { s: 'engage', to: { r: 'that' }, who: 'you' }, { s: 'dropShadow', picked: true }]],
+	[/^Deal 2 damage to an enemy engaged with a player\. Resolve that effect again for each copy of Skyward Volley currently in your discard pile \(you may choose different targets\)\.?$/i, () => [{ s: 'tev', do: 'skyward' }]],
 	// Leadership events A-K
 	[/^Ready up to X D[uú]nedain characters you control\. X is the number of enemies engaged with you\.?$/i, () => [{ s: 'lead', do: 'kin' }]],
 	[/^Ready up to X D[uú]nedain characters you control, where X is the number of enemies engaged with you\.?$/i, () => [{ s: 'lead', do: 'kin' }]],

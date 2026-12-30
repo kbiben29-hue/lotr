@@ -92,7 +92,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// Rivendell Bow: with the printed ranged keyword, during a ranged attack
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl) && printedKw(d).includes('Ranged'))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /If attached character has the printed ranged keyword, it gets \+1 \[attack\] during a ranged attack/i.test(plain(card(a.id).text))).length
-	for (const m of i.mods) if (m.stat === s && (m.vs == null || g.fight?.defender === m.vs)) v += m.n
+	for (const m of i.mods) if (m.stat === s && (m.vs == null || g.fight?.defender === m.vs) && (m.over == null || outranked(g, uid, m.over))) v += m.n
 	// Bow of the Galadhrim: "+2 [attack] instead if attacking an enemy not engaged with you"
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy not engaged with you/i.test(plain(card(a.id).text))).length
@@ -471,6 +471,22 @@ const weapons = (g: Game, p: number) => heroes(g, p).flatMap((h) => attachments(
 /** Charge into Battle: the enemies it can be declared against. */
 const chargeable = (g: Game) => staging(g).filter((i) => isEnemy(g, i.uid) && !card(i.id).unique && !R.forbidden(g, 'beAttacked', i.uid)).map((i) => i.uid)
 function tactics(g: Game, what: Extract<Step, { s: 'tev' }>['do'], job: Job, key: string): 'ok' | 'wait' {
+	if (what === 'battle') {
+		// (questStat: a Siege quest keeps Siege)
+		g.battle = true
+		return 'ok'
+	}
+	if (what === 'unseen') {
+		for (const u of job.that) g.inst[u]?.mods.push({ stat: 'atk', n: 3, until: 'phase', over: job.player })
+		return 'ok'
+	}
+	if (what === 'skyward') {
+		// the copy being played is already in the pile: that one is the first time
+		const copies = g.players[job.player].discard.filter((id) => id === job.srcId || card(id).name === 'Skyward Volley').length
+		const shot: Step = { s: 'damage', to: { r: 'choose', f: { type: 'enemy', zone: 'engaged' }, n: 1 }, n: 2 }
+		job.steps.splice(job.i + 1, 0, ...Array.from({ length: Math.max(1, copies) }, () => structuredClone(shot)))
+		return 'ok'
+	}
 	if (what === 'charge') {
 		const p = job.player
 		// for as long as it lasts, they count as engaged with that player
@@ -1843,8 +1859,9 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			return 'ok'
 		case 'dropShadow': {
 			const p = g.combat?.player ?? job.player
-			if (s.that) {
-				const foe = job.attack != null ? g.inst[job.attack] : undefined
+			if (s.that || s.picked) {
+				const at = s.picked ? job.that[0] : job.attack
+				const foe = at != null ? g.inst[at] : undefined
 				if (foe?.shadows.length) {
 					g.encDiscard.push(...foe.shadows.splice(-1))
 					log(g, `A shadow card is discarded from ${nameOf(g, foe.uid)}.`)
@@ -3953,9 +3970,10 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			const us = refs(g, s.to, job, key, 'blank')
 			if (!us) return 'wait'
 			for (const u of us) {
-				if (s.till) g.inst[u].blankTill = s.till
+				// (committing → staging is still the quest phase)
+				if (s.till) g.inst[u].blankTill = s.till === 'phase' ? (g.phase === 'quest' ? 'staging' : g.phase) : s.till
 				else g.inst[u].blank = g.round
-				log(g, `${nameOf(g, u)}'s text box is blank until the end of the ${s.till ? `${s.till} phase` : 'round'}.`)
+				log(g, `${nameOf(g, u)}'s text box is blank until the end of the ${s.till === 'phase' ? 'phase' : s.till ? `${s.till} phase` : 'round'}.`)
 			}
 			return 'ok'
 		}
@@ -4969,6 +4987,7 @@ export const phaseName = (p: Phase) => PHASE_NAME[p]
 function endPhaseMods(g: Game) {
 	g.lasting = g.lasting?.filter((l) => l.until !== 'phase' && l.uids.some((u) => g.inst[u]))
 	g.stagingBonus = 0
+	delete g.battle
 	g.stagingDamage = 0
 	g.truce = undefined
 	g.together = undefined
@@ -5621,6 +5640,11 @@ const loner = (g: Game, uid: number) => /can target enemies in the staging area 
 const rider = (g: Game, uid: number) => g.forth === phaseKey(g) && isHero(g, uid) && traitsOf(g, uid).includes('Rohan')
 const aloof = (g: Game, enemy: number) => g.inst[enemy].zone === 'staging' && !exposed(g, enemy) && !farEngaged(g).some((i) => i.uid === enemy)
 /** The attack these characters make on this enemy, with everything that only counts while they do. */
+/** Unseen Strike: attacking an enemy with a higher engagement cost than that player's threat. */
+const outranked = (g: Game, uid: number, p: number) => {
+	const foe = g.fight?.attackers.includes(uid) ? g.fight.defender : null
+	return foe != null && !!g.inst[foe] && stat(g, foe, 'eng') > g.players[p].threat
+}
 export function attackTotal(g0: Game, who: number[], enemy: number): number {
 	const g = { ...g0, fight: { attackers: who, defender: enemy } }
 	const alone = who.length === 1 && g.inst[enemy]?.zone === 'staging' && loner(g, who[0]) ? Number(/When doing so, (?:he|she|it) gets \+(\d+) \[attack\]/i.exec(plain(sideDef(g, who[0]).text))?.[1] ?? 0) : 0
@@ -5844,7 +5868,9 @@ export function eventAbility(id: string): Ability | undefined {
 	const list = abilities(card(id).text)
 	// (Hidden Cache has both: played from hand, it's the Action)
 	const found = list.find((a) => a.kind === 'action') ?? list.find((a) => a.kind === 'response')
-	if (found) return found
+	// "As an additional cost to play Skyward Volley, exhaust a ranged character you control."
+	const extra = found && !found.cost ? /As an additional cost to play [^,]+, (exhaust [^.]+)\./i.exec(plain(card(id).text))?.[1] : undefined
+	if (found) return extra ? { ...found, cost: extra } : found
 	// Descendants of Kings is printed without the "Action:"
 	const body = plain(card(id).text)
 	return /^Ready up to X D[uú]nedain/i.test(body) ? { kind: 'action', body, raw: body } : undefined
@@ -5885,6 +5911,8 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (g.phase !== 'combat' || g.resolvedAt === phaseKey(g)) return 'Play it in the combat phase, before any attack has resolved.'
 		if (!active(g).some((q) => engaged(g, q).some((e) => e.shadows.length))) return 'No enemy has a shadow card.'
 	}
+	// Tireless Hunters
+	if (/^Play only before the resolving enemy attacks step/i.test(plain(c.text)) && (g.phase !== 'combat' || g.resolvedAt === phaseKey(g))) return 'Play it in the combat phase, before any attack has resolved.'
 	// Northern Bowmaster
 	if (!free && /You cannot play .+? from your hand unless you are engaged with an enemy/i.test(plain(c.text)) && !engagedWith(g, p).length) return 'Play it only while you are engaged with an enemy.'
 	for (const s of sentences(plain(c.text))) {
@@ -5933,6 +5961,11 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (c.name === 'Men of the West' && !outlands(g, p)) return 'No Outlands ally in your discard pile.'
 		if (a?.valour && !valiant(g, p)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
 		if ((c.name === 'Man the Walls' || c.name === 'Tighten Our Belts') && active(g).some((q) => g.players[q].played?.includes(id))) return `Only one ${c.name} each round.`
+		const foes = () => Object.values(g.inst).filter((i) => (i.zone === 'engaged' || i.zone === 'staging') && isEnemy(g, i.uid))
+		if (c.name === 'Skyward Volley' && !foes().some((i) => i.zone === 'engaged')) return 'No enemy is engaged with a player.'
+		if (/^The Wizard.s Voice$/.test(c.name) && !active(g).some((q) => engaged(g, q).length)) return 'No enemy is engaged with a player.'
+		if (c.name === 'Tireless Hunters' && !awayFrom(g, p).length) return 'There is no enemy to engage.'
+		if (c.name === 'Revealed in Wrath' && !foes().some((i) => !card(i.id).unique)) return 'There is no non-unique enemy.'
 		if (c.name === 'Parting Gifts' && !givers(g).length) return 'No [leadership] hero has a resource to move.'
 		if (c.name === 'Charge into Battle' && !(chargeable(g).length && characters(g, p).some((x) => !x.exhausted && !x.ko && !R.forbidden(g, 'attack', x.uid)) && g.noAttacks !== g.round)) return 'No ready character and non-unique enemy in the staging area.'
 		if (a && /discard pile|immediately declare/i.test(a.body)) {
@@ -6882,6 +6915,9 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	if (dunedainAlly(id)) delete P.heir
 	if (c.type === 'Ally') delete P.storm
 	grimaPaid(g, it.player, id)
+	// a player card's own "Doomed X" (The Wizard's Voice)
+	const doomed = Number(keywordsIn(c.kw, c.text).join(' ').match(/Doomed (\d+)/i)?.[1] ?? 0)
+	if (doomed) for (const q of active(g)) raiseThreat(g, q, doomed, `Doomed ${doomed}: ${c.name}`)
 	if (oncePhase(id)) P.once = [...(P.once ?? []), `${c.name}:${phaseKey(g)}`]
 	log(g, `${pname(g, it.player)} plays ${c.name}${k === 'X' ? (paysX(id) ? '' : ' (X cost: pay it by hand)') : k ? ` (${k})` : ''}.`)
 	if (c.type === 'Ally') {
@@ -7570,7 +7606,7 @@ function manual(g: Game, m: ManualOp): string | null {
 /** Battle: characters quest with their attack; Siege: with their defense. */
 export const questStat = (g: Game): Stat => {
 	const q = g.current ?? g.quest
-	return q == null || !g.inst[q] ? 'will' : hasKw(g, q, 'Battle') ? 'atk' : hasKw(g, q, 'Siege') ? 'def' : 'will'
+	return q == null || !g.inst[q] ? 'will' : hasKw(g, q, 'Battle') ? 'atk' : hasKw(g, q, 'Siege') ? 'def' : g.battle ? 'atk' : 'will'
 }
 const questingWith = (g: Game, i: Inst): Stat => (i.hooked === g.round ? 'atk' : questStat(g))
 export function questTotals(g: Game) {

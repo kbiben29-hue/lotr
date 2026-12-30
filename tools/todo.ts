@@ -102,6 +102,9 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^if unattached, attach to the next eligible enemy that engages you\.?$/i, () => true],
 	// Dawn Take You All: cantPlay()
 	[/^play after shadow cards have been dealt, before any attacks have resolved\.?$/i, () => true],
+	// Tireless Hunters: cantPlay(); Skyward Volley: eventAbility()
+	[/^play only before the resolving enemy attacks step\.?$/i, () => true],
+	[/^as an additional cost to play .+?, exhaust a ranged character you control\.?$/i, () => true],
 	// Descendants of Kings: eventAbility()
 	[/^ready up to x d[uú]nedain characters you control\.$/i, () => true],
 	// Redwater Sentry: cheaperOn()
@@ -438,6 +441,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				const later = /^(Battle-Fury|Bilbo's Plan|Charge into Battle|Hour of Wrath)$/
 				add('P-tactics-events-a-k', 'P', 'Tactics events A-K, first part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
 				add('P-tactics-events-a-k-2', 'P', 'Tactics events A-K, second part (Battle-Fury, Bilbo\'s Plan, Charge into Battle, Hour of Wrath)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
+				continue
+			}
+			// split in two: the Actions, then the Responses
+			if (sp === 'Tactics' && t === 'Event' && s === 'L-Z') {
+				const resp = /^(Raise the Shire|Last Stand|Sterner than Steel|To the Eyrie|Proud Hunters|Valour of the North|Swift and Strong)$/
+				add('P-tactics-events-l-z', 'P', 'Tactics events L-Z, first part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !resp.test(c.name)))
+				add('P-tactics-events-l-z-2', 'P', 'Tactics events L-Z, second part (the Responses: Raise the Shire, Last Stand, Sterner than Steel, To the Eyrie, Proud Hunters, Valour of the North, Swift and Strong)', player.filter((c) => c.sphere === sp && c.type === t && resp.test(c.name)))
 				continue
 			}
 			add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))
