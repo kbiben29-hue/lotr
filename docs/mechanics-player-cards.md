@@ -71,4 +71,10 @@
 ## Spirit allies A-K, first part (`spirit-allies-ak.test.ts`)
 
 - Hand Actions are listed in `HAND_ACTS` (engine.ts): Elfhelm, Emery, Bofur, Elven Jeweler. `handPayers()` says which heroes can pay; with none, the UI shows the card itself to tap.
-- Bofur can also be used at the commit prompt; his return is a `questOk` delayed job. `anyCtl` asks who controls (Emery, Curious Brandybuck). Second part is `P-spirit-allies-a-k-2`.
+- Bofur can also be used at the commit prompt; his return is a `questOk` delayed job. `anyCtl` asks who controls (Emery, Curious Brandybuck). 
+
+## Spirit allies A-K, second part (`spirit-allies-ak2.test.ts`)
+
+- Whole-text entries in `WHOLE` (dsl.ts), steps `ally` `gaze` / `weave` / `trade` / `path` / `tinker` / `jubayr` / `derufin`. `Player.tinker` (Erebor Toymaker) is read by `costOf`.
+- Jubayr: `facedownShadows()` leaves out enemies that have attacked; a shadow taken off the current attacker also drops its queued shadow job.
+- Third part (`P-spirit-allies-a-k-3`): Glorfindel (play from discard) and Greyflood Wanderer (doomed 2 as it is played) need changes to `play()` and the UI.

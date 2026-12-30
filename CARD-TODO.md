@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**87 of 279 jobs done. 2139 of 5229 cards (41%) need nothing more.**
+**88 of 280 jobs done. 2148 of 5229 cards (41%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (15/31)
+## 6. Allies, attachments and events (16/32)
 
 The cards you build decks with, by sphere.
 
@@ -134,7 +134,8 @@ The cards you build decks with, by sphere.
 - [x] **P-tactics-events-l-z** ~~Tactics events L-Z, first part~~
 - [x] **P-tactics-events-l-z-2** ~~Tactics events L-Z, second part (the Responses: Raise the Shire, Last Stand, Sterner than Steel, To the Eyrie, Proud Hunters, Valour of the North, Swift and Strong)~~
 - [x] **P-spirit-allies-a-k** ~~Spirit allies A-K, first part (Bofur, Curious Brandybuck, Elven Jeweler, Emery, Háma, Knight of Belfalas)~~
-- [ ] **P-spirit-allies-a-k-2** Spirit allies A-K, second part · 16
+- [x] **P-spirit-allies-a-k-2** ~~Spirit allies A-K, second part (Blue Mountain Trader, Derufin, Dunedain Pathfinder, Erebor Toymaker, Galadhrim Weaver, Imladris Stargazer, Jubayr)~~
+- [ ] **P-spirit-allies-a-k-3** Spirit allies A-K, third part (Glorfindel, Greyflood Wanderer: how they are played) · 3
 - [ ] **P-spirit-allies-l-z** Spirit allies L-Z · 14
 - [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 11
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 18
@@ -211,7 +212,7 @@ In the order the game lists them, with their enemies, locations and treacheries 
 - [ ] **Q-the_city_of_corsairs** The City of Corsairs (The Grey Havens & Dream-chaser) · 57
 - [ ] **Q-escape_from_umbar** Escape from Umbar (The Sands of Harad & The Haradrim) · 22
 - [ ] **Q-desert_crossing** Desert Crossing (The Sands of Harad & The Haradrim) · 31
-- [ ] **Q-the_long_arm_of_mordor** The Long Arm of Mordor (The Sands of Harad & The Haradrim) · 29
+- [ ] **Q-the_long_arm_of_mordor** The Long Arm of Mordor (The Sands of Harad & The Haradrim) · 28
 - [ ] **Q-the_mumakil** The Mûmakil (The Sands of Harad & The Haradrim) · 18
 - [ ] **Q-race_across_harad** Race Across Harad (The Sands of Harad & The Haradrim) · 35
 - [ ] **Q-beneath_the_sands** Beneath the Sands (The Sands of Harad & The Haradrim) · 16

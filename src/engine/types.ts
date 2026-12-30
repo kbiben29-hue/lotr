@@ -136,6 +136,8 @@ export interface Player {
 	engagedRound?: number
 	/** O Lórien!: the next Silvan ally played in this phase (`round:phase`) costs `n` less. */
 	cheaper?: { at: string; n: number }
+	/** Erebor Toymaker: the next attachment this phase is cheaper. */
+	tinker?: { at: string; n: number }
 	/** Heir of Valandil. */
 	heir?: { at: string; n: number }
 	/** Soldier of Dol Amroth. */

@@ -4372,7 +4372,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
 				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
-				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
+				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'jubayr' && !facedownShadows(g, job.attack).length) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
 				if (ev.k === 'justRevealed') job.wizard = ev.id
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
@@ -5834,6 +5834,8 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	const full = Math.max(0, c + R.costChange(g, p, id) - cheaperOn(g, p, id, target))
 	const less = g.players[p].cheaper
 	let k = less && less.at === phaseKey(g) && silvanAlly(id) ? Math.min(full, Math.max(1, full - less.n)) : full
+	const tinker = g.players[p].tinker
+	if (tinker && tinker.at === phaseKey(g) && card(id).type === 'Attachment') k = Math.max(0, k - tinker.n)
 	const heir = g.players[p].heir
 	if (heir && heir.at === phaseKey(g) && dunedainAlly(id)) k = Math.max(0, k - heir.n)
 	const walls = g.players[p].walls
@@ -6423,12 +6425,110 @@ const spillTargets = (g: Game, p: number) => engaged(g, p).filter((i) => !card(i
 /** Could this ally come into play now? */
 const canEnter = (g: Game, p: number, id: string) => card(id).type === 'Ally' && !allyFull(g, p) && !R.barred(g, 'enterAlly', p) && !(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).name === card(id).name))
 /** Riders of Rohan. */
+/** Enemies with a shadow card still facedown: not those that have already made their attack this phase. */
+function facedownShadows(g: Game, attacking?: number) {
+	const k = active(g).length
+	const turn = (p: number) => (p - g.first + g.players.length) % g.players.length
+	return Object.values(g.inst)
+		.filter((i) => i.shadows.length && isEnemy(g, i.uid) && !card(i.id).unique)
+		.filter((i) => {
+			const c = g.combat
+			if (i.uid === attacking || !c || c.stage !== 'enemy' || i.ctl == null || k < 1) return true
+			return i.ctl === c.player ? c.enemies.includes(i.uid) : turn(i.ctl) > turn(c.player)
+		})
+		.map((i) => i.uid)
+}
 function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
 	const self = job.src != null && g.inst[job.src] ? job.src : null
 	const a = (job.asked ??= {})
 	switch (what) {
+		case 'gaze': {
+			const who = job.who ?? p
+			const deck = g.players[who].deck
+			const n = Math.min(5, deck.length)
+			for (a.pos ??= 0; n - Number(a.pos) > 1; a.pos = Number(a.pos) + 1) {
+				const at = Number(a.pos)
+				if (!job.picks[`${key}:back${at}`]) {
+					g.queue.push({ kind: 'search', player: who, title: job.title, cards: deck.slice(at, n), from: 'deck', pick: 1, to: 'name', key: `${key}:back${at}`, rest: 'keep', must: at ? 'put back next' : 'put back on top' })
+					return 'wait'
+				}
+				const [id] = deck.splice(at + g.picked![0], 1)
+				deck.splice(at, 0, id)
+			}
+			return 'ok'
+		}
+		case 'weave': {
+			const id = P.discard.pop()
+			if (!id) return 'ok'
+			P.deck = shuffle([...P.deck, id], g.rng)
+			log(g, `${pname(g, p)} shuffles ${card(id).name} from the discard pile into the deck.`)
+			return 'ok'
+		}
+		case 'trade': {
+			const i = self == null ? undefined : g.inst[self]
+			if (!i) return 'ok'
+			if (a.to == null) {
+				const ps = active(g).filter((q) => q !== p)
+				if (!ps.length) return 'ok'
+				if (!job.picks[`${key}:who`] && ps.length > 1) {
+					g.queue.push({ kind: 'choosePlayer', title: job.title, text: `Who takes control of ${nameOf(g, i.uid)}?`, options: ps, player: p, key: `${key}:who` })
+					return 'wait'
+				}
+				a.to = i.ctl = job.picks[`${key}:who`]?.[0] ?? ps[0]
+				log(g, `${pname(g, i.ctl)} takes control of ${nameOf(g, i.uid)}.`)
+			}
+			const to = Number(a.to)
+			const from = chooseCards(g, job, `${key}:from`, [...heroes(g, to).filter((h) => h.res > 0).map((h) => h.uid), i.uid], 1, to, `${job.title}: tap your hero who gives 1 resource, or ${nameOf(g, i.uid)} to discard it.`)
+			if (!from) return 'wait'
+			if (from[0] === i.uid) {
+				job.steps.splice(job.i + 1, 0, { s: 'discard', to: { r: 'self' } })
+				return 'ok'
+			}
+			const got = chooseCards(g, job, `${key}:get`, heroes(g, p).map((h) => h.uid), 1, to, `${job.title}: tap the hero who gets the resource.`)
+			if (!got) return 'wait'
+			if (got[0] == null) return 'ok'
+			g.inst[from[0]].res--
+			g.inst[got[0]].res++
+			log(g, `1 resource moves from ${nameOf(g, from[0])} to ${nameOf(g, got[0])}.`)
+			return 'ok'
+		}
+		case 'path': {
+			const can = g.encounter.slice(0, 5).filter((id) => card(id).type === 'Location' && !card(id).unique)
+			if (can.length && !job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'encounter', pick: 1, to: 'name', key, rest: 'keep', must: 'add to the staging area' })
+				return 'wait'
+			}
+			const id = can.length ? can[g.picked?.[0] ?? 0] : undefined
+			if (id) g.encounter.splice(g.encounter.indexOf(id), 1)
+			g.encounter = shuffle(g.encounter, g.rng)
+			if (id) comeIn(g, id, 'staging', p)
+			else job.steps.splice(job.i + 1, 0, { s: 'discard', to: { r: 'self' } })
+			return 'ok'
+		}
+		case 'tinker':
+			P.tinker = { at: phaseKey(g), n: (P.tinker?.at === phaseKey(g) ? P.tinker.n : 0) + 2 }
+			log(g, `The next attachment ${P.name} plays this phase costs ${P.tinker.n} less.`)
+			return 'ok'
+		case 'jubayr': {
+			const got = chooseCards(g, job, `${key}:foe`, facedownShadows(g, job.attack), 1, p, `${job.title}: tap an enemy to discard 1 of its facedown shadow cards.`)
+			if (!got) return 'wait'
+			const u = got[0]
+			const id = u == null ? undefined : g.inst[u].shadows.pop()
+			if (!id) return 'ok'
+			g.encDiscard.push(id)
+			// the attack being defended has its shadow effects lined up already
+			const at = u === job.attack ? g.jobs.findIndex((j) => j.fx === 'shadow' && j.attack === u && j.srcId === id) : -1
+			if (at >= 0) g.jobs.splice(at, 1)
+			log(g, `A shadow card is discarded from ${nameOf(g, u)}: ${card(id).name}.`)
+			return 'ok'
+		}
+		case 'derufin': {
+			const x = job.gone?.id ? Number(card(job.gone.id).threat) || 0 : 0
+			if (x) job.steps.splice(job.i + 1, 0, { s: 'threat', who: 'that', n: -x })
+			return 'ok'
+		}
 		case 'wiglafPay': {
 			const can = self == null ? [] : attachments(g, self).filter((x) => !x.exhausted).map((x) => x.uid)
 			const got = chooseCards(g, job, `${key}:pay`, can, 1, p, `${job.title}: tap the attachment to exhaust.`)
@@ -7053,6 +7153,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	P.hand.splice(it.hand, 1)
 	P.played = [...(P.played ?? []), id]
 	if (silvanAlly(id)) delete P.cheaper
+	if (c.type === 'Attachment') delete P.tinker
 	if (dunedainAlly(id)) delete P.heir
 	if (c.type === 'Ally') delete P.storm
 	grimaPaid(g, it.player, id)
@@ -7158,7 +7259,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 		if (!g.players[by].hand.length && !i.res) return 'You need a card in hand or a resource on this hero.'
 	}
 	if (/^choose an Eagle ally\./i.test(a.body) && !eagles(g).length) return 'No Eagle ally in play.'
-	if (/^Give control of .+ to another player/i.test(a.body) && active(g).length < 2) return 'There is no other player.'
+	if (/(?:^Give control of .+ to another player|^Choose another player\. That player gains control)/i.test(a.body) && active(g).length < 2) return 'There is no other player.'
 	if (!costSteps(g, a.cost, uid, by, nameOf(g, uid)).ok) return `You can’t pay for that now: ${a.cost}.`
 	return null
 }

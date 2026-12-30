@@ -458,7 +458,9 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 			if (sp === 'Spirit' && t === 'Ally' && s === 'A-K') {
 				const first = /^(Bofur|Curious Brandybuck|Elven Jeweler|Emery|Háma|Knight of Belfalas)$/
 				add('P-spirit-allies-a-k', 'P', 'Spirit allies A-K, first part (Bofur, Curious Brandybuck, Elven Jeweler, Emery, Háma, Knight of Belfalas)', player.filter((c) => c.sphere === sp && c.type === t && first.test(c.name)))
-				add('P-spirit-allies-a-k-2', 'P', 'Spirit allies A-K, second part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !first.test(c.name)))
+				const third = /^(Glorfindel|Greyflood Wanderer)$/
+				add('P-spirit-allies-a-k-2', 'P', 'Spirit allies A-K, second part (Blue Mountain Trader, Derufin, Dunedain Pathfinder, Erebor Toymaker, Galadhrim Weaver, Imladris Stargazer, Jubayr)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !first.test(c.name) && !third.test(c.name)))
+				add('P-spirit-allies-a-k-3', 'P', 'Spirit allies A-K, third part (Glorfindel, Greyflood Wanderer: how they are played)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && third.test(c.name)))
 				continue
 			}
 			add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))

@@ -117,6 +117,8 @@ export interface Trig {
 	doomed?: boolean
 	/** The destroyed enemy was engaged with another player. */
 	away?: boolean
+	/** Derufin: only an enemy that was engaged with someone. */
+	engaged?: boolean
 	/** The attachment's character had this trait and no other attachment. */
 	bare?: string
 	/** Only during this phase. */
@@ -203,6 +205,7 @@ const T: [RegExp, Make][] = [
 	[/^you attack and (?:destroy|defeat) (.+)$/, (m) => [{ k: 'destroyed', by: W('a character you control'), who: W(m[1]) }]],
 	[/^(.+?) attacks and (?:destroys|defeats) an enemy engaged with another player$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W('an enemy'), away: true }]],
 	[/^(.+?) attacks? (?:and|or) (?:destroys?|defeats?) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],
+	[/^(.+?) participates in an attack which destroys an enemy engaged with a player$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W('an enemy'), engaged: true }]],
 	[/^(.+?) participates in an attack that (?:destroys|defeats) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],
 	[/^(.+?) destroys (.+)$/, (m) => (/^(you|a player)$/.test(m[1]) ? [{ k: 'destroyed', who: W(m[2]) }] : [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }])],
 	[/^(?:defeating|destroying|you destroy|you defeat) (.+)$/, (m) => [{ k: 'destroyed', who: W(m[1]) }]],
@@ -445,7 +448,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 			return (!x.doomed || /\bDoomed \d/i.test(`${card(ev.id).kw ?? ''} ${card(ev.id).text ?? ''}`)) && (!x.bare || !!ev.bare?.some((t) => t.toLowerCase() === x.bare!.toLowerCase()))
 		case 'destroyed':
 			if (x.hp && L.hp(ev.uid) < x.hp) return false
-			return !x.away || (ev.foeOf !== undefined && ev.foeOf !== you)
+			return (!x.engaged || ev.foeOf !== undefined) && (!x.away || (ev.foeOf !== undefined && ev.foeOf !== you))
 		case 'threatUp':
 			return !x.doomed || !!ev.doomed
 		case 'canceled':

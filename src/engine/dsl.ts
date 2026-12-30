@@ -454,7 +454,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' }
+	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -930,6 +930,14 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	// Spirit allies A-K, second part (allyStep() in engine.ts)
+	[/^choose a player\. That player looks at the top 5 cards of his deck and then returns them to the top of his deck in any order\.?$/i, () => [{ s: 'pickPlayer', who: 'choose' }, { s: 'ally', do: 'gaze' }]],
+	[/^shuffle the top card of your discard pile into your deck\.?$/i, () => [{ s: 'ally', do: 'weave' }]],
+	[/^Choose another player\. That player gains control of Blue Mountain Trader\. Then, (?:that|the) player moves 1 resource .+? or Blue Mountain Trader is discarded\.?(?: \(Limit once per round\.\))?$/i, () => [{ s: 'ally', do: 'trade' }]],
+	[/^search the top 5 cards of the encounter deck for a non-unique location and add it to the staging area\. If no location enters play by this effect, discard .+?\. Shuffle the encounter deck\.?$/i, () => [{ s: 'ally', do: 'path' }]],
+	[/^reduce the cost of the next attachment played this phase by 2\.?$/i, () => [{ s: 'ally', do: 'tinker' }]],
+	[/^discard 1 facedown shadow card from a non-unique enemy\.?(?: \(Limit once per phase\.\))?$/i, () => [{ s: 'ally', do: 'jubayr' }]],
+	[/^Reduce the engaged player['’]s threat by X, where X is the destroyed enemy['’]s printed \[threat\]\.?$/i, () => [{ s: 'ally', do: 'derufin' }]],
 	[/^choose a location in the staging area\. Until the end of the phase, that location gets -X \[threat\], where X is .+?'s \[willpower\]\. If this effect reduces the location's \[threat\] to 0, place 1 progress on it\./i, () => [{ s: 'hero', do: 'nurn' }]],
 	[/^choose an enemy in the staging area\. Until the end of the phase, that enemy gets -X \[threat\], where X is .+?'s \[attack\]\. If this effect reduces the enemy's \[threat\] to 0, deal 1 damage to it\./i, () => [{ s: 'hero', do: 'nurn', stat: 'atk' }]],
 	// Tactics events L-Z
