@@ -65,6 +65,8 @@ export interface Inst {
 	paidBy?: number
 	/** Man the Walls: cannot quest in this round. */
 	walled?: number
+	/** Rounds in which this enemy skips a player's engagement checks, by player (Rohirrim Scout). */
+	unchecked?: Record<number, number>
 	/** Resource icons gained until the end of the phase (Narvi's Belt). */
 	icons?: string[]
 	/** Keywords gained ("Sentinel", "Ranged", "Surge"…), for the phase. */

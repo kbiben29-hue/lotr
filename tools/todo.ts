@@ -465,6 +465,12 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				add('P-spirit-allies-a-k-3', 'P', 'Spirit allies A-K, third part (Glorfindel, Greyflood Wanderer: how they are played)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && third.test(c.name)))
 				continue
 			}
+			if (sp === 'Spirit' && t === 'Ally' && s === 'L-Z') {
+				const later = /^(Long Lake Fisherman|Wild Stallion|Prince Imrahil|Linhir Sea-captain|Minas Tirith Lampwright)$/
+				add('P-spirit-allies-l-z', 'P', 'Spirit allies L-Z, first part (Lindir, Pelargir Shipwright, Rider of Rohan, Rider of the Mark, Rohirrim Scout, Sam Gamgee, Woodland Courier)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
+				add('P-spirit-allies-l-z-2', 'P', 'Spirit allies L-Z, second part (Long Lake Fisherman, Minas Tirith Lampwright, Wild Stallion, Prince Imrahil, Linhir Sea-captain)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
+				continue
+			}
 			add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))
 		}
 add('P-rest', 'P', 'Baggins, Fellowship, player side quests and the rest', player)

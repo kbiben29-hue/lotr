@@ -3915,6 +3915,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			}
 			i.ctl = job.who = job.picks[key]?.[0] ?? ps[0]
 			log(g, `${pname(g, i.ctl)} takes control of ${nameOf(g, i.uid)}.`)
+			fire(g, { k: 'control', uid: i.uid })
 			return 'ok'
 		}
 		case 'truce': {
@@ -4553,7 +4554,7 @@ function arrived(g: Game, uid: number) {
 	// Ambush: an engagement check against this enemy right away
 	if (isEnemy(g, uid) && hasKw(g, uid, 'Ambush'))
 		for (const q of turnOrder(g))
-			if (g.inst[uid].zone === 'staging' && stat(g, uid, 'eng') <= g.players[q].threat && typeof sideDef(g, uid).eng !== 'undefined' && !R.forbidden(g, 'check', uid)) {
+			if (g.inst[uid].zone === 'staging' && stat(g, uid, 'eng') <= g.players[q].threat && typeof sideDef(g, uid).eng !== 'undefined' && !R.forbidden(g, 'check', uid) && g.inst[uid].unchecked?.[q] !== g.round) {
 				log(g, `${nameOf(g, uid)}: ambush!`)
 				engage(g, uid, q)
 			}
@@ -5401,7 +5402,7 @@ function sysJob(g: Game, k: SysJob) {
 				for (const q of turnOrder(g)) {
 					const en = staging(g)
 						.filter((i) => isEnemyType(typeOf(g, i.uid)) && stat(g, i.uid, 'threat') >= 0)
-						.filter((i) => ['number', 'string'].includes(typeof sideDef(g, i.uid).eng) && sideDef(g, i.uid).eng !== '-' && stat(g, i.uid, 'eng') <= g.players[q].threat && canEngage(g, i.uid) && !R.forbidden(g, 'check', i.uid))
+						.filter((i) => ['number', 'string'].includes(typeof sideDef(g, i.uid).eng) && sideDef(g, i.uid).eng !== '-' && stat(g, i.uid, 'eng') <= g.players[q].threat && canEngage(g, i.uid) && i.unchecked?.[q] !== g.round && !R.forbidden(g, 'check', i.uid))
 						.sort((a, b) => stat(g, b.uid, 'eng') - stat(g, a.uid, 'eng'))
 					if (en.length) {
 						engage(g, en[0].uid, q)
@@ -6468,6 +6469,13 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 	const self = job.src != null && g.inst[job.src] ? job.src : null
 	const a = (job.asked ??= {})
 	switch (what) {
+		case 'lindir':
+			if (P.hand.length < 3) draw(g, p, 3 - P.hand.length)
+			return 'ok'
+		case 'scout':
+			// this enemy skips only this player's engagement checks
+			for (const u of job.that) if (g.inst[u]) (g.inst[u].unchecked ??= {})[p] = g.round
+			return 'ok'
 		case 'gaze': {
 			const who = job.who ?? p
 			const deck = g.players[who].deck

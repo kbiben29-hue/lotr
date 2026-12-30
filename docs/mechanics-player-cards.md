@@ -80,3 +80,8 @@
 - Third part (`P-spirit-allies-a-k-3`): Glorfindel (play from discard) and Greyflood Wanderer (doomed 2 as it is played) need changes to `play()` and the UI.
 
 - **Played from the discard pile** (Glorfindel): `pileCards()` / `handCard()` in engine.ts. Hand index `TOP - 1 - place in discard`; shown beside the hand like Gandalf’s top card. Only the exact sentence “X can be played from your discard pile.” (not the once-per-round or “only” wordings).
+
+## Spirit allies L-Z, first part (`spirit-allies-lz.test.ts`)
+
+- Lindir and Rohirrim Scout are `ally` steps. The Scout marks the enemy in `Inst.unchecked[player] = round`: only that player's engagement checks skip it.
+- Rider of the Mark: trigger event `control`, fired by `giveSelf`.

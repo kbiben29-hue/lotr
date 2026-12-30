@@ -454,7 +454,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -930,6 +930,10 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	// Spirit allies L-Z, first part
+	[/^if you have less than 3 cards in your hand, draw until you have 3 cards in your hand\.?$/i, () => [{ s: 'ally', do: 'lindir' }]],
+	[/^place 1 progress on a location \(2 progress instead if that location has the Forest trait\.?\)?\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'location' }, n: 1 } }, { s: 'when', cond: [{ x: { c: 'fighter', who: 'that', f: { type: 'card', trait: 'Forest' } } }], then: [{ s: 'progress', to: { r: 'that' }, n: 2 }], else: [{ s: 'progress', to: { r: 'that' }, n: 1 }] }]],
+	[/^that player may spend 1 \[spirit\] resource to ready Sam Gamgee\. He gets \+1 \[willpower\],? \+1 \[attack\],? and \+1 \[defense\] until the end of the round\.?(?: \(Limit once per round\.\))?$/i, () => [{ s: 'perPlayer', who: 'that', steps: [{ s: 'buy', cost: [{ s: 'pay', n: 1, sphere: 'Spirit' }], text: 'spend 1 [spirit] resource to ready this', then: [{ s: 'ready', to: { r: 'self' } }, ...(['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))] }] }]],
 	// Spirit allies A-K, second part (allyStep() in engine.ts)
 	[/^choose a player\. That player looks at the top 5 cards of his deck and then returns them to the top of his deck in any order\.?$/i, () => [{ s: 'pickPlayer', who: 'choose' }, { s: 'ally', do: 'gaze' }]],
 	[/^shuffle the top card of your discard pile into your deck\.?$/i, () => [{ s: 'ally', do: 'weave' }]],
@@ -1221,6 +1225,8 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 /** Sentences of the Hobbit heroes that are more than one step. */
 const HOBBITS: [RegExp, () => Step[]][] = [
 	[/^until the end of the round, that enemy does not make engagement checks\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'check' }], until: 'round' }]],
+	[/^That enemy does not make engagement checks against you this round\.?$/i, () => [{ s: 'ally', do: 'scout' }]],
+	[/^discard a shadow card dealt to an enemy you are engaged with\.?$/i, () => [{ s: 'dropShadow' }]],
 	// Sam Gamgee
 	[/^he gets \+1 \[willpower\] \+1 \[attack\] and \+1 \[defense\] until the end of the round\.?$/i, () => (['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))],
 	[/^search the top 5 cards of your deck for an ally that shares a Trait with .+ and put it into play\.?$/i, () => [{ s: 'hero', do: 'sam' }]],

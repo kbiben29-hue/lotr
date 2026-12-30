@@ -30,7 +30,7 @@ export type Ev =
 	| { k: 'stageDone'; uid: number }
 	| { k: 'stageNew'; uid: number; n: number }
 	| { k: 'timeTick' | 'timeUp'; uid: number }
-	| { k: 'enter' | 'staged'; uid: number }
+	| { k: 'enter' | 'staged' | 'control'; uid: number }
 	/** `to`: where it goes (not set when a card only turns over). */
 	| { k: 'leaves'; uid: number; to?: string; effect?: boolean; had?: { id: string; owner: number }[] }
 	/** `bare`: the traits of the character an attachment was played on, if it had none before. */
@@ -276,6 +276,7 @@ const T: [RegExp, Make][] = [
 	[/^you play an attachment on an? (\w+) character without an attachment$/, (m) => [{ k: 'played', p: 'you', who: 'any', bare: m[1] }]],
 	[new RegExp(`^${PLAYER} plays? (.+?)(?: from (?:you|your|his|their|the) hand)?(?: during the planning phase)?$`), (m) => [{ k: 'played', p: playerOf(m[1]), who: W(m[2]) }]],
 	[/^(.+?) is played$/, (m) => [{ k: 'played', who: W(m[1]) }]],
+	[/^(.+?) changes control$/, (m) => [{ k: 'control', who: W(m[1]) }]],
 	[/^(.+?) enters or leaves play$/, (m) => [{ k: 'enter', who: W(m[1]) }, { k: 'leaves', who: W(m[1]) }]],
 	[/^(.+?) enters (?:play|your play area)(?: under your control)?$/, (m) => [{ k: 'enter', who: W(m[1]) }]],
 	[/^(.+?) (?:enters|is added to|is revealed and added to) the staging area$/, (m) => [{ k: 'staged', who: W(m[1]) }]],

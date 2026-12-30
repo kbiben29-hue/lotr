@@ -236,6 +236,8 @@ export function count(s0: string): Count | null {
 	if (resOn && isCardName(resOn[1])) return { o: 'resOn', name: resOn[1] }
 	const below = /^facedown cards? under (?:(it|~)|(The .+))$/i.exec(s)
 	if (below && (below[1] || isCardName(below[2]))) return { o: 'under', ...(below[2] ? { name: below[2] } : {}) }
+	const printedIcon = /^hero you control with a printed \[(\w+)\] (?:hero )?resource icon$/i.exec(s)
+	if (printedIcon) return count(`[${printedIcon[1]}] hero you control`)
 	if (/^cards? in your hand$/i.test(s)) return { o: 'hand' }
 	if (/^poison(?: tokens?)? (?:it has|on (?:it|~|him|her))$/i.test(s)) return { o: 'poison' }
 	if (/^poison(?: tokens?)? in play$/i.test(s)) return { o: 'poisonAll' }
@@ -389,6 +391,7 @@ export function condition(s0: string): C[] | null {
 	let m: RegExpExecArray | null
 	if ((m = /^at least (\d+) (enemy|enemies|locations?) (?:is|are) in the staging area$/i.exec(s0.trim()))) return [{ x: { c: 'count', of: { o: 'cards', f: { type: /^enem/i.test(m[2]) ? 'enemy' : 'location', zone: 'staging' } }, op: '>=', n: Number(m[1]) } }]
 	if (/^(?:(?:~|he|it|she) is )?free of encounters$/i.test(s)) return [{ x: { c: 'free' } }]
+	if (/^a side quest is in the victory display$/i.test(s)) return [{ x: { c: 'zone', t: { type: 'side quest' }, z: 'victory' } }]
 	if ((m = /^there is no active location$/i.exec(s))) return [{ x: { c: 'noActive' } }]
 	if ((m = /^your threat is (?:less than (\d+)|(\d+) or (less|lower|higher|greater|more))$/i.exec(s))) return [{ x: { c: 'threat', who: 'you', op: m[1] || /less|lower/.test(m[3]) ? '<=' : '>=', n: m[1] ? Number(m[1]) - 1 : Number(m[2]) } }]
 	if ((m = /^the pursuit value is (\d+) or (?:higher|greater|more)$/i.exec(s))) return [{ x: { c: 'count', of: { o: 'pursuit' }, op: '>=', n: Number(m[1]) } }]
@@ -569,7 +572,7 @@ export function acts(s0: string, verb: string): Eff[] | null {
 	const out: Eff[] = []
 	if (/^do/.test(verb)) {
 		if (/^ready during the refresh phase$/i.test(s)) return [{ e: 'no', act: 'refresh' }]
-		const m = /^exhaust to (.+)$/i.exec(s)
+		const m = /^exh?aust to (.+)$/i.exec(s) // ("exaust": Rider of Rohan's printing)
 		if (!m) return null
 		for (const p of m[1].split(/, or |, | or /)) {
 			const a = /^(?:commit to (?:a|the) )?quest$/i.test(p) ? 'tireQuest' : /^defend$/i.test(p) ? 'tireDefend' : /^attack$/i.test(p) ? 'tireAttack' : null
