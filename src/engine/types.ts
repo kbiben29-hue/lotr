@@ -18,6 +18,8 @@ export interface Mod {
 
 /** A card in play. */
 export interface Inst {
+	/** Hour of Wrath: the phase in which it doesn't exhaust to attack or defend. */
+	tireless?: string
 	/** The round it came into play (allies: Galadriel). */
 	came?: number
 	/** Wingfoot: the card type named, and in which round. */
@@ -228,7 +230,7 @@ export interface Job {
 }
 export type SysJob =
 	| { k: 'reveal'; player: number; /** …and it engages that player. */ engage?: boolean }
-	| { k: 'questResolve'; done?: boolean }
+	| { k: 'questResolve'; done?: boolean; offered?: boolean }
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
 	/** Threat for questing unsuccessfully, after the responses to it. */
@@ -247,7 +249,7 @@ export type SysJob =
 	| { k: 'phase'; to: Phase; done?: boolean }
 	/** What a phase does, after its "at the beginning of" effects. */
 	| { k: 'body'; phase: Phase }
-	| { k: 'askCommit' }
+	| { k: 'askCommit'; offered?: boolean }
 	| { k: 'askDefend'; enemy: number; player: number; /** Hold the Line: up to 3 defenders. */ hold?: boolean; /** Anchor Watch: these are the defenders. */ chosen?: number[] }
 	| { k: 'playerHit'; enemy: number; player: number; attackers: number[]; bonus?: number; defLess?: number }
 	| { k: 'stageDone' }
@@ -268,7 +270,7 @@ export type Prompt =
 	| { kind: 'optEngage'; player: number; options: number[] }
 	| { kind: 'defend'; player: number; enemy: number; options: number[]; /** Any number of your own characters (Stand Together). */ many?: boolean; /** No more than this many (Hold the Line). */ max?: number; /** All of the options defend (Anchor Watch). */ all?: boolean }
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[]; /** The attack was defended by all of these: one of them takes the damage. */ among?: boolean }
-	| { kind: 'attack'; player: number; options: number[] }
+	| { kind: 'attack'; player: number; options: number[]; /** Charge into Battle: against the staging area, and no further attacks. */ charge?: boolean }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[]; /** These have to be assigned all they can take before the others get any (Plain of Isengard). */ first?: number[] }
 	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** Instructions, when the usual ones don't fit. */ note?: string; /** What the card is for; one has to be picked. */ must?: string; /** Put into play exhausted. */ exhausted?: boolean; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
 	/** Play one of these events from your hand now? */

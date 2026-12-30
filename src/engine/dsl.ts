@@ -171,7 +171,7 @@ export type Step =
 	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' }
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
 	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
-	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' }
+	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' }
 	| { s: 'gear'; do: 'hook' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
@@ -412,8 +412,8 @@ export type Step =
 	/** That player may declare any number of defenders against each attack this phase. */
 	| { s: 'together' }
 	/** Exhaust a character of yours: it attacks an enemy it can reach, right now. */
-	/** `self`: the card itself attacks (Haldir); `that`: the character just exhausted (Hands Upon the Bow); `where`: only enemies not engaged with you / in the staging area. */
-	| { s: 'quickStrike'; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number; /** Against the enemy of the attack that set it off. */ back?: boolean; defLess?: number; /** The attached hero, against "that enemy". */ rider?: boolean; /** Great Yew Bow: the attached hero, against an enemy in the staging area. */ bow?: boolean }
+	/** `hero`: only a hero (Battle-Fury). `self`: the card itself attacks (Haldir); `that`: the character just exhausted (Hands Upon the Bow); `where`: only enemies not engaged with you / in the staging area. */
+	| { s: 'quickStrike'; hero?: boolean; self?: boolean; that?: boolean; where?: 'away' | 'staging'; bonus?: number; /** Against the enemy of the attack that set it off. */ back?: boolean; defLess?: number; /** The attached hero, against "that enemy". */ rider?: boolean; /** Great Yew Bow: the attached hero, against an enemy in the staging area. */ bow?: boolean }
 	/** Ready a character of the player the trigger was about. */
 	| { s: 'readyOf' }
 	/** Return the attachments of the character that left to their owners' hands. */
@@ -978,6 +978,11 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^search the top 5 cards of your deck for an Eagle or Istari ally and put it into play\. Shuffle your deck\. At the end of the round, if that ally is still in play, return it to your hand\.?$/i, () => [{ s: 'searchDeck', top: 5, n: 1, what: 'Eagle or Istari ally', to: 'play', who: 'you' }, { s: 'tev', do: 'debt' }]],
 	[/^shuffle a set-aside Eagle of the North into the encounter deck\. Then, remove Flight of the Eagles from the game\.?$/i, () => [{ s: 'tev', do: 'flight' }]],
 	[/^choose a player\. Each enemy engaged with that player gets -1 \[defense\] until the end of the phase\. Then, the players as a group may spend 2 \[lore\] resources to have the chosen player draw 1 card each time he attacks and destroys an enemy this phase\.?$/i, () => [{ s: 'tev', do: 'knife' }]],
+	[/^You may declare and resolve an attack against each non-unique enemy in the staging area? as if it were engaged with you\.?$/i, () => [{ s: 'tev', do: 'charge' }]],
+	[/^Exhaust a hero you control to immediately declare it as an attacker \(and resolve its attack\) against any eligible enemy target\. Then, the players as a group may spend 1 \[spirit\] resource to commit that hero to the quest\.?$/i, () => [{ s: 'quickStrike', hero: true }, { s: 'tev', do: 'fury' }]],
+	[/^shuffle the encounter discard pile into the encounter deck and discard cards from the top until an enemy is discarded\. Add that enemy to the staging area to discard a non-unique location with \[threat\] equal to or less tha[tn] that enemy['\u2019]s \[threat\]\.?$/i, () => [{ s: 'tev', do: 'bilbo' }]],
+	[/^Choose a hero\. Until the end of the phase, the chosen hero does not exhaust to attack or defend\.?$/i, () => [{ s: 'tev', do: 'wrath' }]],
+	[/^Choose a player\. Until the end of the phase, each of that player['\u2019]s heroes do not exhaust to attack or defend\.?$/i, () => [{ s: 'tev', do: 'wrathAll' }]],
 	// Tactics attachments L-Z
 	[/^deal 1 damage to another enemy that shares a Trait with the enemy just destroyed\.?$/i, () => [{ s: 'gear', do: 'prowess' }]],
 	[/^choose another hero\. Until the end of the phase, attached hero takes all damage assigned to the chosen hero\.?$/i, () => [{ s: 'gear', do: 'mock' }]],

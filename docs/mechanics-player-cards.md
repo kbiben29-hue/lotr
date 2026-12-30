@@ -59,3 +59,9 @@
 - Tactics attachments L-Z (`tactics-attachments-lz.test.ts`): `gear` steps (`mocked` for Song of Mocking, read in `dealDamage()`), Raiment of War takes two Restricted slots (`slots()`), Outmatched’s defender comes on the after-`attacks` event.
 - Card choices that need a meaning (`choose` prompt with `notes`, intent `at`): Support of the Eagles shows each Eagle twice ([attack] / [defense]).
 - Tactics events A-K, first part (`tactics-events-ak.test.ts`): `tev` steps (`tactics()`); Close Call is Doomed X, so X is what you tap. Second part is `P-tactics-events-a-k-2`.
+
+## Tactics events (timing and "as if engaged")
+
+- Battle-Fury and Charge into Battle are offered (`stagingOffers`) before committing / after staging, since the quest phase does not otherwise pause there.
+- Charge into Battle marks the non-unique staging enemies engaged while its `attack` prompts (`charge`) are open, then returns them.
+- Hour of Wrath sets `tireless` on heroes; a Valour player always gets the Valour Action (it covers the single-hero choice).

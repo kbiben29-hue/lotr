@@ -195,6 +195,7 @@ const T: [RegExp, Make][] = [
 	[/^(?:any number of time counters are|a time counter is) removed from the current quest$/, () => [{ k: 'timeTick', quest: true }]],
 	[/^(?:any number of time counters are|a time counter is) removed from (.+)$/, (m) => [{ k: 'timeTick', who: W(m[1]) }]],
 	// combat
+	[/^you attack and (?:destroy|defeat) (.+)$/, (m) => [{ k: 'destroyed', by: W('a character you control'), who: W(m[1]) }]],
 	[/^(.+?) attacks and (?:destroys|defeats) an enemy engaged with another player$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W('an enemy'), away: true }]],
 	[/^(.+?) attacks? (?:and|or) (?:destroys?|defeats?) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],
 	[/^(.+?) participates in an attack that (?:destroys|defeats) (.+)$/, (m) => [{ k: 'destroyed', by: W(m[1]), who: W(m[2]) }]],

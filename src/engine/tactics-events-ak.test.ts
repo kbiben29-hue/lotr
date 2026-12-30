@@ -1,5 +1,5 @@
 // Close Call, Gondorian Discipline, Hail of Stones, Heavy Stroke, Goblin-cleaver, The Eagles Are Coming!,
-// Flight of the Eagles, Gwaihir's Debt, Knife-work.
+// Flight of the Eagles, Gwaihir's Debt, Knife-work, Battle-Fury, Charge into Battle, Hour of Wrath, Bilbo's Plan.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, starterDeck } from '../data/data'
@@ -162,4 +162,98 @@ test('Knife-work lowers defense, costs 2 Lore resources and draws on a kill', ()
 	g = tryApply(g, { t: 'attack', enemy: foe, attackers: [h] }).g
 	while (g.queue[0]?.kind === 'ask') g = tryApply(g, { t: 'answer', yes: false }).g
 	assert.equal(g.players[0].hand.length, hand + 1)
+})
+
+const loose = (g: Game, name: string, type: string, more: Partial<Inst> = {}) => put(g, find(name, type), 'staging', { ctl: null as never, ...more })
+const names = (g: Game) => g.queue.map((q) => q.kind)
+
+test('Battle-Fury: only before staging; a hero attacks, then 1 Spirit commits them', () => {
+	let g = start()
+	const h = hero(g)
+	const spirit = put(g, find('Éowyn', 'Hero', 'Spirit'), 'play', { res: 1 })
+	const foe = troll(g)
+	g.players[0].hand = [event('Battle-Fury')]
+	g.phase = 'staging'
+	assert.ok(cantPlay(g, 0, 0))
+	g.phase = 'quest'
+	g.jobs = [{ title: '', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'askCommit' } }]
+	runJobs(g)
+	assert.equal(g.queue[0]?.kind, 'offer')
+	g = tryApply(g, { t: 'offer', id: event('Battle-Fury') }).g
+	for (let k = 0; k < 6 && g.queue[0]?.kind === 'choose'; k++) g = pick(g, [top(g).options.includes(h) ? h : top(g).options.includes(foe) ? foe : top(g).options[0]])
+	assert.ok(g.inst[h].exhausted && g.inst[h].committed)
+	assert.equal(g.inst[spirit].res, 0)
+	assert.deepEqual(names(g), ['commit'])
+})
+
+test('Charge into Battle: attacks each non-unique enemy in the staging area, which then stays there', () => {
+	let g = start()
+	const a = hero(g)
+	const b = hero(g, 'Gimli')
+	const one = troll(g, 'staging')
+	const two = troll(g, 'staging')
+	g.phase = 'staging'
+	g = play(g, 'Charge into Battle')
+	const attack = () => g.queue[0] as Extract<Prompt, { kind: 'attack' }>
+	assert.deepEqual(attack().options, [one, two])
+	g = tryApply(g, { t: 'attack', enemy: one, attackers: [a] }).g
+	assert.deepEqual(attack().options, [two])
+	g = tryApply(g, { t: 'attack', enemy: two, attackers: [b] }).g
+	assert.equal(g.queue.length, 0)
+	assert.equal(g.inst[one].zone, 'staging')
+	assert.equal(g.inst[two].zone, 'staging')
+	assert.ok(g.inst[a].exhausted && g.inst[b].exhausted)
+})
+
+test('Charge into Battle is offered after staging, before the quest resolves; passing resolves it', () => {
+	let g = start()
+	hero(g)
+	const foe = troll(g, 'staging')
+	g.players[0].hand = [event('Charge into Battle')]
+	g.phase = 'staging'
+	g.jobs = [{ title: '', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'questResolve' } }]
+	runJobs(g)
+	assert.equal(g.queue[0]?.kind, 'offer')
+	const no = tryApply(g, { t: 'offer', id: null }).g
+	assert.ok(no.lastQuest)
+	const yes = tryApply(g, { t: 'offer', id: event('Charge into Battle') }).g
+	assert.equal(yes.queue[0]?.kind, 'attack')
+	const done = tryApply(yes, { t: 'attack', enemy: null, attackers: [] }).g
+	assert.equal(done.inst[foe].zone, 'staging')
+	assert.ok(done.lastQuest)
+})
+
+test('Hour of Wrath: the chosen hero attacks without exhausting', () => {
+	let g = start()
+	const h = hero(g)
+	const foe = troll(g)
+	g.players[0].threat = 20
+	g.phase = 'combat'
+	g = play(g, 'Hour of Wrath')
+	if (g.queue[0]?.kind === 'choose') g = pick(g, [h])
+	g.queue = [{ kind: 'attack', player: 0, options: [foe] }]
+	const mine = Object.values(g.inst).filter((i) => i.tireless).map((i) => i.uid)
+	assert.equal(mine.length, 1)
+	g = tryApply(g, { t: 'attack', enemy: foe, attackers: [mine[0]] }).g
+	assert.ok(!g.inst[mine[0]].exhausted)
+})
+
+test("Bilbo's Plan: offered after a kill; discards a location and adds the enemy", () => {
+	let g = start()
+	const h = hero(g)
+	const foe = troll(g)
+	const loc = loose(g, 'Old Forest Road', 'Location')
+	g.encounter = []
+	g.encDiscard = [find('Hill Troll', 'Enemy')]
+	g.players[0].hand = [event("Bilbo's Plan")]
+	g.inst[h].mods.push({ stat: 'atk', n: 30, until: 'phase' })
+	g.phase = 'combat'
+	g.queue = [{ kind: 'attack', player: 0, options: [foe] }]
+	g = tryApply(g, { t: 'attack', enemy: foe, attackers: [h] }).g
+	while (g.queue[0]?.kind === 'ask') g = tryApply(g, { t: 'answer', yes: false }).g
+	assert.equal(g.queue[0]?.kind, 'offer')
+	g = tryApply(g, { t: 'offer', id: event("Bilbo's Plan") }).g
+	if (g.queue[0]?.kind === 'choose') g = pick(g, [loc])
+	assert.ok(!g.inst[loc] || g.inst[loc].zone !== 'staging')
+	assert.ok(Object.values(g.inst).some((i) => i.zone === 'staging' && i.uid !== foe && CARDS[i.id].type === 'Enemy'))
 })

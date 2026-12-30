@@ -468,7 +468,77 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 const hailTargets = (g: Game) => Object.values(g.inst).filter((i) => i.zone === 'staging' && isEnemy(g, i.uid) && !hasKw(g, i.uid, 'Immune to player card effects')).map((i) => i.uid)
 const weapons = (g: Game, p: number) => heroes(g, p).flatMap((h) => attachments(g, h.uid)).filter((a) => !a.exhausted && /\bWeapon\b/.test(card(a.id).traits ?? '')).map((a) => a.uid)
 /** Tactics events A-K. */
+/** Charge into Battle: the enemies it can be declared against. */
+const chargeable = (g: Game) => staging(g).filter((i) => isEnemy(g, i.uid) && !card(i.id).unique && !R.forbidden(g, 'beAttacked', i.uid)).map((i) => i.uid)
 function tactics(g: Game, what: Extract<Step, { s: 'tev' }>['do'], job: Job, key: string): 'ok' | 'wait' {
+	if (what === 'charge') {
+		const p = job.player
+		// for as long as it lasts, they count as engaged with that player
+		if (!job.picks[key]) {
+			job.picks[key] = chargeable(g)
+			for (const u of job.picks[key]) Object.assign(g.inst[u], { zone: 'engaged', ctl: p })
+		}
+		const left = job.picks[key].filter((u) => g.inst[u]?.zone === 'engaged')
+		const open = left.filter((u) => !g.inst[u].used?.[hitKey(g, u, p)])
+		if (open.length && !job.picks.chargeStop && g.noAttacks !== g.round && characters(g, p).some((c) => !c.exhausted && !R.forbidden(g, 'attack', c.uid))) {
+			g.queue.push({ kind: 'attack', player: p, options: open, charge: true })
+			return 'wait'
+		}
+		for (const u of left) Object.assign(g.inst[u], { zone: 'staging', ctl: null })
+		return 'ok'
+	}
+	if (what === 'fury') {
+		const p = job.player
+		const u = job.that[0]
+		if (u == null || !g.inst[u] || g.inst[u].committed || R.forbidden(g, 'commit', u)) return 'ok'
+		const who = [p, ...active(g).filter((q) => q !== p)].flatMap((q) => purse(g, q, 'Spirit')).find((h) => h.res > 0)
+		if (!who) return 'ok'
+		const got = chooseCards(g, job, `${key}:commit`, [u], 1, p, `${job.title}: tap ${nameOf(g, u)} to spend 1 [spirit] resource and commit them to the quest.`, true)
+		if (!got) return 'wait'
+		if (got[0] == null) return 'ok'
+		who.res -= 1
+		who.paidRound = g.round
+		g.inst[u].committed = true
+		log(g, `${nameOf(g, who.uid)} spends 1 resource: ${nameOf(g, u)} is committed to the quest.`)
+		g.jobs.splice(1, 0, ...collect(g, { k: 'commit', uid: u }))
+		return 'ok'
+	}
+	if (what === 'wrath' || what === 'wrathAll') {
+		const all = active(g).flatMap((q) => heroes(g, q))
+		// (the Valour Action covers all of one player's heroes, so it is never the worse choice)
+		const valour = what === 'wrathAll' || valiant(g, job.player)
+		const got = chooseCards(g, job, `${key}:hero`, all.map((h) => h.uid), 1, job.player, `${job.title}: ${valour ? 'tap a hero; all of that player\u2019s heroes' : 'choose the hero who'} won't exhaust to attack or defend this phase.`)
+		if (!got) return 'wait'
+		if (got[0] == null || !g.inst[got[0]]) return 'ok'
+		const them = valour ? all.filter((h) => h.ctl === g.inst[got[0]].ctl) : [g.inst[got[0]]]
+		for (const h of them) h.tireless = phaseKey(g)
+		log(g, `${them.map((h) => nameOf(g, h.uid)).join(', ')} won't exhaust to attack or defend this phase.`)
+		return 'ok'
+	}
+	if (what === 'bilbo') {
+		const under = (id: string) => Object.values(g.inst).filter((i) => (i.zone === 'staging' || i.zone === 'active') && isLocation(g, i.uid) && !card(i.id).unique && stat(g, i.uid, 'threat') <= n(card(id).threat)).map((i) => i.uid)
+		if (!job.picks[`${key}:dug`]) {
+			job.picks[`${key}:dug`] = [1]
+			g.encounter = shuffle([...g.encounter, ...g.encDiscard], g.rng)
+			g.encDiscard = []
+			g.found = []
+			while (g.encounter.length && !g.found.length) {
+				const id = g.encounter.shift()!
+				g.encDiscard.push(id)
+				if (card(id).type === 'Enemy') g.found.push(id)
+			}
+			log(g, g.found.length ? `Turned up: ${card(g.found[0]).name}.` : 'Nothing turned up.')
+		}
+		const id = g.found?.[0]
+		if (!id || !under(id).length) return 'ok'
+		const got = chooseCards(g, job, `${key}:loc`, under(id), 1, job.player, `${job.title}: tap a location to discard it (${card(id).name} joins the staging area), or none.`, true)
+		if (!got) return 'wait'
+		if (got[0] == null) return 'ok'
+		log(g, `${nameOf(g, got[0])} is discarded; ${card(id).name} joins the staging area.`)
+		removeInst(g, got[0], 'discard')
+		job.steps = [...job.steps.slice(0, job.i + 1), { s: 'found', to: 'staging' }, ...job.steps.slice(job.i + 1)]
+		return 'ok'
+	}
 	const p = job.player
 	const P = g.players[p]
 	switch (what) {
@@ -3821,7 +3891,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'quickStrike': {
 			const p = job.player
 			const fixed = s.bow ? (g.inst[job.src!]?.attachedTo ?? -1) : s.self ? job.src : s.that ? job.that[0] : s.rider ? (g.inst[job.src!]?.attachedTo ?? -1) : undefined
-			const got = fixed !== undefined ? [fixed!] : chooseCards(g, job, `${key}:who`, strikers(g, p), 1, p, `${job.title}: choose the character that attacks (it exhausts).`)
+			const got = fixed !== undefined ? [fixed!] : chooseCards(g, job, `${key}:who`, strikers(g, p).filter((u) => !s.hero || isHero(g, u)), 1, p, `${job.title}: choose the character that attacks (it exhausts).`)
 			if (!got) return 'wait'
 			const u = got[0]
 			if (u == null || !g.inst[u]) return 'ok'
@@ -3831,6 +3901,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 			// (Éomer is already exhausted from questing)
 			const was = g.inst[u].exhausted
 			g.inst[u].exhausted = true
+			if (s.hero) job.that = [u]
 			if (s.bow && g.inst[job.src!]) g.inst[job.src!].exhausted = true
 			g.jobs.splice(1, 0, ...collect(g, { k: 'attacker', uid: u, foe: at[0] }), ...(was ? [] : collect(g, { k: 'exhaust', uid: u })), ...collect(g, { k: 'attacked', uid: at[0], player: p }), sys({ k: 'playerHit', enemy: at[0], player: p, attackers: [u], bonus: s.bonus, defLess: s.defLess }, p))
 			return 'ok'
@@ -5138,6 +5209,13 @@ export const turnOrder = (g: Game) => {
 	return a.map((_, k) => a[(fi + k) % a.length])
 }
 
+/** Events tied to one side of the staging step: nothing else stops there, so they are offered. */
+const stagingOffers = (g: Game, name: string, title: string): Job[] =>
+	active(g).flatMap((q): Job[] => {
+		const at = g.players[q].hand.findIndex((id) => card(id).name === name)
+		if (at < 0 || cantPlay(g, q, at)) return []
+		return [{ title, steps: [{ s: 'offer', ids: [g.players[q].hand[at]], that: [] }], i: 0, src: null, player: q, that: [], picks: {} }]
+	})
 function sysJob(g: Game, k: SysJob) {
 	switch (k.k) {
 		case 'phase':
@@ -5145,9 +5223,12 @@ function sysJob(g: Game, k: SysJob) {
 			else if (!k.done) nextPhase(g, k.to)
 			else if (k.to === 'staging' || !nextArea(g)) setPhase(g, k.to)
 			return
-		case 'askCommit':
+		case 'askCommit': {
+			const offers = k.offered ? [] : stagingOffers(g, 'Battle-Fury', 'Before committing: play an event?')
+			if (offers.length) return void g.jobs.unshift(...offers, sys({ k: 'askCommit', offered: true }))
 			g.queue.push(...active(g).map((q, k, a) => ({ kind: 'commit', player: a[(a.indexOf(g.first) + k) % a.length] }) as Prompt))
 			return
+		}
 		case 'body':
 			phaseBody(g, k.phase)
 			return
@@ -5167,6 +5248,10 @@ function sysJob(g: Game, k: SysJob) {
 			reveal(g, k.player, k.engage)
 			return
 		case 'questResolve': {
+			if (!k.done && !k.offered) {
+				const offers = stagingOffers(g, 'Charge into Battle', 'Staging is over: play an event?')
+				if (offers.length) return void g.jobs.unshift(...offers, sys({ k: 'questResolve', offered: true }))
+			}
 			if (!k.done) return fireThen(g, [{ k: 'time', at: 'end', of: 'staging' }], { k: 'questResolve', done: true })
 			const { will, threat } = questTotals(g)
 			const result = will - threat
@@ -5806,6 +5891,10 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		const w = /^(play only|you can only play)/i.test(s) ? readPlayIf(s) : null
 		if (w && 'onceRound' in w && (g.players[p].played ?? []).some((x) => card(x).name === c.name)) return `Only one ${c.name} each round.`
 		if (w && 'when' in w && g.phase !== w.when && !(w.when === 'quest' && g.phase === 'staging')) return `Play it in the ${w.when} phase.`
+		if (w && 'staging' in w) {
+			if (w.staging === 'before' && g.phase !== 'quest') return 'Play it before the staging step.'
+			if (w.staging === 'after' && (g.phase !== 'staging' || g.jobs.some((j) => j.sys?.k === 'reveal'))) return 'Play it after the staging step.'
+		}
 		if (w && 'icon' in w && heroes(g, p).some((h) => sphereOf(h.id) !== w.icon)) return s
 		if (w && 'has' in w) {
 			// each "and another" needs its own card
@@ -5845,10 +5934,11 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (a?.valour && !valiant(g, p)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
 		if ((c.name === 'Man the Walls' || c.name === 'Tighten Our Belts') && active(g).some((q) => g.players[q].played?.includes(id))) return `Only one ${c.name} each round.`
 		if (c.name === 'Parting Gifts' && !givers(g).length) return 'No [leadership] hero has a resource to move.'
+		if (c.name === 'Charge into Battle' && !(chargeable(g).length && characters(g, p).some((x) => !x.exhausted && !x.ko && !R.forbidden(g, 'attack', x.uid)) && g.noAttacks !== g.round)) return 'No ready character and non-unique enemy in the staging area.'
 		if (a && /discard pile|immediately declare/i.test(a.body)) {
 			const steps = parseEffect(a.body, { name: c.name, players: active(g).length, player: true })
 			const q = steps[0]?.s === 'quickStrike' ? steps[0] : null
-			if (q && !(q.where === 'staging' ? characters(g, p).some((x) => !x.exhausted && !x.ko && hasKw(g, x.uid, 'Ranged') && !R.forbidden(g, 'attack', x.uid) && farTargets(g, p, x.uid, 'staging').length) : strikers(g, p).length)) return 'None of your ready characters has an enemy to attack.'
+			if (q && !(q.where === 'staging' ? characters(g, p).some((x) => !x.exhausted && !x.ko && hasKw(g, x.uid, 'Ranged') && !R.forbidden(g, 'attack', x.uid) && farTargets(g, p, x.uid, 'staging').length) : strikers(g, p).filter((u) => !q.hero || isHero(g, u)).length)) return 'None of your ready characters has an enemy to attack.'
 			if (steps[0]?.s === 'fromPile') {
 				const s = steps[0]
 				const most = payers(g, p, id).reduce((t, u) => t + g.inst[u].res, 0)
@@ -7186,7 +7276,8 @@ function step(g: Game, it: Intent): string | null {
 			if (it.uid != null) {
 				for (const u of [it.uid, ...more]) {
 					if (g.inst[u].exhausted) tired.push(u)
-					else if (!R.forbidden(g, 'tireDefend', u)) g.inst[u].exhausted = true
+					else if (R.forbidden(g, 'tireDefend', u) || g.inst[u].tireless === phaseKey(g)) tired.push(u)
+					else g.inst[u].exhausted = true
 				}
 				log(g, `${[it.uid, ...more].map((u) => nameOf(g, u)).join(' + ')} defend${more.length ? '' : 's'} against ${nameOf(g, h.enemy)}.`)
 			} else log(g, `${nameOf(g, h.enemy)}'s attack is undefended!`)
@@ -7222,6 +7313,7 @@ function step(g: Game, it: Intent): string | null {
 			if (h?.kind !== 'attack') return 'Not now.'
 			if (it.enemy == null) {
 				g.queue.shift()
+				if (h.charge && g.jobs[0]) g.jobs[0].picks.chargeStop = [1]
 				return null
 			}
 			if (!h.options.includes(it.enemy) || !isEnemy(g, it.enemy)) return 'Pick an engaged enemy.'
@@ -7238,17 +7330,17 @@ function step(g: Game, it: Intent): string | null {
 				if (!aloof(g, it.enemy) && !facing(g, it.enemy, p) && !exposed(g, it.enemy) && !hasKw(g, u, 'Ranged')) return `Only Ranged characters can attack enemies engaged with another player.`
 			}
 			if (it.attackers.length > 1 && R.forbidden(g, 'gang', it.enemy)) return `${nameOf(g, it.enemy)} can only be attacked by one character at a time.`
-			for (const u of it.attackers) if (!R.forbidden(g, 'tireAttack', u)) g.inst[u].exhausted = true
+			for (const u of it.attackers) if (!R.forbidden(g, 'tireAttack', u) && g.inst[u].tireless !== phaseKey(g)) g.inst[u].exhausted = true
 			endAttack(g)
 			g.inst[it.enemy].used = { ...(g.inst[it.enemy].used ?? {}), [hitKey(g, it.enemy, p)]: true }
 			g.queue.shift()
 			const enemy = it.enemy
 			g.jobs.unshift(
-				...it.attackers.flatMap((u) => [...collect(g, { k: 'attacker', uid: u, foe: enemy }), ...collect(g, { k: 'exhaust', uid: u })]),
+				...it.attackers.flatMap((u) => [...collect(g, { k: 'attacker', uid: u, foe: enemy }), ...(g.inst[u].exhausted ? collect(g, { k: 'exhaust', uid: u }) : [])]),
 				...collect(g, { k: 'attacked', uid: enemy, player: p }),
 				sys({ k: 'playerHit', enemy, player: p, attackers: it.attackers }, p),
 				// more attacks?
-				sys({ k: 'playerAttacks', player: p }, p),
+				...(h.charge ? [] : [sys({ k: 'playerAttacks', player: p }, p)]),
 			)
 			return null
 		}
