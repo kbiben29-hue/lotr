@@ -48,6 +48,8 @@ export interface Inst {
 	committed?: boolean
 	/** Grappling Hook: quests with its attack this round. */
 	hooked?: number
+	/** Song of Mocking: who takes its damage, and in which phase. */
+	mocked?: { by: number; at: string }
 	/** Riddermark Knight: discarded once this attack is over. */
 	spent?: boolean
 	mods: Mod[]

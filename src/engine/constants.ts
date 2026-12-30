@@ -900,7 +900,7 @@ export function readAttach(sentence: string): Place[] | null {
 function places(t: string): Place[] | null {
 	const m = /^Attach(?: ~)? (?:to )?(.+)$/i.exec(t)
 	if (!m) return null
-	const s = m[1].replace(/with the (?:printed )?(ranged|sentinel) keyword/i, 'with $1').replace(/\bhero hero\b/, 'hero').replace(/\bHaradrim\b/, 'Harad')
+	const s = m[1].replace(/, or to (?=[A-Z])/, ', or ').replace(/with the (?:printed )?(ranged|sentinel) keyword/i, 'with $1').replace(/\bhero hero\b/, 'hero').replace(/\bHaradrim\b/, 'Harad')
 	if (/^a quest(?: card)?(?: in play)?$|^the (?:main|current) quest$/i.test(s)) return [{ quest: true }]
 	if (/^(?:the|an) active location$/i.test(s)) return [{ active: true }]
 	if (/^the ring-bearer$/i.test(s)) return [{ holds: 'The One Ring' }]
@@ -917,7 +917,7 @@ function places(t: string): Place[] | null {
 			out.push({ f: { type: 'character', name: q } })
 			continue
 		}
-		const full = /\b(hero|character|ally|enemy|location)\b/i.test(q) ? q : `${q} ${noun?.[0] ?? ''}`
+		const full = /\b(hero|character|ally|enemy|location)\b/i.test(q) ? q : `${q} ${noun?.[0].split(',')[0] ?? ''}`
 		// Armored Destrier: "[leadership] or sentinel hero"
 		const f = filterOf(full.replace(/^(?:an? )?sentinel (hero|character)$/i, 'a $1 with sentinel'), { name: '', players: 1 })
 		if (!f || !noun) return null

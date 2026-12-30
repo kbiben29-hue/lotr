@@ -170,7 +170,7 @@ export type Step =
 	/** Tome of Atanatar: play a Leadership event from your discard pile; it goes under your deck. */
 	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' }
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
-	| { s: 'gear'; do: 'hook' | 'shield' }
+	| { s: 'gear'; do: 'hook' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
@@ -966,6 +966,15 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],
 	[/^search the top 5 cards of the encounter deck for a location\. Switch that location with a location in the staging area\. Shuffle the encounter deck\.?$/i, () => [{ s: 'compass' }]],
 	[/^play any \[(leadership|tactics)\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, (m) => [{ s: 'tome', sphere: /^tactics$/i.test(m[1]) ? 'Tactics' : 'Leadership' }]],
+	// Tactics attachments L-Z
+	[/^deal 1 damage to another enemy that shares a Trait with the enemy just destroyed\.?$/i, () => [{ s: 'gear', do: 'prowess' }]],
+	[/^choose another hero\. Until the end of the phase, attached hero takes all damage assigned to the chosen hero\.?$/i, () => [{ s: 'gear', do: 'mock' }]],
+	[/^choose an Eagle ally\. Until the end of the phase, attached hero adds that ally's \[attack\] or \[defense\] \(choose 1\) to its own\.?$/i, () => [{ s: 'gear', do: 'eagle' }]],
+	[/^prevent 1 point of damage just dealt to attached character\.?$/i, () => [{ s: 'ally', do: 'honour' }]],
+	[/^reduce each player's threat by the attached enemy's printed \[threat\]\.?$/i, () => [{ s: 'gear', do: 'vigil' }]],
+	[/^place 1 of that damage on attached character instead\.?$/i, () => [{ s: 'gear', do: 'guard' }]],
+	[/^double attached hero's printed \[attack\] for this attack\.?$/i, () => [{ s: 'gear', do: 'double' }]],
+	[/^give attached character \+2 \[defense\] for this attack\.?$/i, () => [{ s: 'mod', to: { r: 'attached' }, stat: 'def', n: 2, until: 'attack' }]],
 	// Tactics attachments A-K
 	[/^commit attached character to the quest, using its \[attack\] instead of its \[willpower\] \(or instead of its \[defense\] if the current quest has the siege keyword\)\.?$/i, () => [{ s: 'gear', do: 'hook' }]],
 	[/^deal 1 damage to the defending (?:enemy|character)\.?$/i, () => [{ s: 'damage', to: { r: 'defender' }, n: 1 }]],

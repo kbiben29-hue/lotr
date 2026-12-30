@@ -89,6 +89,9 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 		const h = HP_MOD.exec(t)
 		if (h && s === 'hp' && !(m && m[8])) v += sgn(h[1])
 	}
+	// Rivendell Bow: with the printed ranged keyword, during a ranged attack
+	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl) && printedKw(d).includes('Ranged'))
+		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /If attached character has the printed ranged keyword, it gets \+1 \[attack\] during a ranged attack/i.test(plain(card(a.id).text))).length
 	for (const m of i.mods) if (m.stat === s && (m.vs == null || g.fight?.defender === m.vs)) v += m.n
 	// Bow of the Galadhrim: "+2 [attack] instead if attacking an enemy not engaged with you"
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl))
@@ -104,7 +107,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// War Axe: one for each restricted attachment
 	if (s === 'atk')
 		for (const a of attachments(g, uid))
-			if (!R.isBlank(g, a) && PER_RESTRICTED.test(plain(card(a.id).text))) v += attachments(g, uid).filter((x) => /\bRestricted\b/.test(`${card(x.id).kw ?? ''} ${plain(card(x.id).text)}`)).length
+			if (!R.isBlank(g, a) && PER_RESTRICTED.test(plain(card(a.id).text))) v += attachments(g, uid).reduce((t, x) => t + slots(x.id), 0)
 	// Spear of the Mark: "+2 [attack] instead if attacking an enemy in the staging area"
 	if (s === 'atk' && g.fight?.defender != null && g.inst[g.fight.defender]?.zone === 'staging' && g.fight.attackers.includes(uid))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy in the staging area/i.test(plain(card(a.id).text))).length
@@ -404,8 +407,15 @@ function endGame(g: Game, win: boolean, reason: string) {
 }
 
 function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = [], undefended = false) {
-	const i = g.inst[uid]
+	let i = g.inst[uid]
 	if (!i || k <= 0) return
+	// Song of Mocking: its hero takes the damage instead
+	const to = i.mocked?.at === phaseKey(g) ? g.inst[i.mocked.by] : undefined
+	if (to?.zone === 'play') {
+		log(g, `${nameOf(g, to.uid)} takes the damage meant for ${nameOf(g, uid)}.`)
+		i = to
+		uid = to.uid
+	}
 	if (R.forbidden(g, 'damage', uid)) {
 		log(g, `${nameOf(g, uid)} can't take damage.`)
 		return
@@ -455,6 +465,15 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 	if (by.length && isCharacter(g, uid)) g.struck?.push(uid)
 	fire(g, { k: 'damaged', uid, by, undefended, ...(/^(undefended )?attack/.test(why) ? { attack: true } : {}), was: i.damage - k, now: i.damage, ...(isLocation(g, uid) && i.damage >= (questPoints(g, uid) ?? Infinity) ? { full: true } : {}) })
 }
+/** Vigilant Guard: set while it moves damage onto its own character. */
+let guarding = false
+/** Mighty Prowess: enemies sharing a Trait with the one destroyed. */
+const kin = (g: Game, gone?: string) => {
+	const traits = (card(gone ?? '')?.traits ?? '').split('.').map((t) => bareName(t.trim())).filter(Boolean)
+	return Object.values(g.inst).filter((i) => (i.zone === 'staging' || i.zone === 'engaged') && isEnemy(g, i.uid) && !hasKw(g, i.uid, 'Immune to player card effects') && traitsOf(g, i.uid).some((t) => traits.includes(bareName(t)))).map((i) => i.uid)
+}
+/** Support of the Eagles */
+const eagles = (g: Game) => Object.values(g.inst).filter((i) => i.zone === 'play' && typeOf(g, i.uid) === 'Ally' && traitsOf(g, i.uid).some((t) => bareName(t) === 'eagle')).map((i) => i.uid)
 /** Great Cave-troll: "For each point of excess combat damage dealt by … remove 1 progress from the current quest." */
 function trample(g: Game, enemy: number, uid: number) {
 	if (!g.inst[enemy] || !g.inst[uid] || !/For each point of excess combat damage dealt by .+ remove 1 progress from the current quest/i.test(plain(sideDef(g, enemy).text))) return
@@ -529,7 +548,7 @@ function checkDeaths(g: Game, by: number[] = []) {
 		const hp = stat(g, i.uid, 'hp')
 		if (i.damage <= 0 || hp <= 0 || i.damage < hp) continue
 		// Dori may still take that damage
-		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && /takeDamage|"unharmed"|"honour/.test(JSON.stringify(j.steps)))) continue
+		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && /takeDamage|"unharmed"|"honour|"guard"/.test(JSON.stringify(j.steps)))) continue
 		if (i.captive) {
 			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
 			tally(g, 'kill')
@@ -3493,7 +3512,52 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'gear': {
 			const self = job.src != null ? g.inst[job.src] : undefined
 			const host = self?.attachedTo != null ? g.inst[self.attachedTo] : undefined
+			// (Secret Vigil and Mighty Prowess act on an enemy that has left play)
+			if (s.do === 'vigil') {
+				const k = job.gone ? n(card(job.gone.id!).threat) : 0
+				for (const p of alive(g)) raiseThreat(g, p, -k, job.title)
+				return 'ok'
+			}
+			if (s.do === 'prowess') {
+				const got = chooseCards(g, job, key, kin(g, job.gone?.id), 1, job.player, `${job.title}: tap the enemy to deal 1 damage to.`)
+				if (!got) return 'wait'
+				for (const u of got) dealDamage(g, u, 1, job.title, host ? [host.uid] : [])
+				checkDeaths(g)
+				return 'ok'
+			}
 			if (!self || !host) return 'ok'
+			if (s.do === 'mock') {
+				const got = chooseCards(g, job, key, alive(g).flatMap((p) => heroes(g, p)).map((h) => h.uid).filter((u) => u !== host.uid), 1, job.player, `${job.title}: tap the hero whose damage ${nameOf(g, host.uid)} will take.`)
+				if (!got) return 'wait'
+				for (const u of got) {
+					g.inst[u].mocked = { by: host.uid, at: phaseKey(g) }
+					log(g, `${nameOf(g, host.uid)} takes all damage assigned to ${nameOf(g, u)} this phase.`)
+				}
+				return 'ok'
+			}
+			if (s.do === 'eagle') {
+				const got = chooseCards(g, job, key, eagles(g), 1, job.player, `${job.title}: tap an Eagle ally.`)
+				if (!got) return 'wait'
+				const add = (st: 'atk' | 'def') => [{ s: 'mod', to: { r: 'attached' }, stat: st, n: stat(g, got[0], st), until: 'phase' } as Step]
+				if (got.length) job.steps.splice(job.i + 1, 0, { s: 'options', labels: [`+${stat(g, got[0], 'atk')} [attack]`, `+${stat(g, got[0], 'def')} [defense]`], opts: [add('atk'), add('def')] })
+				return 'ok'
+			}
+			if (s.do === 'guard') {
+				const hurt = g.inst[job.hurt ?? -1]
+				if (!hurt || hurt === host || !hurt.damage) return 'ok'
+				hurt.damage--
+				// (no second Vigilant Guard takes it on from there)
+				guarding = true
+				dealDamage(g, host.uid, 1, `taken from ${nameOf(g, hurt.uid)}`)
+				guarding = false
+				checkDeaths(g)
+				return 'ok'
+			}
+			if (s.do === 'double') {
+				host.mods.push({ stat: 'atk', n: n(sideDef(g, host.uid).atk), until: 'attack' })
+				log(g, `${nameOf(g, host.uid)} doubles its printed [attack] for this attack.`)
+				return 'ok'
+			}
 			if (s.do === 'shield') {
 				const k = stat(g, host.uid, 'will')
 				host.mods.push({ stat: 'def', n: k, until: 'attack' })
@@ -3995,6 +4059,11 @@ function collect(g: Game, ev: Ev): Job[] {
 			// Bard son of Brand: only for a character with attachments; Grimbeorn: only while the enemy is still there
 			if (/^return each attachment attached to that character/i.test(a.body) && !(ev.k === 'leaves' && ev.had)) continue
 			if (ev.k === 'stood' && !(g.inst[ev.foe] && isEnemy(g, ev.foe))) continue
+			// Vigilant Guard (another character), Round Shield (its character defends), Outmatched, Mighty Prowess
+			if (/^place 1 of that damage on attached character instead/i.test(a.body) && (guarding || uid === i.attachedTo)) continue
+			if (ev.k === 'shadowFx' && /to give attached character \+2 \[defense\]|^give attached character \+2 \[defense\]/i.test(a.body) && ev.defender !== i.attachedTo) continue
+			if (/^ready the defending character/i.test(a.body) && !(ev.k === 'attacks' && ev.defender != null && g.inst[ev.defender]?.exhausted)) continue
+			if (/^deal 1 damage to another enemy that shares a Trait/i.test(a.body) && !(ev.k === 'destroyed' && uid != null && g.inst[uid] && kin(g, g.inst[uid].id).some((u) => u !== uid))) continue
 			const key = limitKey(i, line, a)
 			if (a.limit && i.used?.[key]) continue
 			// "Any player may trigger this response.": each is asked, until one does
@@ -4017,6 +4086,9 @@ function collect(g: Game, ev: Ev): Job[] {
 				if (ev.k === 'progress') job.placed = (ev.now ?? 0) - (ev.was ?? 0)
 				if (ev.k === 'alone') job.placed = ev.excess
 				if (ev.k === 'destroyed') job.by = ev.by
+				// Rivendell Blade: "that enemy" is the one attacked
+				if (ev.k === 'attacker' && /^that enemy gets -\d+ \[defense\]/i.test(a.body)) job.that = [ev.foe]
+				if (ev.k === 'attacks' && ev.defender != null) (job as Job & { defender?: number | null }).defender = ev.defender
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
 				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
@@ -4027,7 +4099,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				// your own attack: "the defending enemy"
 				if ((ev.k === 'attacker' || ev.k === 'attacks') && ev.foe != null) (job as Job & { defender?: number | null }).defender = ev.foe
 				// (Ranger Provisions is discarded with the location it was on)
-				if (!(GOING.has(ev.k) && i.uid === uid) && !(ev.k === 'explored' && i.attachedTo === uid)) job.alive = true
+				if (!(GOING.has(ev.k) && i.uid === uid) && !((ev.k === 'explored' || ev.k === 'destroyed') && i.attachedTo === uid)) job.alive = true
 				else job.last = { damage: i.damage, progress: i.progress, res: i.res }
 				if (a.kind === 'response') {
 					job.steps = [{ s: 'if', cond: `__use:${a.raw}`, then: job.steps }]
@@ -5177,7 +5249,7 @@ function sysJob(g: Game, k: SysJob) {
 			for (const s of e.shadows) g.encDiscard.push(s)
 			e.shadows = []
 			// (undefended damage on a location comes before what follows the attack)
-			g.jobs.splice(g.jobs[0]?.title === 'Undefended attack' ? 1 : 0, 0, ...all.filter((u) => g.inst[u]).flatMap((u) => collect(g, { k: 'stood', uid: u, player: k.player, foe: k.enemy })), ...stood.flatMap((u) => collect(g, { k: 'defended', uid: u, player: k.player, foe: k.enemy })), ...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player }), ...held)
+			g.jobs.splice(g.jobs[0]?.title === 'Undefended attack' ? 1 : 0, 0, ...all.filter((u) => g.inst[u]).flatMap((u) => collect(g, { k: 'stood', uid: u, player: k.player, foe: k.enemy })), ...stood.flatMap((u) => collect(g, { k: 'defended', uid: u, player: k.player, foe: k.enemy })), ...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player, ...(all.length ? { defender: all[0] } : {}) }), ...held)
 			if (g.later?.length) g.jobs.unshift(sys({ k: 'afterAttack', enemy: k.enemy, base }, k.player))
 			return
 		}
@@ -5551,17 +5623,18 @@ export function attachTargetOk(g: Game, id: string, target: number, p?: number):
 	const only = /Cannot have non-(\w+) attachments/i.exec(plain(sideDef(g, target).text))
 	if (only && !(c.traits ?? '').split('.').some((x) => x.trim().toLowerCase() === only[1].toLowerCase())) return `${nameOf(g, target)} can only have ${only[1]} attachments.`
 	if (R.forbidden(g, 'attach', target) || R.forbidden(g, 'attachPlayer', target) || R.forbidden(g, 'attachNonObjective', target)) return `${nameOf(g, target)} can't have attachments.`
-	if (isRestricted(id)) {
+	if (slots(id)) {
 		if (R.forbidden(g, 'attachRestricted', target)) return `${nameOf(g, target)} can't have restricted attachments.`
 		const room = 2 + attachments(g, target).filter((a) => /can have 1 additional restricted attachment/i.test(plain(card(a.id).text)) && !R.isBlank(g, a)).length
-		if (attachments(g, target).filter((a) => isRestricted(a.id)).length >= room) return `${nameOf(g, target)} already has ${room} restricted attachments.`
+		if (attachments(g, target).reduce((t, a) => t + slots(a.id), 0) + slots(id) > room) return `${nameOf(g, target)} already has ${room} restricted attachments.`
 	}
 	const but = notFrom(g, target)
 	if (but && (c.sphere ?? '').toLowerCase() !== but) return `${nameOf(g, target)} is immune to non-${but[0].toUpperCase() + but.slice(1)} player card effects.`
 	if (i.enc && hasKw(g, target, 'Immune to player card effects')) return `${nameOf(g, target)} is immune to player card effects.`
 	return null
 }
-const isRestricted = (id: string) => keywordsIn(card(id).kw, card(id).text).includes('Restricted')
+/** Restricted slots it takes (Raiment of War: two). */
+const slots = (id: string) => (/counts as 2 Restricted attachments/i.test(plain(card(id).text)) ? 2 : keywordsIn(card(id).kw, card(id).text).includes('Restricted') ? 1 : 0)
 export function eventAbility(id: string): Ability | undefined {
 	const list = abilities(card(id).text)
 	// (Hidden Cache has both: played from hand, it's the Action)
@@ -6694,6 +6767,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 		if (!Object.values(g.inst).some((x) => x.damage && isCharacter(g, x.uid))) return 'Nobody is damaged.'
 		if (!g.players[by].hand.length && !i.res) return 'You need a card in hand or a resource on this hero.'
 	}
+	if (/^choose an Eagle ally\./i.test(a.body) && !eagles(g).length) return 'No Eagle ally in play.'
 	if (/^Give control of .+ to another player/i.test(a.body) && active(g).length < 2) return 'There is no other player.'
 	if (!costSteps(g, a.cost, uid, by, nameOf(g, uid)).ok) return `You can’t pay for that now: ${a.cost}.`
 	return null
