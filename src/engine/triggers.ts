@@ -24,9 +24,9 @@ export type Ev =
 	| { k: 'burgleFail' }
 	| { k: 'travel'; uid: number }
 	/** An attachment (uid) has just been attached to `host`. */
-	| { k: 'attached'; uid: number; host: number }
+	| { k: 'attached'; uid: number; host: number; /** The player who played it from hand. */ hand?: number }
 	| { k: 'active'; uid: number }
-	| { k: 'explored'; uid: number; active: boolean }
+	| { k: 'explored'; uid: number; active: boolean; vp?: number }
 	| { k: 'stageDone'; uid: number }
 	| { k: 'stageNew'; uid: number; n: number }
 	| { k: 'timeTick' | 'timeUp'; uid: number }
@@ -81,6 +81,7 @@ export type Ev =
 	| { k: 'victory'; uid: number }
 	/** About to resolve: a "When Revealed" effect / a shadow effect (for cancels). */
 	| { k: 'wr'; id: string; uid?: number; player: number }
+	| { k: 'atkRaised'; uid: number; player: number; defender: number | null }
 	| { k: 'shadowFx'; id: string; foe: number; player: number; defender: number | null }
 export type EvKind = Ev['k']
 
@@ -93,6 +94,10 @@ export interface Trig {
 	/** Leaving play counts only if it goes to a discard pile. */
 	discarded?: boolean
 	effect?: boolean
+	/** A location worth no victory points (A Watchful Peace). */
+	noVp?: boolean
+	/** Played by another player (Renewed Friendship). */
+	other?: boolean
 	by?: Who
 	foe?: Who
 	/** Valour of the North: the enemy has an attachment. */
@@ -184,6 +189,9 @@ const T: [RegExp, Make][] = [
 	[/^~ has damage equal to its quest points$/, () => [{ k: 'damaged', who: 'self', full: true }]],
 	[/^(?:the players explore |exploring )(.+?)( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
 	[/^(.+?) (?:is|are) explored( as the active location)?$/, (m) => [{ k: 'explored', who: W(m[1]), active: !!m[2] || undefined }]],
+	[/^a location worth no victory points leaves play as an explored location$/, () => [{ k: 'explored', who: W('a location'), noVp: true }]],
+	[/^a shadow card increases an enemy's \[attack\](?: by any amount)?$/, () => [{ k: 'atkRaised' }]],
+	[/^another player plays an attachment on (a hero you control)$/, (m) => [{ k: 'attached', who: W('an attachment'), host: W(m[1]), other: true }]],
 	[/^(.+?) leaves play as an explored location$/, (m) => [{ k: 'explored', who: W(m[1]) }]],
 	[/^(?:(?:you|the players?|a player|any player) travels? (?:to )?|travell?ing to )(.+)$/, (m) => [{ k: 'travel', who: W(m[1]) }]],
 	[/^(.+?) becomes (?:the|your) active location$/, (m) => [{ k: 'active', who: W(m[1]) }]],
@@ -433,7 +441,9 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'time':
 			return x.at === ev.at && x.of === ev.of
 		case 'explored':
-			return !x.active || ev.active
+			return (!x.active || ev.active) && (!x.noVp || !ev.vp)
+		case 'attached':
+			return !x.other || (ev.hand !== undefined && ev.hand !== you)
 		case 'quested':
 			return x.ok === undefined || x.ok === ev.ok
 		case 'progress':

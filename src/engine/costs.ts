@@ -7,6 +7,8 @@ const bare = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').r
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function readCost(cost: string, name: string): Step[] | null {
+	// Tale of Tinúviel: who exhausts depends on who readies, so the effect does both
+	if (name === 'Tale of Tinúviel') return []
 	const key = `${name}|${cost}`
 	const hit = memo.get(key)
 	if (hit !== undefined) return hit && structuredClone(hit)

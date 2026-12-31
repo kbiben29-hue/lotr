@@ -481,6 +481,15 @@ function dealDamage(g: Game, uid: number, k: number, why = '', by: number[] = []
 }
 const hailTargets = (g: Game) => Object.values(g.inst).filter((i) => i.zone === 'staging' && isEnemy(g, i.uid) && !hasKw(g, i.uid, 'Immune to player card effects')).map((i) => i.uid)
 const weapons = (g: Game, p: number) => heroes(g, p).flatMap((h) => attachments(g, h.uid)).filter((a) => !a.exhausted && /\bWeapon\b/.test(card(a.id).traits ?? '')).map((a) => a.uid)
+/** Spirit events L-Z, second part. */
+const unique = (g: Game, p: number, trait: RegExp) => characters(g, p).filter((x) => sideDef(g, x.uid).unique && trait.test(traitsOf(g, x.uid).join(' '))).map((x) => x.uid)
+const nobleScout = (g: Game, p: number) => unique(g, p, /\bNoble\b/).some((a) => unique(g, p, /\bScout\b/).some((b) => a !== b))
+const smallTargets = (g: Game, p: number, foe: number) => engaged(g, p).filter((e) => e.uid !== foe && !hasKw(g, e.uid, 'Immune to player card effects')).map((e) => e.uid)
+const gifted = (g: Game) => staging(g).filter((l) => isLocation(g, l.uid) && !hasKw(g, l.uid, 'Immune to player card effects') && attachments(g, l.uid).some((a) => card(a.id).back === 'player')).map((l) => l.uid)
+const taleKin = (g: Game, u: number) => [...new Set(traitsOf(g, u).map((t) => t.replace('ú', 'u')))].filter((t) => t === 'Noldor' || t === 'Dunedain')
+/** Tale of Tinúviel: who `u` can exhaust for. */
+const taleTo = (g: Game, u: number) => active(g).flatMap((q) => characters(g, q)).filter((x) => x.uid !== u && x.exhausted && taleKin(g, u).some((t) => taleKin(g, x.uid).some((o) => o !== t))).map((x) => x.uid)
+const taleFrom = (g: Game, p: number) => characters(g, p).filter((x) => !x.exhausted && !x.ko && taleTo(g, x.uid).length).map((x) => x.uid)
 /** Spirit events. */
 function spiritEvent(g: Game, what: Extract<Step, { s: 'spe' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
@@ -607,6 +616,109 @@ function spiritEvent(g: Game, what: Extract<Step, { s: 'spe' }>['do'], job: Job,
 			raiseThreat(g, p, questPoints(g, u) ?? 0, job.title, true)
 			log(g, `${nameOf(g, u)} is discarded.`)
 			removeInst(g, u, 'discard', true)
+		}
+	} else if (what === 'warned') {
+		const u = job.that[0]
+		const foe = u != null ? g.inst[u] : undefined
+		if (foe && foe.ctl != null) raiseThreat(g, foe.ctl, -n(sideDef(g, u).threat), job.title)
+	} else if (what === 'muster') {
+		job.steps.splice(job.i + 1, 0, { s: 'searchDeck', top: 10, n: 4, what: 'Rohan ally', to: 'play', who: 'you' }, { s: 'spe', do: 'mustered' })
+		;(job.asked ??= {}).mark = g.next
+	} else if (what === 'mustered') {
+		const came = characters(g, p).filter((x) => x.uid >= Number(job.asked?.mark ?? g.next) && card(x.id).type === 'Ally' && traitsOf(g, x.uid).includes('Rohan')).map((x) => x.uid)
+		if (came.length) (g.delayed ??= []).push({ at: 'refresh', job: { title: job.title, steps: [{ s: 'discard', to: { r: 'that' } }], i: 0, src: null, player: p, that: came, picks: {} } })
+	} else if (what === 'peace') {
+		const id = job.gone?.id
+		const at = id ? g.encDiscard.lastIndexOf(id) : -1
+		if (at >= 0) {
+			g.encounter.unshift(...g.encDiscard.splice(at, 1))
+			log(g, `${card(id!).name} returns to the top of the encounter deck.`)
+		}
+	} else if (what === 'tale') {
+		const from = chooseCards(g, job, `${key}:from`, taleFrom(g, p), 1, p, `${job.title}: exhaust which Noldor or Dúnedain?`)
+		if (!from) return 'wait'
+		const a = from[0]
+		if (a === undefined) return 'ok'
+		const to = chooseCards(g, job, key, taleTo(g, a), 1, p, `${job.title}: ready whom?`)
+		if (!to) return 'wait'
+		for (const u of to) {
+			const will = stat(g, a, 'will')
+			g.inst[a].exhausted = true
+			g.inst[u].exhausted = false
+			for (const st of ['will', 'atk', 'def'] as const) g.inst[u].mods.push({ stat: st, n: will, until: 'phase' })
+			log(g, `${nameOf(g, a)} exhausts; ${nameOf(g, u)} readies with +${will} [willpower], [attack] and [defense].`)
+			g.jobs.splice(1, 0, ...collect(g, { k: 'exhaust', uid: a }), ...collect(g, { k: 'ready', uid: u }))
+		}
+	} else if (what === 'tides') {
+		// (choosing who pays replaces `that`)
+		const u = Number(((job.asked ??= {}).def ??= job.that[0] ?? -1))
+		if (!g.inst[u]) return 'ok'
+		const lead = active(g).flatMap((q) => heroes(g, q)).filter((h) => h.res > 0 && hasIcon(g, h.uid, 'Tactics'))
+		const can = lead.reduce((t, h) => t + h.res, 0) >= 2 ? lead.map((h) => h.uid) : []
+		const got = chooseCards(g, job, `${key}:pay`, can, 2, p, `${job.title}: tap Tactics heroes to spend 2 resources to ready the defender with +3 [attack]. Tap none to skip.`, true)
+		if (!got) return 'wait'
+		g.inst[u].mods.push({ stat: 'def', n: 3, until: 'attack' })
+		log(g, `${nameOf(g, u)} gets +3 [defense] for this attack.`)
+		const [a, b] = got.map((x) => g.inst[x])
+		if (a && (b || a.res >= 2)) {
+			a.res -= b ? 1 : 2
+			if (b) b.res -= 1
+			g.inst[u].exhausted = false
+			g.inst[u].mods.push({ stat: 'atk', n: 3, until: 'phase', next: true })
+			log(g, `${nameOf(g, u)} readies, with +3 [attack] for its next attack.`)
+		} else if (a) log(g, 'Not enough [tactics] resources chosen: none spent.')
+	} else if (what === 'untroubled') {
+		const deep = actives(g).some((l) => traitsOf(g, l).some((t) => t === 'Underground' || t === 'Dark'))
+		for (const u of active(g).flatMap((q) => characters(g, q)))
+			if (traitsOf(g, u.uid).includes('Dwarf')) u.mods.push({ stat: 'will', n: deep ? 2 : 1, until: 'phase' })
+		log(g, `Dwarf characters get +${deep ? 2 : 1} [willpower] until the end of the phase.`)
+	} else if (what === 'awake') {
+		g.awake = phaseKey(g)
+		log(g, 'Until the end of the phase, Rohan characters do not exhaust to commit to quests.')
+	} else if (what === 'south') {
+		const us = chooseCards(g, job, key, gifted(g), 1, p, `${job.title}: which location becomes active?`)
+		if (!us) return 'wait'
+		for (const u of us) {
+			if (g.active != null) toStaging(g, g.active)
+			g.inst[u].zone = 'active'
+			g.active = u
+			log(g, `${nameOf(g, u)} is the active location.`)
+			fire(g, { k: 'active', uid: u })
+			const x = attachments(g, u).length
+			for (const q of active(g)) raiseThreat(g, q, -x, job.title)
+		}
+	} else if (what === 'friend') {
+		const q = job.who
+		if (q === undefined || g.players[q]?.out) return 'ok'
+		const tired = heroes(g, q).filter((h) => h.exhausted).map((h) => h.uid)
+		const picks = [...(tired.length ? ['ready'] : []), 'draw', 'threat']
+		const a = (job.asked ??= {})
+		if (a[`${key}:which`] === undefined) {
+			g.queue.push({ kind: 'ask', title: job.title, text: `${pname(g, q)}: choose one.`, player: p, key: `${key}:which`, options: picks.map((x) => ({ ready: 'Ready a hero', draw: 'Draw 1 card', threat: 'Lower threat by 2' })[x]!) })
+			return 'wait'
+		}
+		const pick = picks[Number(a[`${key}:which`])]
+		if (pick === 'draw') job.steps.splice(job.i + 1, 0, { s: 'draw', who: 'that', n: 1 })
+		else if (pick === 'threat') raiseThreat(g, q, -2, job.title)
+		else {
+			const us = chooseCards(g, job, key, tired, 1, p, `${job.title}: ready which hero?`)
+			if (!us) return 'wait'
+			for (const u of us) {
+				g.inst[u].exhausted = false
+				log(g, `${nameOf(g, u)} readies.`)
+				g.jobs.splice(1, 0, ...collect(g, { k: 'ready', uid: u }))
+			}
+		}
+	} else if (what === 'small') {
+		const d = job.that[0]
+		const foe = job.attack != null ? g.inst[job.attack] : undefined
+		if (d == null || !foe?.shadows.length) return 'ok'
+		const us = chooseCards(g, job, key, smallTargets(g, p, foe.uid), 1, p, `${job.title}: aim the attack at which other enemy?`)
+		if (!us) return 'wait'
+		const none = foe.shadows.every((s) => !abilities(undefined, card(s).shadow).some((a) => a.kind === 'shadow'))
+		for (const u of us) {
+			if (none) foe.aim = u
+			log(g, none ? `No shadow effect: the attack will hit ${nameOf(g, u)}.` : 'There is a shadow effect: the attack resolves as normal.')
 		}
 	} else if (what === 'late') {
 		const us = chooseCards(g, job, key, lateOnes(g, p), 1, p, `${job.title}: who joins the quest?`)
@@ -4793,6 +4905,11 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (/declare an exhausted character you control as the defender/i.test(plain(c.text)) && !sunk(g, p).length) return false
 			// Proud Hunters: "Play only if you control…"; To the Eyrie: a player card; the two that exhaust a particular card
 			if (!partners(g, p, id)) return false
+			// Well Warned's two characters; Small Target's shadow card and second enemy; Tides of Fate's defender
+			if (c.name === 'Well Warned' && !nobleScout(g, p)) return false
+			if (c.name === 'Small Target' && !(ev.k === 'defender' && g.inst[ev.foe]?.shadows.length && smallTargets(g, p, ev.foe).length)) return false
+			if (c.name === 'Tides of Fate' && !(ev.k === 'atkRaised' && ev.defender != null)) return false
+			if (c.name === 'Renewed Friendship' && ev.k !== 'attached') return false
 			if (c.name === 'To the Eyrie' && !(ev.k === 'destroyed' && g.inst[ev.uid] && !g.inst[ev.uid].enc)) return false
 			if (c.name === 'Sterner than Steel' && !(ev.k === 'shadowFx' && steelCards(g, p, ev.defender).length)) return false
 			if (c.name === 'Swift and Strong' && !(ev.k === 'destroyed' && swiftCards(g, p, ev.by).length)) return false
@@ -4810,7 +4927,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				mine = ev.by.filter((u) => g.inst[u]?.ctl === p && isHero(g, u)).flatMap((u) => attachments(g, u)).filter((a) => !a.exhausted && /\bWeapon\b/.test(card(a.id).traits ?? '')).map((a) => a.uid)
 			if (mine.length) replies.push({ title: 'Play an event now?', steps: [{ s: 'offer', ids: [id], that: mine }], i: 0, src: null, player: p, that: mine, picks: {} })
 		}
-		if (ids.length) replies.push({ title: ids.every((id) => card(id).type === 'Ally') ? 'Put it into play from your hand?' : 'Play an event now?', steps: [{ s: 'offer', ids, that: ev.k === 'shadowFx' && ev.defender != null ? [ev.defender] : that }], i: 0, src: null, player: p, that, picks: {}, ...('foe' in ev ? { attack: ev.foe } : {}), ...(ev.k === 'destroyed' && g.inst[ev.uid] ? { by: ev.by, gone: { mire: 0, over: 0, id: g.inst[ev.uid].id, owner: g.inst[ev.uid].owner ?? g.inst[ev.uid].ctl ?? g.first } } : {}), ...(ev.k === 'threatUp' ? { placed: ev.n } : {}), ...(ev.k === 'damaged' ? { hurt: ev.uid, placed: (ev.now ?? 0) - (ev.was ?? 0) } : {}), ...(ev.k === 'leaves' && ev.to === 'discard' && g.inst[ev.uid] && !g.inst[ev.uid].enc ? { runaway: { id: g.inst[ev.uid].id, owner: g.inst[ev.uid].owner ?? g.inst[ev.uid].ctl ?? g.first } } : {}), ...(ev.k === 'leaves' && g.inst[ev.uid] && isCharacter(g, ev.uid) ? { fallen: stat(g, ev.uid, 'atk') } : {}), ...(GOING.has(ev.k) && uid != null && g.inst[uid]?.ctl != null ? { who: g.inst[uid].ctl! } : {}) })
+		if (ids.length) replies.push({ title: ids.every((id) => card(id).type === 'Ally') ? 'Put it into play from your hand?' : 'Play an event now?', steps: [{ s: 'offer', ids, that: (ev.k === 'shadowFx' || ev.k === 'atkRaised') && ev.defender != null ? [ev.defender] : that }], i: 0, src: null, player: p, that, picks: {}, ...('foe' in ev ? { attack: ev.foe } : {}), ...(ev.k === 'destroyed' && g.inst[ev.uid] ? { by: ev.by, gone: { mire: 0, over: 0, id: g.inst[ev.uid].id, owner: g.inst[ev.uid].owner ?? g.inst[ev.uid].ctl ?? g.first } } : {}), ...(ev.k === 'attached' && ev.hand !== undefined ? { who: ev.hand } : {}), ...(ev.k === 'explored' && g.inst[ev.uid] ? { gone: { mire: 0, over: 0, id: g.inst[ev.uid].id, owner: g.first } } : {}), ...(ev.k === 'threatUp' ? { placed: ev.n } : {}), ...(ev.k === 'damaged' ? { hurt: ev.uid, placed: (ev.now ?? 0) - (ev.was ?? 0) } : {}), ...(ev.k === 'leaves' && ev.to === 'discard' && g.inst[ev.uid] && !g.inst[ev.uid].enc ? { runaway: { id: g.inst[ev.uid].id, owner: g.inst[ev.uid].owner ?? g.inst[ev.uid].ctl ?? g.first } } : {}), ...(ev.k === 'leaves' && g.inst[ev.uid] && isCharacter(g, ev.uid) ? { fallen: stat(g, ev.uid, 'atk') } : {}), ...(GOING.has(ev.k) && uid != null && g.inst[uid]?.ctl != null ? { who: g.inst[uid].ctl! } : {}) })
 	}
 	return [...add, ...replies]
 }
@@ -5303,7 +5420,7 @@ function settle(g: Game) {
 			const vp = n(sideDef(g, i.uid).vp)
 			log(g, `🗺 ${nameOf(g, i.uid)} is ${isSideQuest(g, i.uid) ? 'completed' : 'explored'}${vp ? ` (+${vp} victory)` : ''}.`)
 			const side = isSideQuest(g, i.uid)
-			fire(g, side ? { k: 'stageDone', uid: i.uid } : { k: 'explored', uid: i.uid, active: i.zone === 'active' })
+			fire(g, side ? { k: 'stageDone', uid: i.uid } : { k: 'explored', uid: i.uid, active: i.zone === 'active', vp })
 			if (g.current === i.uid) g.current = null
 			if (nameOf(g, i.uid) === 'Orthanc' && questSays(g, /When Orthanc is explored, cancel any progress placed on the quest this phase and return Orthanc to the staging area/i)) {
 				const q = g.inst[g.quest!]
@@ -5942,7 +6059,15 @@ function sysJob(g: Game, k: SysJob) {
 			// "During the 'determine combat damage' step of an attack made by an enemy with Phantom, if any damage would be dealt by the attack,
 			// it is cancelled and the defending player raises his threat by an equal amount instead."
 			const eyes = /deals any amount of damage, cancel the damage and raise the defending player's threat by X instead/i.test(plain(sideDef(g, k.enemy).text)) // The Two Watchers
-			if (e.harmless) log(g, `${nameOf(g, k.enemy)} attacks ${pname(g, k.player)}: this attack deals no damage.`)
+			// Small Target: the attack goes to another enemy instead
+			const aim = e.aim != null && g.inst[e.aim] && isEnemy(g, e.aim) && (g.inst[e.aim].zone === 'engaged' || g.inst[e.aim].zone === 'staging') ? e.aim : null
+			delete e.aim
+			if (aim != null && !e.harmless) {
+				const dmg = Math.max(0, atk - stat(g, aim, 'def'))
+				log(g, `${nameOf(g, k.enemy)} attacks ${nameOf(g, aim)}: ${atk} [attack] vs ${stat(g, aim, 'def')} [defense].`)
+				dealDamage(g, aim, dmg, 'attack', [k.enemy])
+				checkDeaths(g, [k.enemy])
+			} else if (e.harmless) log(g, `${nameOf(g, k.enemy)} attacks ${pname(g, k.player)}: this attack deals no damage.`)
 			else if (((hasKw(g, k.enemy, 'Phantom') && !e.solid) || eyes) && (k.defender == null || g.inst[k.defender])) {
 				const dmg = k.defender == null ? atk : R.forbidden(g, 'damage', k.defender) ? 0 : Math.max(0, atk - wall() - kwNum(g, k.defender, 'Toughness'))
 				log(g, `👻 ${nameOf(g, k.enemy)} attacks ${pname(g, k.player)}${k.defender == null ? ', undefended' : `, ${nameOf(g, k.defender)} defends`}: ${dmg} damage becomes threat${eyes ? '' : ' (Phantom)'}.`)
@@ -5989,6 +6114,15 @@ function sysJob(g: Game, k: SysJob) {
 			// (undefended damage on a location comes before what follows the attack)
 			g.jobs.splice(g.jobs[0]?.title === 'Undefended attack' ? 1 : 0, 0, ...all.filter((u) => g.inst[u]).flatMap((u) => collect(g, { k: 'stood', uid: u, player: k.player, foe: k.enemy })), ...stood.flatMap((u) => collect(g, { k: 'defended', uid: u, player: k.player, foe: k.enemy })), ...collect(g, { k: 'attacks', uid: k.enemy, after: true, player: k.player, ...(all.length ? { defenders: all } : {}) }), ...held)
 			if (g.later?.length) g.jobs.unshift(sys({ k: 'afterAttack', enemy: k.enemy, base }, k.player))
+			return
+		}
+		case 'shadowWas': {
+			if (g.inst[k.enemy]) g.shadowWas = stat(g, k.enemy, 'atk')
+			return
+		}
+		case 'shadowRaised': {
+			if (g.inst[k.enemy] && g.shadowWas !== undefined && stat(g, k.enemy, 'atk') > g.shadowWas) fire(g, { k: 'atkRaised', uid: k.enemy, player: k.player, defender: k.defender })
+			delete g.shadowWas
 			return
 		}
 		case 'afterAttack': {
@@ -6546,6 +6680,9 @@ export function cantPlay(g: Game, p: number, index: number, free = false, pile =
 			if (g.phase !== 'combat' || g.attacksOver !== phaseKey(g)) return 'Play it after the enemy attacks are over.'
 			if (!engaged(g, p).some((e) => !card(e.id).unique && !hasKw(g, e.uid, 'Immune to player card effects'))) return 'No non-unique enemy is engaged with you.'
 		}
+		if (c.name === 'Well Warned' && !nobleScout(g, p)) return 'You need a unique Noble character and another unique Scout.'
+		if (c.name === 'South Away!' && !gifted(g).length) return 'No location in the staging area has a player card attached.'
+		if (c.name === 'Tale of Tinúviel' && !taleFrom(g, p).length) return 'You need a ready Noldor and a Dúnedain to ready, or the reverse.'
 		if (c.name === 'Late Adventurer' && !lateOnes(g, p).length) return 'You have no ready character off the quest.'
 		if (c.name === 'Ride Them Down' && !rideTargets(g).length) return 'There is no non-unique enemy in the staging area.'
 		if (c.name === 'Shadows Give Way' && !shadowed(g).length) return 'No enemy has a shadow card.'
@@ -7764,7 +7901,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 		log(g, `${c.name} is attached to ${nameOf(g, it.target!)}.`)
 		trapped(g, uid, it.target!)
 		fire(g, { k: 'enter', uid })
-		fire(g, { k: 'attached', uid, host: it.target! })
+		fire(g, { k: 'attached', uid, host: it.target!, hand: it.player })
 		const bare = isCharacter(g, it.target!) && attachments(g, it.target!).length === 1 ? traitsOf(g, it.target!) : undefined
 		fire(g, { k: 'played', uid, id, player: it.player, ...(bare ? { bare } : {}) })
 	} else {
@@ -7980,7 +8117,7 @@ function step(g: Game, it: Intent): string | null {
 				const i = g.inst[u]
 				i.committed = true
 				const fresh = i.came === g.round && heroes(g, it.player).some((h) => !R.isBlank(g, h) && /Allies you control do not exhaust to commit to the quest/i.test(plain(sideDef(g, h.uid).text)))
-				if (!fresh && i.easy !== g.round && !R.forbidden(g, 'tireQuest', u)) i.exhausted = true
+				if (!fresh && i.easy !== g.round && !(g.awake === phaseKey(g) && traitsOf(g, u).includes('Rohan')) && !R.forbidden(g, 'tireQuest', u)) i.exhausted = true
 			}
 			log(g, `${pname(g, it.player)} commits ${it.uids.length ? it.uids.map((u) => nameOf(g, u)).join(', ') : 'no one'} to the quest.`)
 			const evs: Ev[] = it.uids.map((u) => ({ k: 'commit', uid: u }))
@@ -8144,6 +8281,8 @@ function step(g: Game, it: Intent): string | null {
 			const jobs: Job[] = []
 			for (const s of e?.shadows ?? []) {
 				const sh = abilities(undefined, card(s).shadow).find((a) => a.kind === 'shadow')
+				// (Tides of Fate: how strong was the attacker before this card?)
+				if (sh) jobs.push(sys({ k: 'shadowWas', enemy: h.enemy }, h.player))
 				log(g, `🂠 Shadow: ${card(s).name}${sh ? '' : ' (no shadow effect)'}.`)
 				if (!sh) jobs.push(...collect(g, { k: 'shadowNone', uid: h.enemy }))
 				if (wizardryOf(s)) jobs.push(...collect(g, { k: 'shadowWizard', uid: h.enemy, id: s, player: h.player }))
@@ -8151,7 +8290,7 @@ function step(g: Game, it: Intent): string | null {
 					const j = effJob(g, `Shadow: ${card(s).name}`, sh.body, null, h.player, { srcId: s, attack: h.enemy, undefended: it.uid == null, shadow: true })
 					;(j as Job & { defender?: number | null }).defender = it.uid
 					j.fx = 'shadow'
-					jobs.push(...collect(g, { k: 'shadowFx', id: s, foe: h.enemy, player: h.player, defender: it.uid }), j)
+					jobs.push(...collect(g, { k: 'shadowFx', id: s, foe: h.enemy, player: h.player, defender: it.uid }), j, sys({ k: 'shadowRaised', enemy: h.enemy, player: h.player, defender: it.uid }, h.player))
 				}
 			}
 			jobs.push(sys({ k: 'attackDamage', enemy: h.enemy, player: h.player, defender: it.uid, ...(more.length ? { more } : {}) }, h.player))

@@ -115,6 +115,8 @@ export interface Inst {
 	solid?: boolean
 	/** "This attack deals no damage." (Gwaihir as a shadow card) */
 	harmless?: boolean
+	/** Small Target: this enemy's attack goes to that one. */
+	aim?: number
 }
 
 export interface Player {
@@ -262,6 +264,8 @@ export type SysJob =
 	| { k: 'failThreat'; n: number }
 	| { k: 'combat' }
 	| { k: 'enemyAttack'; enemy: number; player: number; noShadow?: boolean; /** Even if it's engaged with someone else. */ any?: boolean }
+	| { k: 'shadowWas'; enemy: number }
+	| { k: 'shadowRaised'; enemy: number; player: number; defender: number | null }
 	| { k: 'afterAttack'; enemy: number; base: Partial<Record<Tally, number>> }
 	| { k: 'attackDamage'; enemy: number; player: number; defender: number | null; /** Stand Together: the other defenders. */ more?: number[] }
 	| { k: 'playerAttacks'; player: number }
@@ -380,6 +384,10 @@ export interface Game {
 	/** Against the Shadow: the phase in which [spirit] characters defend with [willpower]. */
 	willDef?: string
 	/** Lords of the Eldar: the bonus Noldor characters have this round. */
+	/** We Do Not Sleep: the phase Rohan characters commit without exhausting. */
+	awake?: string
+	/** The attacker's [attack] before the shadow effect being resolved. */
+	shadowWas?: number
 	lords?: { round: number; n: number }
 	/** Ride Them Down: quest progress goes to this enemy as damage. */
 	ride?: { at: string; uid: number }

@@ -179,7 +179,7 @@ export type Step =
 	| { s: 'lead'; do: 'kin' | 'knowledge' | 'follow' | 'spare' }
 	/** Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch. */
 	/** Spirit events (spiritEvent() in engine.ts). */
-	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' | 'backPay' | 'back' | 'path' | 'pathReady' | 'lend' | 'lendBack' | 'elven' | 'elwing' | 'heirs' | 'late' | 'lords' | 'ride' | 'shadows' | 'think' | 'rings' }
+	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' | 'backPay' | 'back' | 'path' | 'pathReady' | 'lend' | 'lendBack' | 'elven' | 'elwing' | 'heirs' | 'late' | 'lords' | 'ride' | 'shadows' | 'think' | 'rings' | 'warned' | 'muster' | 'mustered' | 'peace' | 'tale' | 'tides' | 'untroubled' | 'awake' | 'south' | 'friend' | 'small' }
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
 	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
@@ -963,6 +963,17 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Discard each shadow card from each enemy in play\.?$/i, () => [{ s: 'spe', do: 'shadows' }]],
 	[/^Reduce the cost of the next card you play by 1 for each Pipe you control\.?$/i, () => [{ s: 'spe', do: 'think' }]],
 	[/^Reduce your threat by 1 for each Pipe you control\.\s+Each hero with a Pipe attachment gets \+1 \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'spe', do: 'rings' }]],
+	// Spirit events L-Z, second part
+	[/^reduce his threat by X,? where X is that enemy['’]s printed \[threat\]\.?$/i, () => [{ s: 'spe', do: 'warned' }]],
+	[/^~?Search the top 10 cards of your deck for up to 4 Rohan allies and put them into play\..*$/i, () => [{ s: 'spe', do: 'muster' }]],
+	[/^return it to the top of the encounter deck\.?$/i, () => [{ s: 'spe', do: 'peace' }]],
+	[/^(?:Exhaust a Noldor character to )?ready a Dúnedain character, or vice-versa\..*$/i, () => [{ s: 'spe', do: 'tale' }]],
+	[/^increase the defending character['’]s \[defense\] by 3 for that attack\..*$/i, () => [{ s: 'spe', do: 'tides' }]],
+	[/^Each Dwarf character gets \+1 \[willpower\] until the end of the phase\.\s+\(\+2 \[willpower\] instead .*$/i, () => [{ s: 'spe', do: 'untroubled' }]],
+	[/^Until the end of the phase, Rohan characters do not exhaust to commit to quests\.?$/i, () => [{ s: 'spe', do: 'awake' }]],
+	[/^Choose a location in the staging area with a player card attachment and make it the active location.*$/i, () => [{ s: 'spe', do: 'south' }]],
+	[/^(?:you may,? )?\(choose 1\): ready 1 of that player['’]s heroes, have that player draw 1 card, or lower that player['’]s threat by 2\.?$/i, () => [{ s: 'spe', do: 'friend' }]],
+	[/^choose another enemy engaged with you and reveal the attacking enemy['’]s shadow card\..*$/i, () => [{ s: 'spe', do: 'small' }]],
 	// Spirit attachments L-Z, first part
 	[/^cancel X damage just dealt to attached hero\.?$/i, () => [{ s: 'gear', do: 'livery' }]],
 	[/^\(choose two\): ready attached hero, add 1 resource to attached hero['\u2019]s resource pool, attached hero gets \+1 \[willpower\] until the end of the round, or put Miruvor on the top of your deck\.?$/i, () => [{ s: 'gear', do: 'miruvor' }]],
