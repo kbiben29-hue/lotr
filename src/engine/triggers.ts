@@ -73,7 +73,7 @@ export type Ev =
 	| { k: 'fort'; player: number; ok: boolean }
 	/** A [baggins] resource was spent or discarded (one event each). */
 	| { k: 'baggins' }
-	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean }
+	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean; event?: boolean }
 	/** A "When Revealed" effect (or a shadow effect) was cancelled. */
 	| { k: 'canceled'; id: string; shadow?: boolean; /** Who cancelled it. */ player?: number }
 	| { k: 'victory'; uid: number }
@@ -115,6 +115,8 @@ export interface Trig {
 	/** Damage equal to its quest points. */
 	full?: boolean
 	doomed?: boolean
+	/** Hobbit Pipe: only by an event card. */
+	event?: boolean
 	/** The destroyed enemy was engaged with another player. */
 	away?: boolean
 	/** Derufin: only an enemy that was engaged with someone. */
@@ -296,6 +298,7 @@ const T: [RegExp, Make][] = [
 	[/^(?:the |a )?'when revealed' effects?(?: of (a|an) (treachery|enemy|location))? is cancel+ed$/, (m) => [{ k: 'canceled', who: m[2] ? ({ type: m[2] } as Filter) : 'any' }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat from the doomed keyword$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]), doomed: true }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat(?: by any amount)?$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]) }]],
+	[/^your threat is reduced by an event card effect$/, () => [{ k: 'threatDown', p: 'you', event: true }]],
 	[new RegExp(`^${PLAYER} (?:reduces?|lowers?) (?:your|his|their) threat$`), (m) => [{ k: 'threatDown', p: playerOf(m[1]) }]],
 ]
 
@@ -450,6 +453,8 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'destroyed':
 			if (x.hp && L.hp(ev.uid) < x.hp) return false
 			return (!x.engaged || ev.foeOf !== undefined) && (!x.away || (ev.foeOf !== undefined && ev.foeOf !== you))
+		case 'threatDown':
+			return !x.event || !!ev.event
 		case 'threatUp':
 			return !x.doomed || !!ev.doomed
 		case 'canceled':

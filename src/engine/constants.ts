@@ -909,7 +909,8 @@ function places(t: string): Place[] | null {
 	if (/^the ring-bearer$/i.test(s)) return [{ holds: 'The One Ring' }]
 	const h = /^the hero with (.+)$/i.exec(s)
 	if (h) return isCardName(h[1]) ? [{ holds: h[1] }] : null
-	const whole = filterOf(s, { name: '', players: 1 })
+	// Hobbit Pipe, as some data has it: the noun is missing
+	const whole = filterOf(/^a Hobbit$/i.test(s) ? 'a Hobbit character' : s, { name: '', players: 1 })
 	if (whole && !/ or /.test(s)) return [{ f: whole }]
 	// "a [spirit] or Noldor hero", "Tom Bombadil or a Hobbit character"
 	const noun = /\b(hero|character|ally|enemy|location)\b(.*)$/i.exec(s)

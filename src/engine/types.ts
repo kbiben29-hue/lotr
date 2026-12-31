@@ -146,6 +146,8 @@ export interface Player {
 	tinker?: { at: string; n: number }
 	/** Heir of Valandil. */
 	heir?: { at: string; n: number }
+	/** King of Dale: the next Dale ally this phase. */
+	dale?: { at: string; n: number }
 	/** Soldier of Dol Amroth. */
 	soldier?: { at: string; n: number }
 	/** Man the Walls: the next ally this phase. */

@@ -172,7 +172,7 @@ export type Step =
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
 	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
 	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' | 'battle' | 'unseen' | 'skyward' | 'shire' | 'laststand' | 'steel' | 'eyrie' | 'proud' | 'swiftPay' | 'swift' }
-	| { s: 'gear'; do: 'hook' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
+	| { s: 'gear'; do: 'hook' | 'blade' | 'pony' | 'fall' | 'dale' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
@@ -674,7 +674,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	}],
 	[/^choose a player$/i, () => ({ s: 'pickPlayer', who: 'choose' })],
 	[/^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card(?: that was)?(?: just)?(?: revealed)?(?: (?:from|by) the encounter deck)?$/i, () => ({ s: 'cancel', what: 'wr' })],
-	[/^cancel (?:a|the) shadow effects?(?: of a card)?(?: just)?(?: triggered)?(?: during (?:combat|an attack))?$/i, () => ({ s: 'cancel', what: 'shadow' })],
+	[/^cancel (?:a|the) shadow effects?(?: of a card)?(?: just)?(?: triggered)?(?: during (?:combat|an attack)(?: that attached hero is defending)?)?$/i, () => ({ s: 'cancel', what: 'shadow' })],
 	[/^that enemy cannot attack you this round$/i, () => ({ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'attack' }], until: 'round' })],
 	[/^(?:the players|you|they) (?:have )?(win|won|lose|lost)(?: the game)?$/i, (m) => ({ s: 'end', win: /^w/i.test(m[1]) })],
 	[/^(?:its controller|the controlling player) is eliminated(?: from the game)?$/i, () => ({ s: 'eliminate', who: 'you' })],
@@ -930,6 +930,11 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	// Spirit attachments A-K
+	[/^add attached hero's \[willpower\] to its \[attack\] for this attack\.?$/i, () => [{ s: 'gear', do: 'blade' }]],
+	[/^add .+ to the victory display to reduce your threat by X, where X is the attached hero's threat cost\.?$/i, () => [{ s: 'gear', do: 'fall' }]],
+	[/^reduce the cost of the next Dale ally you play this phase by 1 for each different player attachment on attached hero\. That ally does not require a resource match\.?$/i, () => [{ s: 'gear', do: 'dale' }]],
+	[/^if attached hero is not committed to the quest, exhaust .+ and attached hero to commit attached hero to the quest\.?$/i, () => [{ s: 'gear', do: 'pony' }]],
 	// Spirit allies L-Z, first part
 	[/^if you have less than 3 cards in your hand, draw until you have 3 cards in your hand\.?$/i, () => [{ s: 'ally', do: 'lindir' }]],
 	[/^place 1 progress on a location \(2 progress instead if that location has the Forest trait\.?\)?\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'location' }, n: 1 } }, { s: 'when', cond: [{ x: { c: 'fighter', who: 'that', f: { type: 'card', trait: 'Forest' } } }], then: [{ s: 'progress', to: { r: 'that' }, n: 2 }], else: [{ s: 'progress', to: { r: 'that' }, n: 1 }] }]],
@@ -1230,7 +1235,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 /** Sentences of the Hobbit heroes that are more than one step. */
 const HOBBITS: [RegExp, () => Step[]][] = [
 	[/^until the end of the round, that enemy does not make engagement checks\.?$/i, () => [{ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'check' }], until: 'round' }]],
-	[/^That enemy does not make engagement checks against you this round\.?$/i, () => [{ s: 'ally', do: 'scout' }]],
+	[/^That enemy does not make engagement checks against you this (?:round|phase)\.?$/i, () => [{ s: 'ally', do: 'scout' }]],
 	[/^discard a shadow card dealt to an enemy you are engaged with\.?$/i, () => [{ s: 'dropShadow' }]],
 	// Sam Gamgee
 	[/^he gets \+1 \[willpower\] \+1 \[attack\] and \+1 \[defense\] until the end of the round\.?$/i, () => (['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))],

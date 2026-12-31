@@ -350,7 +350,7 @@ export function raiseThreat(g: Game, p: number, k: number, why = '') {
 	P.threat = Math.max(0, P.threat + k)
 	log(g, `${pname(g, p)}'s threat ${k >= 0 ? 'rises' : 'drops'} by ${Math.abs(k)} to ${P.threat}${why ? ` (${why})` : ''}.`)
 	if (P.threat >= maxThreat(g)) eliminate(g, p, `threat reached ${maxThreat(g)}`)
-	else if (k && g.round > 0) fire(g, { k: k > 0 ? 'threatUp' : 'threatDown', player: p, doomed: /^Doomed/.test(why) })
+	else if (k && g.round > 0) fire(g, { k: k > 0 ? 'threatUp' : 'threatDown', player: p, doomed: /^Doomed/.test(why), event: !!by && card(by).type === 'Event' })
 }
 /** Resources on The Black Gate. */
 const blackGate = (g: Game) => Object.values(g.inst).find((i) => nameOf(g, i.uid) === 'The Black Gate')?.res ?? 0
@@ -3781,7 +3781,38 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				checkDeaths(g)
 				return 'ok'
 			}
+			// The Fall of Gil-Galad: by now it went to the discard pile with its hero
+			if (s.do === 'fall') {
+				const id = g.inst[job.src ?? -1]?.id ?? job.srcId
+				const pile = g.players.find((P) => id && P.discard.includes(id))
+				if (!pile || !job.gone?.id) return 'ok'
+				pile.discard.splice(pile.discard.lastIndexOf(id!), 1)
+				g.victory.push(id!)
+				raiseThreat(g, job.player, -n(card(job.gone.id).cost), job.title)
+				return 'ok'
+			}
 			if (!self || !host) return 'ok'
+			if (s.do === 'blade') {
+				const k = stat(g, host.uid, 'will')
+				host.mods.push({ stat: 'atk', n: k, until: 'attack' })
+				log(g, `${nameOf(g, host.uid)} gets +${k} [attack] for this attack.`)
+				return 'ok'
+			}
+			if (s.do === 'dale') {
+				const P = g.players[job.player]
+				const k = new Set(attachments(g, host.uid).filter((a) => !a.enc).map((a) => card(a.id).name)).size
+				P.dale = { at: phaseKey(g), n: k }
+				log(g, `The next Dale ally ${P.name} plays this phase costs ${k} less and needs no resource match.`)
+				return 'ok'
+			}
+			if (s.do === 'pony') {
+				if (host.committed || host.exhausted) return 'ok'
+				self.exhausted = true
+				Object.assign(host, { committed: true, exhausted: true })
+				log(g, `${nameOf(g, host.uid)} commits to the quest.`)
+				g.jobs.splice(1, 0, ...collect(g, { k: 'commit', uid: host.uid }), ...collect(g, { k: 'exhaust', uid: host.uid }))
+				return 'ok'
+			}
 			if (s.do === 'mock') {
 				const got = chooseCards(g, job, key, alive(g).flatMap((p) => heroes(g, p)).map((h) => h.uid).filter((u) => u !== host.uid), 1, job.player, `${job.title}: tap the hero whose damage ${nameOf(g, host.uid)} will take.`)
 				if (!got) return 'wait'
@@ -4349,6 +4380,7 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (ev.k === 'stood' && !(g.inst[ev.foe] && isEnemy(g, ev.foe))) continue
 			// Vigilant Guard (another character), Round Shield (its character defends), Outmatched, Mighty Prowess
 			if (/^place 1 of that damage on attached character instead/i.test(a.body) && (guarding || uid === i.attachedTo)) continue
+			if (ev.k === 'shadowFx' && /that attached hero is defending/i.test(a.body) && ev.defender !== i.attachedTo) continue
 			if (ev.k === 'shadowFx' && /to give attached character \+2 \[defense\]|^give attached character \+2 \[defense\]/i.test(a.body) && ev.defender !== i.attachedTo) continue
 			if (/^ready the defending character/i.test(a.body) && !(ev.k === 'attacks' && ev.defenders?.some((u) => g.inst[u]?.exhausted))) continue
 			if (/^deal 1 damage to another enemy that shares a Trait/i.test(a.body) && !(ev.k === 'destroyed' && uid != null && g.inst[uid] && kin(g, g.inst[uid].id).some((u) => u !== uid))) continue
@@ -5846,13 +5878,16 @@ export function payers(g: Game, p: number, id: string): number[] {
 	const cotton = card(id).type === 'Ally' && mine.includes('Hobbit') && !(g.players[p].played ?? []).some((x) => card(x).type === 'Ally' && /\bHobbit\b/.test(card(x).traits ?? '')) &&
 		hs.some((h) => /the first Hobbit ally you play each round does not require a resource match/i.test(plain(sideDef(g, h.uid).text)) && !R.isBlank(g, h)) &&
 		Object.values(g.inst).some((x) => x.zone === 'engaged' && x.ctl === p && stat(g, x.uid, 'eng') > g.players[p].threat)
-	return hs.filter((h) => !keeps(h.uid)).filter((h) => cotton || playing(h.uid) || sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || harad(h.uid) || lends(h.uid)).map((h) => h.uid)
+	return hs.filter((h) => !keeps(h.uid)).filter((h) => cotton || playing(h.uid) || sp === 'Neutral' || devoted || g.players[p].anyMatch === id || (g.players[p].dale?.at === phaseKey(g) && daleAlly(id)) || (playsTop(g, h.uid) && /Leadership|Lore|Tactics|Spirit/.test(sp) && fromTop(g, p, id)) || hasIcon(g, h.uid, sp) || elrond(h.uid) || outlands(h.uid) || harad(h.uid) || lends(h.uid)).map((h) => h.uid)
 }
 /** Beregond: "Lower the cost to play Weapon and Armor attachments on Beregond by 2." With no target yet: the best there is. */
 function cheaperOn(g: Game, p: number, id: string, target?: number): number {
 	const traits = card(id).traits ?? ''
 	if (card(id).type !== 'Attachment') return 0
-	return Math.max(0, ...(target != null ? [target] : Object.keys(g.inst).map(Number)).map((u) => {
+	// Herugrim: "Reduce the cost to play Herugrim on Théoden by 1."
+	const own = /Reduce the cost to play (.+?) on (.+?) by (\d+)/i.exec(plain(card(id).text))
+	const onIt = own && own[1] === card(id).name && (target != null ? [target] : Object.keys(g.inst).map(Number)).some((u) => g.inst[u]?.zone === 'play' && nameOf(g, u) === own[2] && !attachTargetOk(g, id, u, p))
+	return (onIt ? Number(own![3]) : 0) + Math.max(0, ...(target != null ? [target] : Object.keys(g.inst).map(Number)).map((u) => {
 		const m = g.inst[u]?.zone === 'play' && /(?:Lower|Reduce) the cost to play (\w+)(?: and (\w+))? attachments on .+? by (\d+)/i.exec(plain(sideDef(g, u).text))
 		return m && [m[1], m[2]].some((t) => t && new RegExp(`\\b${t}\\b`).test(traits)) && !attachTargetOk(g, id, u, p) && !R.isBlank(g, g.inst[u]) ? Number(m[3]) : 0
 	}))
@@ -5867,6 +5902,8 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	if (tinker && tinker.at === phaseKey(g) && card(id).type === 'Attachment') k = Math.max(0, k - tinker.n)
 	const heir = g.players[p].heir
 	if (heir && heir.at === phaseKey(g) && dunedainAlly(id)) k = Math.max(0, k - heir.n)
+	const dale = g.players[p].dale
+	if (dale && dale.at === phaseKey(g) && daleAlly(id)) k = Math.max(0, k - dale.n)
 	const walls = g.players[p].walls
 	if (walls && walls.at === phaseKey(g) && card(id).type === 'Ally') k = Math.max(0, k - walls.n)
 	const storm = g.players[p].storm
@@ -5876,6 +5913,7 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	return g.players[p].grima === g.round ? Math.max(0, k - 1) : k
 }
 const dunedainAlly = (id: string) => card(id).type === 'Ally' && /\bDúnedain\./.test(card(id).traits ?? '')
+const daleAlly = (id: string) => card(id).type === 'Ally' && /\bDale\./.test(card(id).traits ?? '')
 /** Gríma: the card he made cheaper is Doomed 1. */
 function grimaPaid(g: Game, p: number, id: string) {
 	if (g.players[p].grima !== g.round) return
@@ -7269,6 +7307,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	if (silvanAlly(id)) delete P.cheaper
 	if (c.type === 'Attachment') delete P.tinker
 	if (dunedainAlly(id)) delete P.heir
+	if (daleAlly(id)) delete P.dale
 	if (c.type === 'Ally') delete P.storm
 	grimaPaid(g, it.player, id)
 	// a player card's own "Doomed X" (The Wizard's Voice)
@@ -7373,6 +7412,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 		if (!Object.values(g.inst).some((x) => x.damage && isCharacter(g, x.uid))) return 'Nobody is damaged.'
 		if (!g.players[by].hand.length && !i.res) return 'You need a card in hand or a resource on this hero.'
 	}
+	if (/^If attached hero is not committed to the quest/i.test(a.body) && (i.exhausted || !host || host.committed || host.exhausted || R.forbidden(g, 'commit', host.uid))) return 'The attached hero can’t commit.'
 	if (/^choose an Eagle ally\./i.test(a.body) && !eagles(g).length) return 'No Eagle ally in play.'
 	if (/(?:^Give control of .+ to another player|^Choose another player\. That player gains control)/i.test(a.body) && active(g).length < 2) return 'There is no other player.'
 	if (!costSteps(g, a.cost, uid, by, nameOf(g, uid)).ok) return `You can’t pay for that now: ${a.cost}.`

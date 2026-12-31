@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**91 of 281 jobs done. 2163 of 5229 cards (41%) need nothing more.**
+**92 of 281 jobs done. 2172 of 5229 cards (42%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (19/33)
+## 6. Allies, attachments and events (20/33)
 
 The cards you build decks with, by sphere.
 
@@ -138,18 +138,18 @@ The cards you build decks with, by sphere.
 - [x] **P-spirit-allies-a-k-3** ~~Spirit allies A-K, third part (Glorfindel, Greyflood Wanderer: how they are played)~~
 - [x] **P-spirit-allies-l-z** ~~Spirit allies L-Z, first part (Lindir, Pelargir Shipwright, Rider of Rohan, Rider of the Mark, Rohirrim Scout, Sam Gamgee, Woodland Courier)~~
 - [x] **P-spirit-allies-l-z-2** ~~Spirit allies L-Z, second part (Long Lake Fisherman, Minas Tirith Lampwright, Wild Stallion, Prince Imrahil, Linhir Sea-captain)~~
-- [ ] **P-spirit-attachments-a-k** Spirit attachments A-K · 11
+- [x] **P-spirit-attachments-a-k** ~~Spirit attachments A-K~~
 - [ ] **P-spirit-attachments-l-z** Spirit attachments L-Z · 18
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 29
 - [ ] **P-spirit-events-l-z** Spirit events L-Z · 30
-- [ ] **P-lore-allies-a-k** Lore allies A-K · 26
+- [ ] **P-lore-allies-a-k** Lore allies A-K · 25
 - [ ] **P-lore-allies-l-z** Lore allies L-Z · 19
 - [ ] **P-lore-attachments-a-k** Lore attachments A-K · 13
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
 - [ ] **P-lore-events-a-k** Lore events A-K · 42
 - [ ] **P-lore-events-l-z** Lore events L-Z · 28
 - [ ] **P-neutral-allies-a-z** Neutral allies · 18
-- [ ] **P-neutral-attachments-a-z** Neutral attachments · 37
+- [ ] **P-neutral-attachments-a-z** Neutral attachments · 36
 - [ ] **P-neutral-events-a-z** Neutral events · 26
 - [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 39
 
