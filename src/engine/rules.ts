@@ -64,11 +64,13 @@ const midnight = (g: Game) => g.active != null && /treat the text box of each po
 const inGlade = (g: Game, i: Game['inst'][number]) => i.zone === 'attached' && !i.captive && g.active != null && !/Objective/.test(sideDef(g, i.uid)?.type ?? '') && /treat each non-objective attachment's text box as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
 /** Shelob's Poison: "Treat attached hero's text box as blank, except for Traits." */
 const stung = (g: Game, i: Game['inst'][number]) => i.zone === 'play' && Object.values(g.inst).some((a) => a.attachedTo === i.uid && a.zone === 'attached' && /Treat attached hero's text box as blank/i.test(plain(card(a.id).text)))
+/** Thrór's Key: "Treat attached location's printed text box as blank". */
+const keyed = (g: Game, i: Game['inst'][number]) => (i.zone === 'staging' || i.zone === 'active') && sideDef(g, i.uid)?.type === 'Location' && Object.values(g.inst).some((a) => a.attachedTo === i.uid && a.zone === 'attached' && /Treat attached location.s printed text box as blank/i.test(sideDef(g, a.uid)?.text ?? ''))
 /** Retreat from Osgiliath: a player's ally in the staging area: nobody controls it, its text is blank, it is immune to player card effects. */
 export const stray = (g: Game, i: Game['inst'][number]) => i.zone === 'staging' && !i.enc && sideDef(g, i.uid).type === 'Ally'
 /** Waste of Dagorlad: "While … is the active location, treat the text box of each ally as if it were blank (except for Traits)." */
 const wasted = (g: Game, i: Game['inst'][number]) => i.zone === 'play' && g.active != null && !!g.inst[g.active] && /Ally/.test(sideDef(g, i.uid)?.type ?? '') && /is the active location, treat the (?:printed )?text box of each ally as if it were blank/i.test(sideDef(g, g.active)?.text ?? '')
-export const isBlank = (g: Game, i: Game['inst'][number]) => stray(g, i) || wasted(g, i) || inGlade(g, i) || stung(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
+export const isBlank = (g: Game, i: Game['inst'][number]) => stray(g, i) || wasted(g, i) || inGlade(g, i) || stung(g, i) || keyed(g, i) || i.blank === g.round || !!i.blankTill || (!!i.poison && midnight(g))
 const youOf = (g: Game, src: number) => (about.at?.src === src ? about.at.p : undefined) ?? g.inst[src]?.ctl ?? g.inst[src]?.owner ?? g.first
 
 function targetUid(g: Game, src: number, t: Rule['t'], uid: number): boolean {

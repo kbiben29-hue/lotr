@@ -73,6 +73,8 @@ export type Ev =
 	| { k: 'fort'; player: number; ok: boolean }
 	/** A [baggins] resource was spent or discarded (one event each). */
 	| { k: 'baggins' }
+	| { k: 'handDiscard'; player: number; ids: string[] }
+	| { k: 'unquest'; uid: number }
 	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean; event?: boolean }
 	/** A "When Revealed" effect (or a shadow effect) was cancelled. */
 	| { k: 'canceled'; id: string; shadow?: boolean; /** Who cancelled it. */ player?: number }
@@ -298,6 +300,8 @@ const T: [RegExp, Make][] = [
 	[/^(?:the |a )?'when revealed' effects?(?: of (a|an) (treachery|enemy|location))? is cancel+ed$/, (m) => [{ k: 'canceled', who: m[2] ? ({ type: m[2] } as Filter) : 'any' }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat from the doomed keyword$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]), doomed: true }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat(?: by any amount)?$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]) }]],
+	[/^a card is discarded from your hand$/, () => [{ k: 'handDiscard', p: 'you' }]],
+	[/^(.+?) is removed from the quest$/, (m) => [{ k: 'unquest', who: W(m[1]) }]],
 	[/^your threat is reduced by an event card effect$/, () => [{ k: 'threatDown', p: 'you', event: true }]],
 	[new RegExp(`^${PLAYER} (?:reduces?|lowers?) (?:your|his|their) threat$`), (m) => [{ k: 'threatDown', p: playerOf(m[1]) }]],
 ]

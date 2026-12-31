@@ -51,6 +51,8 @@ export interface Inst {
 	facedown?: string[]
 	/** Encounter cards dealt face down as shadow cards (card ids). */
 	shadows: string[]
+	/** Silver Lamp: those of them dealt face up. */
+	lit?: string[]
 	committed?: boolean
 	/** Grappling Hook: quests with its attack this round. */
 	hooked?: number
@@ -144,6 +146,8 @@ export interface Player {
 	cheaper?: { at: string; n: number }
 	/** Erebor Toymaker: the next attachment this phase is cheaper. */
 	tinker?: { at: string; n: number }
+	/** To the Sea, to the Sea!: the next Noldor ally this phase costs this much less. */
+	sea?: { at: string; n: number }
 	/** Heir of Valandil. */
 	heir?: { at: string; n: number }
 	/** King of Dale: the next Dale ally this phase. */
@@ -293,6 +297,8 @@ export type Prompt =
 	| { kind: 'gameOver'; win: boolean; reason: string }
 
 export interface Game {
+	/** Warden of Arnor: the round in which the first location has been revealed. */
+	locRound?: number
 	/** Minas Tirith Lampwright: the card type named for the next encounter card revealed. */
 	lamp?: string
 	v: 1

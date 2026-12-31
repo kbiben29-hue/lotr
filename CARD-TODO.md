@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**93 of 282 jobs done. 2180 of 5229 cards (42%) need nothing more.**
+**94 of 282 jobs done. 2190 of 5229 cards (42%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (21/34)
+## 6. Allies, attachments and events (22/34)
 
 The cards you build decks with, by sphere.
 
@@ -140,7 +140,7 @@ The cards you build decks with, by sphere.
 - [x] **P-spirit-allies-l-z-2** ~~Spirit allies L-Z, second part (Long Lake Fisherman, Minas Tirith Lampwright, Wild Stallion, Prince Imrahil, Linhir Sea-captain)~~
 - [x] **P-spirit-attachments-a-k** ~~Spirit attachments A-K~~
 - [x] **P-spirit-attachments-l-z** ~~Spirit attachments L-Z, first part (Light of Valinor, Livery of the Tower, Mirror of Galadriel, Miruvor, Mithril Shirt, Snowmane, Star Brooch)~~
-- [ ] **P-spirit-attachments-l-z-2** Spirit attachments L-Z, second part (Map of Earnil, Silver Harp, Silver Lamp, Thrór’s Key, To the Sea, Warden of Arnor, Windfola) · 9
+- [x] **P-spirit-attachments-l-z-2** ~~Spirit attachments L-Z, second part (Map of Earnil, Silver Harp, Silver Lamp, Thrór’s Key, To the Sea, Warden of Arnor, Windfola)~~
 - [ ] **P-spirit-events-a-k** Spirit events A-K · 29
 - [ ] **P-spirit-events-l-z** Spirit events L-Z · 30
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 25
@@ -306,7 +306,7 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 - [ ] **A-heroes** ALeP heroes · 62
 - [ ] **A-leadership** ALeP Leadership allies, attachments and events · 48
 - [ ] **A-tactics** ALeP Tactics allies, attachments and events · 54
-- [ ] **A-spirit** ALeP Spirit allies, attachments and events · 46
+- [ ] **A-spirit** ALeP Spirit allies, attachments and events · 42
 - [ ] **A-lore** ALeP Lore allies, attachments and events · 54
 - [ ] **A-neutral** ALeP Neutral allies, attachments and events · 51
 - [ ] **A-rest** ALeP player side quests and the rest · 2

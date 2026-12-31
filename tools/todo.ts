@@ -100,6 +100,9 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Silver Lamp: lamplit(); Warden of Arnor: reveal()
+	[/shadow cards dealt to enemies engaged with you are dealt face up/i, (c) => c.name === 'Silver Lamp'],
+	[/place 1 progress on the first location revealed by the encounter deck/i, (c) => c.name === 'Warden of Arnor'],
 	// Snowmane: slots()
 	[/^if attached hero is theoden, .+ loses the restricted keyword\.?$/i, () => true],
 	// Herugrim: cheaperOn()

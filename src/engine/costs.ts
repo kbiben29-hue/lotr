@@ -15,6 +15,8 @@ export function readCost(cost: string, name: string): Step[] | null {
 	t = t.replace(/\b(him|her|himself|herself|itself|it)\b(?!s?\w)/g, 'this')
 	// Livery of the Tower: X is picked, and paid, by the effect itself
 	if (name === 'Livery of the Tower' && /^spend X resources from attached hero's pool$/i.test(bare(cost).trim().replace(/\.$/, ''))) return []
+	// To the Sea, to the Sea!: the cards are picked, and discarded, by the effect itself
+	if (/^exhaust this and discard X cards from your hand$/i.test(t)) return [{ s: 'exhaust', to: { r: 'self' } }]
 	const out: Step[] = []
 	let ok = true
 	// "Exhaust X and Y" / "Exhaust and discard X" / "Spend 1 resource and discard X"

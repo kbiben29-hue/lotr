@@ -976,6 +976,10 @@ function PromptPanel({
 						<span>
 							<Icon k="attack" /> <b>{stat(g, e, 'atk')}</b> attack · {g.inst[e].shadows.length} shadow card{g.inst[e].shadows.length === 1 ? '' : 's'}
 						</span>
+						{/* Silver Lamp: the faceup ones */}
+						{g.inst[e].shadows.filter((id) => g.inst[e].lit?.includes(id)).map((id, k) => (
+							<img key={k} src={cardImg(id)} alt={card(id).name} data-look={id} />
+						))}
 					</div>
 					<p className="sub">{head.all ? <><b>Anchor Watch:</b> these characters are defending (their defense adds up and one of them takes the damage); confirm. </> : head.max ? <><b>Hold the Line:</b> tap up to {head.max} characters (their defense adds up and one of them takes the damage), then confirm. </> : head.many ? <><b>Stand Together:</b> tap as many of your characters as you like (they exhaust; their defense adds up and one of them takes the damage), then confirm. </> : <>Tap the character that defends (it exhausts; damage = attack − its defense), then confirm. </>}{hasKw(g, e, 'Phantom') ? <><b>Phantom:</b> nobody takes damage from this attack; your threat goes up by that much instead (all of it if undefended).</> : 'Or let the attack through: all of it goes to one hero, and shadow effects get worse.'}</p>
 					{row(head.options, (u) => defs.includes(u), toggleDef, (u) => <><Icon k="defense" /> {stat(g, u, 'def')}</>)}

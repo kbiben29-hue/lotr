@@ -168,11 +168,11 @@ export type Step =
 	/** Mariner's Compass: a location from the top 5 of the encounter deck changes places with one in staging. */
 	| { s: 'compass' }
 	/** Tome of Atanatar: play a Leadership event from your discard pile; it goes under your deck. */
-	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' }
+	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' | 'Spirit' }
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
 	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
 	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' | 'battle' | 'unseen' | 'skyward' | 'shire' | 'laststand' | 'steel' | 'eyrie' | 'proud' | 'swiftPay' | 'swift' }
-	| { s: 'gear'; do: 'hook' | 'blade' | 'pony' | 'fall' | 'dale' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' | 'livery' | 'miruvor' }
+	| { s: 'gear'; do: 'hook' | 'blade' | 'pony' | 'fall' | 'dale' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' | 'livery' | 'miruvor' | 'windfola' | 'harp' | 'sea' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
@@ -654,6 +654,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^each player chooses 1 non-\[fellowship\] hero he controls to be a Captive\b.*$/i, () => ({ s: 'captive', do: 'take' })],
 	[/^the first player attaches 1 of the Captives to (?:him|this)$/i, () => ({ s: 'captive', do: 'attach' })],
 	[/^if this is defeated, place the attached Captive faceup underneath To Isengard$/i, () => []],
+	// Thrór's Key: what it gains is read by keyed() in rules.ts
+	[/^while attached to a location, thr.r's key gains: "treat attached location's printed text box as blank, except for traits\."$/i, () => []],
 	// Mirror of Galadriel: searching the top of the deck shuffles it already
 	[/^shuffle the rest back into your deck$/i, () => []],
 	[/^deal (\d+) damage to the attached Captive$/i, (m) => ({ s: 'captive', do: 'hurt', n: Number(m[1]) })],
@@ -935,6 +937,8 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	// Spirit attachments L-Z, first part
 	[/^cancel X damage just dealt to attached hero\.?$/i, () => [{ s: 'gear', do: 'livery' }]],
 	[/^\(choose two\): ready attached hero, add 1 resource to attached hero['\u2019]s resource pool, attached hero gets \+1 \[willpower\] until the end of the round, or put Miruvor on the top of your deck\.?$/i, () => [{ s: 'gear', do: 'miruvor' }]],
+	// Spirit attachments L-Z, second part
+	[/^reduce the cost of the next Noldor ally played this phase by X \(to a minimum of 1\)\.?$/i, () => [{ s: 'gear', do: 'sea' }]],
 	// Spirit attachments A-K
 	[/^add attached hero's \[willpower\] to its \[attack\] for this attack\.?$/i, () => [{ s: 'gear', do: 'blade' }]],
 	[/^add .+ to the victory display to reduce your threat by X, where X is the attached hero's threat cost\.?$/i, () => [{ s: 'gear', do: 'fall' }]],
@@ -1007,7 +1011,7 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],
 	[/^search the top 5 cards of the encounter deck for a location\. Switch that location with a location in the staging area\. Shuffle the encounter deck\.?$/i, () => [{ s: 'compass' }]],
-	[/^play any \[(leadership|tactics)\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, (m) => [{ s: 'tome', sphere: /^tactics$/i.test(m[1]) ? 'Tactics' : 'Leadership' }]],
+	[/^play any \[(leadership|tactics|spirit)\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, (m) => [{ s: 'tome', sphere: /^tactics$/i.test(m[1]) ? 'Tactics' : /^spirit$/i.test(m[1]) ? 'Spirit' : 'Leadership' }]],
 	// Tactics events A-K
 	[/^cancel X damage just dealt to a hero\.?$/i, () => [{ s: 'tev', do: 'close' }]],
 	[/^cancel up to 2 points of damage just dealt to a Gondor character\.?$/i, () => [{ s: 'tev', do: 'discipline' }]],
@@ -1145,6 +1149,8 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		return [...(rid[1].trim() ? parseEffect(rid[1], ctx) : []), { s: 'riddle', on, top: Number(rid[3] ?? 1) }, ...(rid[4].trim() ? parseEffect(rid[4], ctx) : [])]
 	}
 	if (ctx.name === 'Mithril Shirt' && /^reduce that amount by 1\.?$/i.test(t.trim())) return [{ s: 'ally', do: 'honour' }]
+	if (ctx.name === 'Silver Harp' && /^return that card to your hand\.?$/i.test(t.trim())) return [{ s: 'gear', do: 'harp' }]
+	if (ctx.name === 'Windfola' && /^commit that character to the quest\.?$/i.test(t.trim())) return [{ s: 'gear', do: 'windfola' }]
 	for (const [re, make] of WHOLE) {
 		const m = re.exec(t.trim())
 		if (m) return make(m)

@@ -96,3 +96,7 @@
 ## Spirit attachments L-Z, first part (`spirit-attachments-lz.test.ts`)
 
 `gear` steps `livery` (X resources, picked on the hero's card) and `miruvor` (two picks in turn; its hero is kept in `job.picks.host`, since discarding it is the cost). Star Brooch: act `lowerWill`, read by `stat()` and `statBonus()`. Snowmane: `slots()` depends on the host.
+
+## Spirit attachments L-Z, second part (`spirit-attachments-lz2.test.ts`)
+
+`gear` steps `windfola`, `harp`, `sea` (`Player.sea`, read by `costOf`). Events `handDiscard` (`handGone()`, one per batch of cards) and `unquest` (removed from the quest, not the end of the phase). Map of Earnil is `tome` with Spirit (Response events are not offered). Silver Lamp: `lamplit()` / `Inst.lit`, shown in the defend prompt. Thrór's Key: `keyed()` in rules.ts. Warden of Arnor: `reveal()`, `g.locRound`.
