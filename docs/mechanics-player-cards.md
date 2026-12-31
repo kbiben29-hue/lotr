@@ -100,3 +100,7 @@
 ## Spirit attachments L-Z, second part (`spirit-attachments-lz2.test.ts`)
 
 `gear` steps `windfola`, `harp`, `sea` (`Player.sea`, read by `costOf`). Events `handDiscard` (`handGone()`, one per batch of cards) and `unquest` (removed from the quest, not the end of the phase). Map of Earnil is `tome` with Spirit (Response events are not offered). Silver Lamp: `lamplit()` / `Inst.lit`, shown in the defend prompt. Thrór's Key: `keyed()` in rules.ts. Warden of Arnor: `reveal()`, `g.locRound`.
+
+## Spirit events A-K, first part (`spirit-events-ak.test.ts`)
+
+`spe` steps (`spiritEvent()`). Against the Shadow: `g.willDef` (read by `stat()`). Fair and Perilous: `Mod.addWill`. Flight to the Sea: `Player.winds`. Free to Choose: the `threatUp` event carries `n` and `enc` (not for player cards, refresh, failed quest or by-hand changes); a player card's own Doomed passes `mine` to `raiseThreat()`. Island Amid Perils: its cost step `islandPay` keeps the ally's cost in `job.fallen`.

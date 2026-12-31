@@ -16,6 +16,8 @@ export interface Mod {
 	over?: number
 	/** Swift and Strong: gone once this character has attacked. */
 	next?: boolean
+	/** Fair and Perilous: add the current [willpower] too. */
+	addWill?: boolean
 	/** "reduce its [willpower] to 0": the stat is this number, whatever else it gets. */
 	set?: number
 }
@@ -125,6 +127,8 @@ export interface Player {
 	rangers?: number
 	/** Set-aside Eagles of the North shuffled in (Flight of the Eagles). */
 	eagles?: number
+	/** Flight to the Sea: set aside copies of Wind from the Sea already used. */
+	winds?: number
 	/** Knife-work: draws for each enemy destroyed by his attacks in this phase. */
 	knife?: string
 	threat: number
@@ -370,6 +374,8 @@ export interface Game {
 	stagingBonus?: number
 	/** Trained for War: a quest without Siege has Battle until the end of the phase. */
 	battle?: boolean
+	/** Against the Shadow: the phase in which [spirit] characters defend with [willpower]. */
+	willDef?: string
 	/** Each damage on an active location adds this much [threat] to the staging area until the end of the phase (Shelterless Land). */
 	stagingDamage?: number
 	/** The Council of Elrond: the faceup cards, with whose they are. */

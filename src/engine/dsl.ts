@@ -178,6 +178,8 @@ export type Step =
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
 	| { s: 'lead'; do: 'kin' | 'knowledge' | 'follow' | 'spare' }
 	/** Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch. */
+	/** Spirit events (spiritEvent() in engine.ts). */
+	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' }
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
 	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
@@ -934,6 +936,17 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	// Spirit events A-K, first part
+	[/^Until the end of the phase, \[spirit\] characters use their \[willpower\] instead of \[defense\]\.?$/i, () => [{ s: 'spe', do: 'shadow' }]],
+	[/^reduce your threat by an equal amount\.?$/i, () => [{ s: 'spe', do: 'free' }]],
+	[/^reduce your threat by X where X is the printed cost of the ally returned to your hand\.?$/i, () => [{ s: 'spe', do: 'island' }]],
+	[/^Choose X questing Hobbit characters you control\.\s+Ready each chosen character and remove them from the quest\.\s+Then, reduce your threat by X\.?$/i, () => [{ s: 'spe', do: 'elevenses' }]],
+	[/^Shuffle a set[ -]aside Wind from the Sea into the encounter deck\.\s+Then, remove Flight to the Sea from the game\.?$/i, () => [{ s: 'spe', do: 'wind' }]],
+	[/^Choose a Noldor or Silvan character\.\s+Until the end of the phase, add that character['’]s \[willpower\] to its \[attack\]\.?$/i, () => [{ s: 'spe', do: 'fair' }]],
+	[/^put that enemy on the bottom of the encounter deck\.\s+If your threat is lower than that enemy['’]s engagement cost, set your threat equal to the engagement cost of that enemy\.?$/i, () => [{ s: 'spe', do: 'elbereth' }]],
+	[/^Choose a Silvan or Noldor ally you control\.\s+That ally gets \+2 \[willpower\] until the end of the phase\.\s+At the end of the phase, shuffle that ally into its owner['’]s deck if it is still in play\.?$/i, () => [{ s: 'spe', do: 'children' }]],
+	[/^Choose a hero you control\.\s+Each hero with lower threat cost than the chosen hero gets \+2 \[defense\] until the end of the phase\.\s+Then, the players as a group may spend 2 \[leadership\] resources to give \+2 \[attack\] to each hero with lower threat cost than the chosen hero until the end of the phase\.?$/i, () => [{ s: 'spe', do: 'inspire' }]],
+	[/^Choose a hero\.\s+That hero gets \+2 \[willpower\] until the end of the phase\.\s+Then, if your threat is 20 or less and this is the first time you played a copy of Courage Awakened this round, return this card to your hand instead of discarding it\.?$/i, () => [{ s: 'mod', to: { r: 'choose', f: { type: 'hero' }, n: 1 }, stat: 'will', n: 2, until: 'phase' }, { s: 'lead3', do: 'swift' }]],
 	// Spirit attachments L-Z, first part
 	[/^cancel X damage just dealt to attached hero\.?$/i, () => [{ s: 'gear', do: 'livery' }]],
 	[/^\(choose two\): ready attached hero, add 1 resource to attached hero['\u2019]s resource pool, attached hero gets \+1 \[willpower\] until the end of the round, or put Miruvor on the top of your deck\.?$/i, () => [{ s: 'gear', do: 'miruvor' }]],

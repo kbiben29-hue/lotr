@@ -480,6 +480,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				add('P-spirit-allies-l-z-2', 'P', 'Spirit allies L-Z, second part (Long Lake Fisherman, Minas Tirith Lampwright, Wild Stallion, Prince Imrahil, Linhir Sea-captain)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
 				continue
 			}
+			if (sp === 'Spirit' && t === 'Event' && s === 'A-K') {
+				const later = /^(Desperate Alliance|Backtrack|Elven-light|A Desperate Path|Elwing's Flight|Heirs of E[aä]rendil|Helm! Helm!)$/
+				const plainName = (c: CardDef) => c.name.replace(/’/g, "'")
+				add('P-spirit-events-a-k', 'P', 'Spirit events A-K, first part (Against the Shadow, A Elbereth!, Children of the Sea, Courage Awakened, Elevenses, Fair and Perilous, Flight to the Sea, Free to Choose, Inspiring Presence, Island Amid Perils)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(plainName(c))))
+				add('P-spirit-events-a-k-2', 'P', 'Spirit events A-K, second part (Backtrack, A Desperate Path, Desperate Alliance, Elven-light, Elwing’s Flight, Heirs of Eärendil, Helm! Helm!)', player.filter((c) => c.sphere === sp && c.type === t && later.test(plainName(c))))
+				continue
+			}
 			if (sp === 'Spirit' && t === 'Attachment' && s === 'L-Z') {
 				const later = /^(Map of Earnil|Silver Harp|Silver Lamp|Thr[oó]r's Key|To the Sea, to the Sea!|Warden of Arnor|Windfola)$/
 				const plainName = (c: CardDef) => c.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'")

@@ -59,6 +59,8 @@ function refOf(s: string): Ref | null {
 function one(p: string): Step[] | null {
 	let m: RegExpExecArray | null
 	const t = p.replace(/ from play$/i, '')
+	// Island Amid Perils: its printed cost is remembered
+	if (/^return a silvan ally you control to your hand$/i.test(t)) return [{ s: 'spe', do: 'islandPay' }]
 	// Hail of Stones, Goblin-cleaver
 	if (/^exhaust X characters$/i.test(t)) return [{ s: 'tev', do: 'hail' }]
 	if (/^exhaust a weapon card attached to a hero you control$/i.test(t)) return [{ s: 'tev', do: 'weapon' }]

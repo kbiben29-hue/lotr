@@ -75,7 +75,7 @@ export type Ev =
 	| { k: 'baggins' }
 	| { k: 'handDiscard'; player: number; ids: string[] }
 	| { k: 'unquest'; uid: number }
-	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean; event?: boolean }
+	| { k: 'threatUp' | 'threatDown'; player: number; doomed?: boolean; event?: boolean; /** By how much, and whether an encounter card did it. */ n?: number; enc?: boolean }
 	/** A "When Revealed" effect (or a shadow effect) was cancelled. */
 	| { k: 'canceled'; id: string; shadow?: boolean; /** Who cancelled it. */ player?: number }
 	| { k: 'victory'; uid: number }
@@ -134,6 +134,8 @@ export interface Trig {
 	burgle?: boolean
 	/** "an encounter card effect is canceled": shadow effects too. */
 	anyFx?: boolean
+	/** "raised by an encounter card effect". */
+	enc?: boolean
 	/** Cards drawn by a player card's effect. */
 	card?: boolean
 	/** Drawn at the beginning of the resource phase. */
@@ -300,6 +302,7 @@ const T: [RegExp, Make][] = [
 	[/^(?:the |a )?'when revealed' effects?(?: of (a|an) (treachery|enemy|location))? is cancel+ed$/, (m) => [{ k: 'canceled', who: m[2] ? ({ type: m[2] } as Filter) : 'any' }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat from the doomed keyword$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]), doomed: true }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat(?: by any amount)?$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]) }]],
+	[/^your threat is raised by an encounter card effect$/, () => [{ k: 'threatUp', p: 'you', enc: true }]],
 	[/^a card is discarded from your hand$/, () => [{ k: 'handDiscard', p: 'you' }]],
 	[/^(.+?) is removed from the quest$/, (m) => [{ k: 'unquest', who: W(m[1]) }]],
 	[/^your threat is reduced by an event card effect$/, () => [{ k: 'threatDown', p: 'you', event: true }]],
@@ -461,7 +464,7 @@ export function trigMatches(x: Trig, ev: Ev, self: number | null, you: number, L
 		case 'threatDown':
 			return !x.event || !!ev.event
 		case 'threatUp':
-			return !x.doomed || !!ev.doomed
+			return (!x.doomed || !!ev.doomed) && (!x.enc || !!ev.enc)
 		case 'canceled':
 			return !!x.anyFx || !ev.shadow
 		case 'attacks':
