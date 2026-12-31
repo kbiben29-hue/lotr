@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**100 of 284 jobs done. 2260 of 5228 cards (43%) need nothing more.**
+**101 of 285 jobs done. 2267 of 5228 cards (43%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (28/36)
+## 6. Allies, attachments and events (29/37)
 
 The cards you build decks with, by sphere.
 
@@ -147,9 +147,10 @@ The cards you build decks with, by sphere.
 - [x] **P-spirit-events-l-z-2** ~~Spirit events L-Z, second part (Renewed Friendship, Small Target, South Away!, Tale of Tinúviel, The Muster of Rohan, Tides of Fate, Untroubled by Darkness, We Do Not Sleep, Well Warned, A Watchful Peace)~~
 - [x] **P-lore-allies-a-k** ~~Lore allies A-K~~
 - [x] **P-lore-allies-l-z** ~~Lore allies L-Z~~
-- [ ] **P-lore-attachments-a-k** Lore attachments A-K · 13
+- [x] **P-lore-attachments-a-k** ~~Lore attachments A-K, first part~~
+- [ ] **P-lore-attachments-a-k-2** Lore attachments A-K, second part (Explorer's Almanac, Expert Treasure-hunter, Ambush) · 4
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
-- [ ] **P-lore-events-a-k** Lore events A-K · 41
+- [ ] **P-lore-events-a-k** Lore events A-K · 37
 - [ ] **P-lore-events-l-z** Lore events L-Z · 28
 - [ ] **P-neutral-allies-a-z** Neutral allies · 18
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 36
@@ -271,7 +272,7 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-attack_on_dol_guldur** Campaign cards, boons and burdens: Attack on Dol Guldur · 6
 - [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 26
 - [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 248
-- [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 115
+- [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 114
 - [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9
 - [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 27
 - [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 18

@@ -19,6 +19,9 @@ export function readCost(cost: string, name: string): Step[] | null {
 	if (name === 'Livery of the Tower' && /^spend X resources from attached hero's pool$/i.test(bare(cost).trim().replace(/\.$/, ''))) return []
 	// To the Sea, to the Sea!: the cards are picked, and discarded, by the effect itself
 	if (/^exhaust this and discard X cards from your hand$/i.test(t)) return [{ s: 'exhaust', to: { r: 'self' } }]
+	// Dúnedain Pipe; Keen Longbow
+	if (/^exhaust this and place a card from your hand on the bottom of your deck$/i.test(t)) return [{ s: 'exhaust', to: { r: 'self' } }, { s: 'ally', do: 'pipeUnder' }]
+	if (/^discard up to 3 cards from your hand$/i.test(t)) return [{ s: 'ally', do: 'longbowPay' }]
 	const out: Step[] = []
 	let ok = true
 	// Backtrack
@@ -39,6 +42,8 @@ export function readCost(cost: string, name: string): Step[] | null {
 		}
 		out.push(...s)
 	}
+	// Athelas: "Discard this and exhaust attached character": it goes last, while it still has a host
+	if (out.length === 2 && out[0].s === 'discard' && out[0].to.r === 'self' && 'to' in out[1] && typeof out[1].to === 'object' && 'r' in out[1].to && out[1].to.r === 'attached') out.reverse()
 	const r = ok && out.length ? out : null
 	memo.set(key, r)
 	return r && structuredClone(r)

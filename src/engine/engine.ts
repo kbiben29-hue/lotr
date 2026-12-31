@@ -4720,6 +4720,7 @@ function canPay(g: Game, steps: Step[], uid: number | null, p: number): boolean 
 			case 'discardTop':
 				return g.players[p].deck.length >= s.n
 			case 'ally':
+				if (s.do === 'pipeUnder' || s.do === 'longbowPay') return g.players[p].hand.length > 0
 				return s.do !== 'wiglafPay' || (uid != null && attachments(g, uid).some((a) => !a.exhausted))
 			case 'discard':
 			case 'toHand':
@@ -4840,7 +4841,7 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (ev.k === 'stood' && !(g.inst[ev.foe] && isEnemy(g, ev.foe))) continue
 			// Vigilant Guard (another character), Round Shield (its character defends), Outmatched, Mighty Prowess
 			if (/^place 1 of that damage on attached character instead/i.test(a.body) && (guarding || uid === i.attachedTo)) continue
-			if (ev.k === 'shadowFx' && /that attached hero is defending/i.test(a.body) && ev.defender !== i.attachedTo) continue
+			if (ev.k === 'shadowFx' && /that attached (?:hero|character) is defending/i.test(a.body) && ev.defender !== i.attachedTo) continue
 			if (ev.k === 'shadowFx' && /to give attached character \+2 \[defense\]|^give attached character \+2 \[defense\]/i.test(a.body) && ev.defender !== i.attachedTo) continue
 			if (/^ready the defending character/i.test(a.body) && !(ev.k === 'attacks' && ev.defenders?.some((u) => g.inst[u]?.exhausted))) continue
 			if (/^deal 1 damage to another enemy that shares a Trait/i.test(a.body) && !(ev.k === 'destroyed' && uid != null && g.inst[uid] && kin(g, g.inst[uid].id).some((u) => u !== uid))) continue
@@ -7127,6 +7128,9 @@ const beatenCopies = (g: Game, job: Job) => {
 	const won = new Set(g.victory.map((id) => bareName(sideOf(id).name)))
 	return [...foesOut(g, job), ...locationsOut(g).filter((u) => !immuneTo(g, u, job))].filter((u) => won.has(bareName(nameOf(g, u))))
 }
+/** Athelas: characters with damage or a Condition attachment. */
+const conditions = (g: Game, u: number) => attachments(g, u).filter((x) => traitsOf(g, x.uid).includes('Condition')).map((x) => x.uid)
+const ailing = (g: Game) => Object.values(g.inst).filter((x) => isCharacter(g, x.uid) && (x.damage > 0 || conditions(g, x.uid).length)).map((x) => x.uid)
 function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -7244,6 +7248,44 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			else if (pick === 'Return it to the staging area') toStaging(g, u)
 			return 'ok'
 		}
+		case 'athelas': {
+			const who = pickOne(ailing(g), `${job.title}: heal whom?`)
+			if (!who) return 'wait'
+			if (who[0] == null) return 'ok'
+			if (!a.healed) {
+				heal(g, who[0], 'all')
+				a.healed = 1
+			}
+			const got = chooseCards(g, job, `${key}:cond`, conditions(g, who[0]), 1, p, `${job.title}: discard a Condition too?`, true)
+			if (!got) return 'wait'
+			if (got[0] != null) {
+				job.that = got
+				job.steps.splice(job.i + 1, 0, { s: 'discard', to: { r: 'that' } })
+			}
+			return 'ok'
+		}
+		case 'pipeUnder': {
+			if (!P.hand.length) return 'ok'
+			if (!job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: [...P.hand], from: 'hand', pick: 1, to: 'name', key, rest: 'keep', must: 'put on the bottom of your deck' })
+				return 'wait'
+			}
+			P.deck.push(...P.hand.splice(g.picked![0], 1))
+			log(g, `${pname(g, p)} puts a card on the bottom of the deck.`)
+			return 'ok'
+		}
+		case 'longbowPay':
+			if (!job.picks[key]) {
+				const k = Math.min(3, P.hand.length)
+				if (!k) return 'ok'
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: [...P.hand], from: 'hand', pick: k, upTo: true, to: 'discard', key, rest: 'keep', note: `Tap up to ${k} card${k === 1 ? '' : 's'} to discard: 1 damage to the enemy for each.` })
+				return 'wait'
+			}
+			job.fallen = g.discarded?.length ?? 0
+			return 'ok'
+		case 'longbow':
+			if (job.fallen) job.steps.splice(job.i + 1, 0, { s: 'damage', to: { r: 'attacker' }, n: job.fallen })
+			return 'ok'
 		case 'woodSentry': {
 			const got = pickOne(beatenCopies(g, job), `${job.title}: discard which card? (A copy of each is in the victory display.)`)
 			if (!got) return 'wait'
@@ -8180,6 +8222,7 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (/^move all progress from it to a location/i.test(a.body) && (!i.progress || !locationsOut(g).length)) return 'No progress to move to a location.'
 	if (/^travel to a location without resolving/i.test(a.body) && (g.active != null || !staging(g).some((x) => typeOf(g, x.uid) === 'Location' && !R.forbidden(g, 'travel', x.uid)))) return 'No location to travel to.'
 	if (/^Choose a Beorning ally with printed cost 3 or more/i.test(a.body) && !bearsFor(g, i.ctl ?? p).length) return 'No Beorning ally to bring in.'
+	if (/^heal all damage on a character\. You may discard a Condition/i.test(a.body) && !ailing(g).length) return 'Nobody is damaged or has a Condition.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`
 	if (/Use this action only if you are playing campaign mode/i.test(a.body)) return 'Only in campaign mode.'
@@ -8597,7 +8640,7 @@ function step(g: Game, it: Intent): string | null {
 		case 'search': {
 			if (h?.kind !== 'search') return 'Not now.'
 			if (it.picks.length > h.pick) return `Pick up to ${h.pick}.`
-			if ((h.to === 'discard' || h.must) && it.picks.length < h.pick) return `Pick ${h.pick}.`
+			if ((h.to === 'discard' || h.must) && !h.upTo && it.picks.length < h.pick) return `Pick ${h.pick}.`
 			g.queue.shift()
 			const job = g.jobs[0]
 			if (job) job.picks[h.key] = [1]

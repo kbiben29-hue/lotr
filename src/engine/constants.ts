@@ -967,7 +967,7 @@ export function readPlayIf(sentence: string): PlayIf | null {
 	else if ((m = /^play only if you control (.+)$/i.exec(t))) {
 		const fs = m[1].split(/ and (?=another|an? )/).map((x) => {
 			const w = /^(.*?)(?: with the (?:printed )?([A-Z][\w-]+) trait)?$/.exec(x)!
-			const f = filterOf(w[1].replace(/^another /, 'a '), { name: '', players: 1 })
+			const f = filterOf(w[1].replace(/^another |^at least (?:1|one) /, 'a '), { name: '', players: 1 })
 			return f && { ...f, ...(w[2] ? { trait: w[2] } : {}), ctl: 'you' as const }
 		})
 		if (fs.every(Boolean)) out = { has: fs as Filter[] }

@@ -113,6 +113,10 @@ Also `spe` steps. Elven-light: `cantPlay()` / `play()` take `pile` (playable onl
 
 `spe` steps. Late Adventurer: `eventAbility()` joins cost and effect. Ride Them Down: `g.ride`, read in `onQuest()`; both Quest Actions are also offered when staging is over. Lords of the Eldar: `g.lords` (read by `stat()`). Smoke and Think: `Player.smoke`, cleared by the next card played. Reforged: an X `fromPile`; `hostsFor()` asks what an attachment goes on.
 
+## Lore attachments A-K, first part (`lore-allies.test.ts`)
+
+`ally` steps: `athelas` (`ailing()`: damage or a Condition), cost steps `pipeUnder` (Dúnedain Pipe) and `longbowPay` (Keen Longbow: `upTo` search prompt, count kept in `job.fallen`, then `longbow`). "Discard this and exhaust attached character" is paid exhaust first. A Burning Brand: only offered when its character defends.
+
 ## Lore allies A-K (`lore-allies.test.ts`)
 
 `ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Barliman Butterbur: effect `soak`, read where undefended damage is assigned. Ghân-buri-Ghân: `resume` drops the travel question once there is an active location.

@@ -463,6 +463,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				add('P-tactics-events-a-k-2', 'P', 'Tactics events A-K, second part (Battle-Fury, Bilbo\'s Plan, Charge into Battle, Hour of Wrath)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
 				continue
 			}
+			// split in two: these three need rules of their own
+			if (sp === 'Lore' && t === 'Attachment' && s === 'A-K') {
+				const later = /^(Explorer's Almanac|Expert Treasure-hunter|Ambush)$/
+				add('P-lore-attachments-a-k', 'P', 'Lore attachments A-K, first part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
+				add('P-lore-attachments-a-k-2', 'P', 'Lore attachments A-K, second part (Explorer\'s Almanac, Expert Treasure-hunter, Ambush)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
+				continue
+			}
 			// split in two: the Actions, then the Responses
 			if (sp === 'Tactics' && t === 'Event' && s === 'L-Z') {
 				const resp = /^(Raise the Shire|Last Stand|Sterner than Steel|To the Eyrie|Proud Hunters|Valour of the North|Swift and Strong)$/

@@ -1243,8 +1243,8 @@ function Search1({ g, head, dispatch }: { g: Game; head: Extract<Prompt, { kind:
 					<HandCard key={k} id={id} selected={sel.includes(k)} onClick={() => setSel(sel.includes(k) ? sel.filter((x) => x !== k) : sel.length < head.pick ? [...sel, k] : [k])} />
 				))}
 			</div>
-			<button className="primary" disabled={(!!head.must && !sel.length) || (head.to === 'discard' && sel.length < head.pick) || (head.to === 'name' && sel.length > 0 && sel.length < head.pick)} onClick={() => dispatch({ t: 'search', picks: sel })}>
-				{head.must ? 'Confirm' : head.note ? (sel.length ? 'Take it' : 'Take nothing') : head.to === 'name' ? (head.from === 'hand' ? (sel.length ? 'Discard' : 'Let it fail') : sel.length ? 'Name it' : 'Name nothing') : head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
+			<button className="primary" disabled={(!!head.must && !sel.length) || (head.to === 'discard' && !head.upTo && sel.length < head.pick) || (head.to === 'name' && sel.length > 0 && sel.length < head.pick)} onClick={() => dispatch({ t: 'search', picks: sel })}>
+				{head.must ? 'Confirm' : head.upTo && head.to === 'discard' ? (sel.length ? `Discard ${sel.length}` : 'Discard nothing') : head.note ? (sel.length ? 'Take it' : 'Take nothing') : head.to === 'name' ? (head.from === 'hand' ? (sel.length ? 'Discard' : 'Let it fail') : sel.length ? 'Name it' : 'Name nothing') : head.to === 'discard' ? 'Discard' : sel.length ? 'Take it' : 'Take nothing'}
 			</button>
 		</div>
 	)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
-import { alonePast, cantPlay, cantUse, cardAbilities, costOf, newGame, runJobs, stat, tryApply } from './engine'
+import { alonePast, cantPlay, cantUse, cardAbilities, costOf, hasKw, newGame, runJobs, stat, tryApply } from './engine'
 import { abilities } from './text'
 import { parseEffect } from './dsl'
 import { readCost } from './costs'
@@ -613,4 +613,106 @@ test('Soldier of Isengard may go to another player who raised his threat from do
 	g.jobs = [{ title: 'x', steps: [{ s: 'doomed', n: 1 }], i: 0, src: null, player: 0, that: [], picks: {} }]
 	assert.equal(act(structuredClone(g), null).inst[u].ctl, 1)
 	assert.equal(act(g, null, { no: true }).inst[u].ctl, 0)
+})
+
+// ───────── Lore attachments A-K, first part ─────────
+const att = (name: string) => Object.values(CARDS).find((c) => c.name === name && c.type === 'Attachment' && c.sphere === 'Lore' && !/^ALeP/.test(c.pack))!.id
+const wear = (g: Game, name: string, host: number) => put(g, att(name), 'attached', { attachedTo: host })
+const heroOf = (g: Game) => Object.values(g.inst).find((i) => card(i.id).type === 'Hero')!.uid
+
+test('Asfaloth: 1 progress on any location, 2 with Glorfindel', () => {
+	for (const [name, n] of [['Glorfindel', 2], ['Elrond', 1]] as const) {
+		const g = table('planning', [name])
+		const road = put(g, ROAD, 'staging')
+		const horse = wear(g, 'Asfaloth', heroOf(g))
+		const r = use(g, horse)
+		assert.deepEqual([r.inst[road].progress, r.inst[horse].exhausted], [n, true], name)
+	}
+})
+
+test('Athelas: discard it and exhaust its character to heal everything and drop a Condition', () => {
+	const g = table('planning', ['Aragorn', 'Beravor'])
+	const [host, hurt] = Object.values(g.inst).filter((i) => card(i.id).type === 'Hero').map((i) => i.uid)
+	const herb = wear(g, 'Athelas', host)
+	assert.ok(cantUse(g, 0, herb, cardAbilities(g, herb)[0].line))
+	g.inst[hurt].damage = 3
+	const bad = Object.values(CARDS).find((c) => c.back === 'encounter' && /Condition/.test(c.traits ?? ''))!.id
+	const sick = put(g, bad, 'attached', { attachedTo: hurt })
+	const r = use(g, herb)
+	assert.deepEqual([r.inst[hurt].damage, r.inst[host].exhausted, !!r.inst[herb], !!r.inst[sick]], [0, true, false, false])
+	assert.ok(r.players[0].discard.includes(att('Athelas')))
+	g.inst[host].exhausted = true
+	assert.ok(cantUse(g, 0, herb, cardAbilities(g, herb)[0].line))
+})
+
+test('Dúnedain Pipe: a card under the deck, then draw one', () => {
+	const g = table('planning', ['Aragorn'])
+	const pipe = wear(g, 'Dúnedain Pipe', heroOf(g))
+	const { hand, deck } = structuredClone(g.players[0])
+	const r = use(g, pipe, { picks: [[1]] })
+	assert.equal(r.players[0].deck.at(-1), hand[1])
+	assert.equal(r.players[0].hand.at(-1), deck[0])
+	assert.deepEqual([r.players[0].hand.length, r.players[0].deck.length, r.inst[pipe].exhausted], [hand.length, deck.length, true])
+	g.players[0].hand = []
+	assert.ok(cantUse(g, 0, pipe, cardAbilities(g, pipe)[0].line))
+})
+
+test('Ent Draught needs an Ent', () => {
+	const g = table()
+	g.players[0].hand.unshift(att('Ent Draught'))
+	assert.ok(cantPlay(g, 0, 0))
+	put(g, find('Treebeard', 'Ally'))
+	assert.equal(cantPlay(g, 0, 0), null)
+	const hp = stat(g, heroOf(g), 'hp')
+	wear(g, 'Ent Draught', heroOf(g))
+	assert.equal(stat(g, heroOf(g), 'hp'), hp + 2)
+})
+
+test('Glamdring waits behind its guard, then goes to a hero', () => {
+	const g = table()
+	g.encounter.unshift(ROAD)
+	g.players[0].hand.unshift(att('Glamdring'))
+	const h = heroOf(g)
+	const atk = stat(g, h, 'atk')
+	let r = act(g, { t: 'play', player: 0, hand: 0, target: h } as Intent)
+	const sword = Object.values(r.inst).find((i) => i.id === att('Glamdring'))!.uid
+	const guard = Object.values(r.inst).find((i) => i.guards === sword)!
+	assert.deepEqual([r.inst[sword].zone, guard.id], ['staging', ROAD])
+	r.jobs = [{ title: 'x', steps: [{ s: 'progress', to: { r: 'that' }, n: 20 }], i: 0, src: null, player: 0, that: [guard.uid], picks: {} }]
+	r = act(r, null)
+	assert.equal(r.inst[guard.uid], undefined)
+	// (act(g, null) skips the settle that tryApply() does)
+	r = act(r, { t: 'pass' } as Intent)
+	r = act(r, { t: 'commit', player: 0, uids: [] } as Intent)
+	assert.deepEqual([r.inst[sword].attachedTo, stat(r, h, 'atk')], [h, atk + 2])
+})
+
+test('A Burning Brand cancels a shadow effect only when its character defends', () => {
+	const shadow = Object.values(CARDS).find((c) => c.back === 'encounter' && /^(?:Shadow: )?Attacking enemy gets \+1 \[attack\]\.?$/i.test((c.shadow ?? '').replace(/<[^>]+>/g, '').trim()))!.id
+	for (const mine of [true, false]) {
+		const g = table('combat', ['Beravor', 'Denethor'])
+		const [a, b] = Object.values(g.inst).filter((i) => card(i.id).type === 'Hero').map((i) => i.uid)
+		const brand = wear(g, 'A Burning Brand', a)
+		const foe = put(g, SPIDER, 'engaged', { ctl: 0, shadows: [shadow] })
+		const r = sysJob(g, { k: 'enemyAttack', enemy: foe, player: 0 })
+		assert.equal(r.queue[0].kind, 'defend')
+		const end = act(r, { t: 'defend', uid: mine ? a : b })
+		assert.equal(end.inst[brand].exhausted, mine)
+		assert.equal(end.log.some((l) => /shadow effect is canceled/i.test(JSON.stringify(l))), mine)
+	}
+})
+
+test('Keen Longbow: 1 damage for each card discarded, up to 3', () => {
+	for (const n of [2, 0]) {
+		const g = table('combat')
+		const h = heroOf(g)
+		wear(g, 'Keen Longbow', h)
+		assert.ok(hasKw(g, h, 'Ranged'))
+		const foe = put(g, find('Hill Troll', 'Enemy'), 'engaged', { ctl: 0 })
+		const was = g.players[0].hand.length
+		g.queue = [{ kind: 'attack', player: 0, options: [foe] } as Game['queue'][number]]
+		const r = act(g, { t: 'attack', enemy: foe, attackers: [h] }, { picks: [[...Array(n).keys()]] })
+		const hit = Math.max(0, stat(g, h, 'atk') - stat(g, foe, 'def'))
+		assert.deepEqual([r.inst[foe].damage, r.players[0].hand.length], [n + hit, was - n])
+	}
 })

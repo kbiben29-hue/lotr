@@ -458,7 +458,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' | 'robin' | 'isengard' | 'mablung' | 'woodSentry' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' | 'robin' | 'isengard' | 'mablung' | 'woodSentry' | 'athelas' | 'pipeUnder' | 'longbowPay' | 'longbow' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -684,7 +684,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	}],
 	[/^choose a player$/i, () => ({ s: 'pickPlayer', who: 'choose' })],
 	[/^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card(?: that was)?(?: just)?(?: revealed)?(?: (?:from|by) the encounter deck)?$/i, () => ({ s: 'cancel', what: 'wr' })],
-	[/^cancel (?:a|the) shadow effects?(?: of a card)?(?: just)?(?: triggered)?(?: during (?:combat|an attack)(?: that attached hero is defending)?)?$/i, () => ({ s: 'cancel', what: 'shadow' })],
+	[/^cancel (?:a|the) shadow effects?(?: of a card)?(?: just)?(?: triggered)?(?: during (?:combat|an attack)(?: that attached (?:hero|character) is defending)?)?$/i, () => ({ s: 'cancel', what: 'shadow' })],
 	[/^that enemy cannot attack you this round$/i, () => ({ s: 'lasting', to: { r: 'that' }, eff: [{ e: 'no', act: 'attack' }], until: 'round' })],
 	[/^(?:the players|you|they) (?:have )?(win|won|lose|lost)(?: the game)?$/i, (m) => ({ s: 'end', win: /^w/i.test(m[1]) })],
 	[/^(?:its controller|the controlling player) is eliminated(?: from the game)?$/i, () => ({ s: 'eliminate', who: 'you' })],
@@ -992,6 +992,10 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^if you have less than 3 cards in your hand, draw until you have 3 cards in your hand\.?$/i, () => [{ s: 'ally', do: 'lindir' }]],
 	[/^place 1 progress on a location \(2 progress instead if that location has the Forest trait\.?\)?\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'location' }, n: 1 } }, { s: 'when', cond: [{ x: { c: 'fighter', who: 'that', f: { type: 'card', trait: 'Forest' } } }], then: [{ s: 'progress', to: { r: 'that' }, n: 2 }], else: [{ s: 'progress', to: { r: 'that' }, n: 1 }] }]],
 	[/^that player may spend 1 \[spirit\] resource to ready Sam Gamgee\. He gets \+1 \[willpower\],? \+1 \[attack\],? and \+1 \[defense\] until the end of the round\.?(?: \(Limit once per round\.\))?$/i, () => [{ s: 'perPlayer', who: 'that', steps: [{ s: 'buy', cost: [{ s: 'pay', n: 1, sphere: 'Spirit' }], text: 'spend 1 [spirit] resource to ready this', then: [{ s: 'ready', to: { r: 'self' } }, ...(['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))] }] }]],
+	// Lore attachments A-K (allyStep() in engine.ts)
+	[/^place 1 progress(?: token)? on any location\.? ?\(2 (?:progress )?(?:tokens )?instead if attached hero is Glorfindel\.?\)\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'location' }, n: 1 } }, { s: 'when', cond: [{ x: { c: 'is', t: 'attached', f: { type: 'hero', name: 'Glorfindel' } } }], then: [{ s: 'progress', to: { r: 'that' }, n: 2 }], else: [{ s: 'progress', to: { r: 'that' }, n: 1 }] }]],
+	[/^heal all damage on a character\. You may discard a Condition attachment from that character\.?$/i, () => [{ s: 'ally', do: 'athelas' }]],
+	[/^deal 1 damage to that enemy for each card discarded this way\.?$/i, () => [{ s: 'ally', do: 'longbow' }]],
 	// Lore allies A-K (allyStep() in engine.ts)
 	[/^cancel the .when revealed. effects? of an enemy just revealed from the encounter deck\.?$/i, () => [{ s: 'cancel', what: 'wr' }]],
 	[/^discard a location in the staging(?: area)? with the same title as the just explored location\.?$/i, () => [{ s: 'ally', do: 'settler' }]],
