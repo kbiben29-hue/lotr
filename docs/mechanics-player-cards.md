@@ -117,6 +117,8 @@ Also `spe` steps. Elven-light: `cantPlay()` / `play()` take `pile` (playable onl
 
 `ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Barliman Butterbur: effect `soak`, read where undefended damage is assigned. Ghân-buri-Ghân: `resume` drops the travel question once there is an active location.
 
-## Lore allies L-Z, first part (`lore-allies.test.ts`)
+## Lore allies L-Z (`lore-allies.test.ts`)
 
-`ally` steps: Long Lake Trader (`itemHosts()`), Ravenhill Scout and Mirkwood Explorer (`shiftProgress()`: moved, not placed), Master of Lore (`Player.lore`, read by `costOf()`), Loyal Hound (`hound`, with Honour Guard). Warden of Healing: `buy`. Left: the 7 cards `npm run todo` lists.
+`ally` steps: Long Lake Trader (`itemHosts()`), Ravenhill Scout and Mirkwood Explorer (`shiftProgress()`: moved, not placed), Master of Lore (`Player.lore`, read by `costOf()`), Loyal Hound (`hound`, with Honour Guard). Warden of Healing: `buy`.
+
+Second part: `robin`, `mablung` (`foesOut()`), `isengard` (to `job.who`), `woodSentry` (`beatenCopies()`: same title in the victory display); offered only when they can do something. Lindon Navigator: `questReady()` in rules.ts (engine, bot, board). Mirkwood Pioneer: one response, “give it doomed 1”, `zero` for the round. A player card's “Any player may trigger this response” now asks every player; its steps need `anyOnce`.

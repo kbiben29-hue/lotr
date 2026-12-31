@@ -4847,7 +4847,7 @@ function collect(g: Game, ev: Ev): Job[] {
 			const key = limitKey(i, line, a)
 			if (a.limit && i.used?.[key]) continue
 			// "Any player may trigger this response.": each is asked, until one does
-			for (const you of a.kind === 'response' && i.enc && /any player may trigger this (?:response|effect|ability)/i.test(a.raw) ? turnOrder(g) : [mine]) {
+			for (const you of a.kind === 'response' && /any player may trigger this (?:response|effect|ability)/i.test(a.raw) ? turnOrder(g) : [mine]) {
 				const cost = costSteps(g, a.cost, i.uid, you, d.name)
 				if (!cost.ok) continue
 				const steps = [...(a.limit ? [{ s: 'used', key } as Step] : []), ...cost.steps, ...again(cost.steps, that), ...parseEffect(a.body, { name: d.name, x: R.definesX(d), players: active(g).length, player: card(i.id).back === 'player' })]
@@ -4874,6 +4874,8 @@ function collect(g: Game, ev: Ev): Job[] {
 				if (steps.some((x) => x.s === 'gear' && x.do === 'livery') && !g.inst[i.attachedTo ?? -1]?.res) continue
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
+				// Soldier of Isengard (already that player's), Woodland Sentry, Robin Smallburrow, Mablung: nothing to do
+				if (steps.some((x) => x.s === 'ally' && ((x.do === 'isengard' && job.who === i.ctl) || (x.do === 'woodSentry' && !beatenCopies(g, job).length) || ((x.do === 'robin' || x.do === 'mablung') && !foesOut(g, job).length)))) continue
 				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
 				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'settler' && !staging(g).some((l) => that.some((u) => g.inst[u] && l.uid !== u && nameOf(g, l.uid) === nameOf(g, u)))) || (x.do === 'messenger' && !Object.values(g.inst).some((c) => c.damage > 0 && Object.values(g.inst).some((w) => w.attachedTo === c.uid && card(w.id).back === 'player'))) || (x.do === 'jubayr' && !facedownShadows(g, job.attack).length) || (x.do === 'linhir' && i.paidBy == null) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
 				if (ev.k === 'justRevealed') job.wizard = ev.id
@@ -7118,6 +7120,13 @@ function shiftProgress(g: Game, from: number, to: number, k: number) {
 	g.inst[to].progress += n
 	log(g, `${n} progress moves from ${nameOf(g, from)} to ${nameOf(g, to)}.`)
 }
+/** Enemies in play with an engagement cost (Robin Smallburrow, Mablung). */
+const foesOut = (g: Game, job: Job) => Object.values(g.inst).filter((i) => (i.zone === 'staging' || i.zone === 'engaged') && isEnemy(g, i.uid) && !immuneTo(g, i.uid, job)).map((i) => i.uid)
+/** Woodland Sentry: enemies and locations in play with a copy in the victory display. */
+const beatenCopies = (g: Game, job: Job) => {
+	const won = new Set(g.victory.map((id) => bareName(sideOf(id).name)))
+	return [...foesOut(g, job), ...locationsOut(g).filter((u) => !immuneTo(g, u, job))].filter((u) => won.has(bareName(nameOf(g, u))))
+}
 function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -7202,6 +7211,46 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			const yes = card(id).traits?.includes('Outlands')
 			;(yes ? P.hand : P.discard).push(id)
 			log(g, `${job.title}: ${card(id).name} is revealed and ${yes ? 'goes to the hand' : 'is discarded'}.`)
+			return 'ok'
+		}
+		case 'robin': {
+			const x = job.that[0] != null && g.inst[job.that[0]] ? stat(g, job.that[0], 'qp') : 0
+			for (const u of x > 0 ? foesOut(g, job) : []) g.inst[u].mods.push({ stat: 'eng', n: x, until: 'round' })
+			log(g, `${job.title}: each enemy in play gets +${x} engagement cost until the end of the round.`)
+			return 'ok'
+		}
+		case 'isengard':
+			if (self == null || job.who == null || g.players[job.who].out || g.inst[self].ctl === job.who) return 'ok'
+			g.inst[self].ctl = job.who
+			log(g, `${pname(g, job.who)} takes control of ${nameOf(g, self)}.`)
+			fire(g, { k: 'control', uid: self })
+			return 'ok'
+		case 'mablung': {
+			const got = pickOne(foesOut(g, job), `${job.title}: which enemy gets +5 engagement cost?`)
+			if (!got) return 'wait'
+			const u = got[0]
+			if (u == null || !g.inst[u]) return 'ok'
+			const i = g.inst[u]
+			const opts = [...(canEngage(g, u) && !(i.zone === 'engaged' && i.ctl === p) ? ['Engage it'] : []), ...(i.zone === 'engaged' ? ['Return it to the staging area'] : []), 'Leave it where it is']
+			if (a.n === undefined) {
+				i.mods.push({ stat: 'eng', n: 5, until: 'round' })
+				log(g, `${nameOf(g, u)} gets +5 engagement cost until the end of the round.`)
+				if (opts.length < 2) return 'ok'
+				g.queue.push({ kind: 'ask', title: job.title, text: `What happens to ${nameOf(g, u)}?`, player: p, key: 'n', options: opts, cards: [i.id] })
+				return 'wait'
+			}
+			const pick = opts[Number(a.n)]
+			if (pick === 'Engage it') engage(g, u, p)
+			else if (pick === 'Return it to the staging area') toStaging(g, u)
+			return 'ok'
+		}
+		case 'woodSentry': {
+			const got = pickOne(beatenCopies(g, job), `${job.title}: discard which card? (A copy of each is in the victory display.)`)
+			if (!got) return 'wait'
+			if (got[0] != null) {
+				job.that = got
+				job.steps.splice(job.i + 1, 0, { s: 'discard', to: { r: 'that' } })
+			}
 			return 'ok'
 		}
 		case 'tracker':
@@ -8292,12 +8341,13 @@ function step(g: Game, it: Intent): string | null {
 			for (const u of it.uids) {
 				const i = g.inst[u]
 				if (!i || !isCharacter(g, u) || i.ctl !== it.player) return 'Commit your own characters.'
-				if (i.exhausted) return `${nameOf(g, u)} is exhausted.`
+				if (!R.questReady(g, u)) return `${nameOf(g, u)} is exhausted.`
 				if (R.forbidden(g, 'commit', u)) return `${nameOf(g, u)} can't commit to the quest.`
 			}
 			const most = R.commitMax(g)
 			if (most != null && it.uids.length > most) return `Each player can commit no more than ${most} characters right now.`
 			g.queue.shift()
+			const tired = it.uids.filter((u) => g.inst[u].exhausted)
 			for (const u of it.uids) {
 				const i = g.inst[u]
 				i.committed = true
@@ -8306,7 +8356,7 @@ function step(g: Game, it: Intent): string | null {
 			}
 			log(g, `${pname(g, it.player)} commits ${it.uids.length ? it.uids.map((u) => nameOf(g, u)).join(', ') : 'no one'} to the quest.`)
 			const evs: Ev[] = it.uids.map((u) => ({ k: 'commit', uid: u }))
-			for (const u of it.uids) if (g.inst[u].exhausted) evs.push({ k: 'exhaust', uid: u })
+			for (const u of it.uids) if (g.inst[u].exhausted && !tired.includes(u)) evs.push({ k: 'exhaust', uid: u })
 			if (it.uids.length) evs.push({ k: 'commitDone', player: it.player })
 			g.jobs.unshift(...evs.flatMap((ev) => collect(g, ev)))
 			if (!g.queue.some((q) => q.kind === 'commit')) g.jobs.push(sys({ k: 'phase', to: 'staging' }))

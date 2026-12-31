@@ -532,3 +532,85 @@ test('Miner of the Iron Hills discards a Condition; Mirkwood Runner alone gets p
 		assert.ok(alonePast(g, put(g, c.id), put(g, SPIDER, 'engaged', { ctl: 0 })), c.pack)
 	}
 })
+
+test('Lindon Navigator quests without exhausting, even while exhausted', () => {
+	const g = table('quest')
+	const u = put(g, ally('Lindon Navigator'))
+	const [tired, man] = [put(g, ally('Lindon Navigator'), 'play', { exhausted: true }), put(g, ally('Anborn'), 'play', { exhausted: true })]
+	g.queue = [{ kind: 'commit', player: 0 }]
+	assert.equal(tryApply(g, { t: 'commit', player: 0, uids: [man] }).err, 'Anborn is exhausted.')
+	const m = botMove(g)!
+	assert.ok(m.t === 'commit' && !m.uids.includes(man))
+	const r = tryApply(g, { t: 'commit', player: 0, uids: [u, tired] })
+	assert.equal(r.err, null)
+	assert.deepEqual([u, tired].map((x) => [r.g.inst[x].exhausted, r.g.inst[x].committed]), [[false, true], [true, true]])
+	const [a] = abilities(card(ally('Lindon Navigator')).text).filter((x) => x.kind === 'forced')
+	assert.ok(triggersOf(a, 'Lindon Navigator'))
+})
+
+test('Mirkwood Pioneer: doomed 1 for a card without threat this round, or neither', () => {
+	const g = table()
+	const foe = put(g, SPIDER, 'staging')
+	const was = g.players[0].threat
+	const yes = playIt(structuredClone(g), ally('Mirkwood Pioneer'))
+	assert.deepEqual([stat(yes, foe, 'threat'), yes.players[0].threat], [0, was + 1])
+	const no = playIt(g, ally('Mirkwood Pioneer'), { no: true })
+	assert.ok(stat(no, foe, 'threat') > 0 && no.players[0].threat === was)
+})
+
+test('Mablung: +5 engagement cost, then engage, send back or leave', () => {
+	for (const c of all('Mablung')) {
+		const g = table()
+		const foe = put(g, SPIDER, 'staging')
+		const eng = stat(g, foe, 'eng')
+		const near = playIt(structuredClone(g), c.id, { pick: 0 })
+		assert.deepEqual([stat(near, foe, 'eng'), near.inst[foe].zone, near.inst[foe].ctl], [eng + 5, 'engaged', 0], c.pack)
+		assert.equal(playIt(structuredClone(g), c.id, { pick: 1 }).inst[foe].zone, 'staging')
+		Object.assign(g.inst[foe], { zone: 'engaged', ctl: 0 })
+		assert.equal(playIt(structuredClone(g), c.id, { pick: 0 }).inst[foe].zone, 'staging')
+		assert.equal(playIt(g, c.id, { pick: 1 }).inst[foe].zone, 'engaged')
+	}
+})
+
+test('Woodland Sentry discards a card with a copy in the victory display', () => {
+	const g = table()
+	const [foe, road] = [put(g, SPIDER, 'staging'), put(g, ROAD, 'active')]
+	g.active = road
+	const none = playIt(structuredClone(g), ally('Woodland Sentry'))
+	assert.ok(none.inst[foe] && none.inst[road])
+	g.victory.push(ROAD)
+	const r = playIt(g, ally('Woodland Sentry'))
+	assert.ok(r.inst[foe] && !r.inst[road] && r.active == null)
+	assert.ok(r.encDiscard.includes(ROAD))
+})
+
+const second = (g: Game) => {
+	g.players.push({ ...structuredClone(g.players[0]), name: 'P2' })
+	return put(g, find('Bifur', 'Hero'), 'play', { ctl: 1, owner: 1, res: 0 })
+}
+test('Robin Smallburrow raises engagement costs; any player may pay, once', () => {
+	for (const payer of [0, 1]) {
+		const g = table('travel', ['Eowyn', 'Éowyn'].filter((n) => Object.values(CARDS).some((c) => c.name === n && c.type === 'Hero')))
+		const h0 = Object.values(g.inst).find((i) => card(i.id).type === 'Hero')!.uid
+		const h1 = second(g)
+		g.inst[h1].id = g.inst[h0].id
+		g.inst[h0].res = payer ? 0 : 3
+		g.inst[h1].res = payer ? 3 : 0
+		put(g, ally('Robin Smallburrow'))
+		const [foe, road] = [put(g, SPIDER, 'staging'), put(g, ROAD, 'staging')]
+		const [eng, qp] = [stat(g, foe, 'eng'), stat(g, road, 'qp')]
+		g.queue = [{ kind: 'travel', player: 0, options: [road] } as Game['queue'][number]]
+		const r = act(g, { t: 'travel', uid: road })
+		assert.equal(r.inst[road].zone, 'active')
+		assert.deepEqual([stat(r, foe, 'eng'), r.inst[h0].res + r.inst[h1].res], [eng + qp, 2], `player ${payer}`)
+	}
+})
+
+test('Soldier of Isengard may go to another player who raised his threat from doomed', () => {
+	const g = table()
+	second(g)
+	const u = put(g, ally('Soldier of Isengard'))
+	g.jobs = [{ title: 'x', steps: [{ s: 'doomed', n: 1 }], i: 0, src: null, player: 0, that: [], picks: {} }]
+	assert.equal(act(structuredClone(g), null).inst[u].ctl, 1)
+	assert.equal(act(g, null, { no: true }).inst[u].ctl, 0)
+})

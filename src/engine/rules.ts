@@ -415,6 +415,8 @@ export function forbidden(g: Game, act: Act, uid: number): boolean {
 	for (const { e } of on(g, uid, 'no')) if (e.e === 'no' && e.act === act) return true
 	return false
 }
+/** Ready to commit to the quest (Lindon Navigator may while exhausted). */
+export const questReady = (g: Game, uid: number) => !g.inst[uid].exhausted || forbidden(g, 'readyToQuest', uid)
 /** …and for a player. */
 export function barred(g: Game, act: Act, p: number): boolean {
 	for (const { src, r } of inForce(g)) if (forPlayer(g, src, r, p) && r.eff.some((e) => e.e === 'no' && e.act === act) && holds(g, src, r)) return true

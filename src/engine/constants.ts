@@ -72,6 +72,8 @@ export type Act =
 	/** More than one attacker. */
 	| 'gang'
 	| 'tireQuest' | 'tireDefend' | 'tireAttack' | 'refresh' | 'check'
+	/** Lindon Navigator: needn't be ready to commit (`questReady()`). */
+	| 'readyToQuest'
 	/** Players. */
 	| 'gate'
 	/** Play an ally / have one enter play at all; cancel "When Revealed" effects. */
@@ -629,6 +631,8 @@ export function readConstant(sentence: string, name: string): Rule[] | null {
 }
 function read(t: string, cond: C[]): Rule[] | null {
 	let m: RegExpExecArray | null
+	// Lindon Navigator
+	if (/^~ does not exhaust to commit to a quest, and can commit to quests while exhausted$/i.test(t)) return [{ cond, t: 'self', eff: [{ e: 'no', act: 'tireQuest' }, { e: 'no', act: 'readyToQuest' }] }]
 	// The Two Watchers' enemy side, on stages 1B and 3B (that it counts as engaged: `farEngaged()` in engine.ts)
 	if ((m = /^While (.+?) is in the staging area \(enemy side faceup\), it (gets \+(\d+) \[threat\] and \+(\d+) \[defense\] and )?is considered to be engaged with each player$/i.exec(t)))
 		return [{ cond, t: { type: 'enemy', zone: 'staging', name: m[1] }, eff: m[2] ? [{ e: 'stat', stat: 'threat', n: { base: Number(m[3]) } }, { e: 'stat', stat: 'def', n: { base: Number(m[4]) } }] : [] }]

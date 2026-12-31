@@ -458,7 +458,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' | 'robin' | 'isengard' | 'mablung' | 'woodSentry' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -1009,6 +1009,10 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^move up to 2 progress(?: tokens)? from 1 location to another location\.?$/i, () => [{ s: 'ally', do: 'ravenhill' }]],
 	[/^move all progress from it to a location in play\.?$/i, () => [{ s: 'ally', do: 'explorer' }]],
 	[/^name a card type\. Lower the cost for you to play the next \[lore\] card of that type by 1 until the end of the phase \(to a minimum of 1\)\.?$/i, () => [{ s: 'ally', do: 'master' }]],
+	[/^raise the engagement cost of each enemy in play by X until the end of the round, where X is that location['’]s quest points\.(?: Any player may trigger this response\.)?$/i, () => [{ s: 'ally', do: 'robin' }, { s: 'anyOnce' }]],
+	[/^give control of Soldier of Isengard to that player\.?$/i, () => [{ s: 'ally', do: 'isengard' }]],
+	[/^choose an enemy to get \+5 en(?:gage|age)ment cost until the end of the round\. Then, you may engage that enemy, or return it to the staging area\.?$/i, () => [{ s: 'ally', do: 'mablung' }]],
+	[/^choose an enemy or location in play\. If there is a copy of that card in the victory display, discard the chosen card\.?$/i, () => [{ s: 'ally', do: 'woodSentry' }]],
 	[/^cancel up to 2 damage just dealt to a hero you control\.?$/i, () => [{ s: 'ally', do: 'hound' }]],
 	[/^heal 1 damage on up to 2 different characters\. Then, you may pay 2 \[lore\] resources to ready Warden of Healing\.?$/i, () => [{ s: 'heal', to: { r: 'choose', f: { type: 'character' }, n: 2 }, n: 1 }, { s: 'buy', cost: [{ s: 'pay', n: 2, sphere: 'Lore' }], text: 'pay 2 [lore] resources to ready Warden of Healing', then: [{ s: 'ready', to: { r: 'self' } }] }]],
 	// Spirit allies L-Z, second part (allyStep() in engine.ts)
@@ -1137,7 +1141,7 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^search the top (\d+) cards of your deck for (?:1|a|an) (.+? attachment)\. Add that card to your hand and shuffle the other cards back into your deck\.?$/i, (m) => [{ s: 'searchDeck', top: Number(m[1]), n: 1, what: m[2], to: 'hand', who: 'you' }]],
 	[/^deal 1 damage to an enemy engaged with you\.? ?\(Deal 2 damage instead if that enemy['’]s engagement cost is higher than your threat\.?\)\.?$/i, () => [{ s: 'ally', do: 'maggot' }]],
 	[/^deal X damage to the defending enemy\.(?: X is the amount of damage on .+?\.?)?$|^deal X damage to the defending enemy, where X is the amount of damage on .+?\.?$/i, () => [{ s: 'ally', do: 'beechbone' }]],
-	[/^deal 2 damage to another enemy that shares a Trait with the destroyed enemy\.(?: Any player may trigger this response\.)?$/i, () => [{ s: 'ally', do: 'azain' }]],
+	[/^deal 2 damage to another enemy that shares a Trait with the destroyed enemy\.(?: Any player may trigger this response\.)?$/i, () => [{ s: 'ally', do: 'azain' }, { s: 'anyOnce' }]],
 	[/^place X progress on a location, where X is the destroyed enemy['’]s printed \[threat\]\.?$/i, () => [{ s: 'ally', do: 'guardian' }]],
 	[/^Give .+? sentinel and \+1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'ally', do: 'sentry' }]],
 	[/^put the top card of your discard pile on the bottom of your deck\.?$/i, () => [{ s: 'ally', do: 'nori' }]],
@@ -1447,6 +1451,7 @@ function special(s: string, out: Step[], ctx: Ctx): Step[] | null {
 	if (/^Look at a facedown shadow card dealt to an engaged enemy\.?$/i.test(s)) return [{ s: 'lookShadow' }]
 	if ((m = /^(?:Then, )?you may give control of (.+?) to another player\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'buy', cost: [], text: `give control of ${m[1]} to another player`, then: [{ s: 'giveSelf' }] }]
 	if ((m = /^discard (.+?) unless the players as a group spend (\d+) \[(\w+)\] resources?\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'toll', n: Number(m[2]), sphere: m[3][0].toUpperCase() + m[3].slice(1), or: [{ s: 'discard', to: { r: 'self' } }] }]
+	if (/^Until the end of the round, the chosen card does not contribute its \[threat\]\.?$/i.test(s)) return [{ s: 'zero', to: { r: 'that' }, stats: ['threat'] }]
 	if ((m = /^give it doomed (\d+)\.?$/i.exec(s))) return [{ s: 'doomed', n: Number(m[1]) }]
 	if ((m = /^That player may put into play 1 ally from his hand with a printed cost (\d+) or lower\.?$/i.exec(s))) return [{ s: 'putFromHand', f: { type: 'ally' }, max: Number(m[1]), that: true }]
 	if ((m = /^Give control of (.+?) to another player\.?$/i.exec(s)) && m[1] === ctx.name) return [{ s: 'giveSelf' }]

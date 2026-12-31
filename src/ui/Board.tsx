@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useMotion } from './motion'
 import { useLongPress } from './look'
 import { card, n as num, sideOf, type Stat } from '../data/data'
+import { questReady } from '../engine/rules'
 import {
 	actives,
 	attachments,
@@ -247,7 +248,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 		if (head) {
 			switch (head.kind) {
 				case 'commit':
-					if (isCharacter(g, uid) && i.ctl === head.player && !i.exhausted) return commitSel.includes(uid) ? 'commit' : 'pick'
+					if (isCharacter(g, uid) && i.ctl === head.player && questReady(g, uid)) return commitSel.includes(uid) ? 'commit' : 'pick'
 					return null
 				case 'defend':
 				case 'undefended':
@@ -353,7 +354,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 			out.push({
 				main: true,
 				label: `${questing ? 'Stop questing' : 'Quest'} · [willpower] ${stat(g, uid, 'will')}`,
-				off: live?.kind !== 'commit' ? 'only when committing to the quest' : i.ctl !== live.player ? 'not this player\u2019s turn to commit' : tired,
+				off: live?.kind !== 'commit' ? 'only when committing to the quest' : i.ctl !== live.player ? 'not this player\u2019s turn to commit' : questReady(g, uid) ? null : tired,
 				run: () => setCommitSel((s) => (s.includes(uid) ? s.filter((x) => x !== uid) : [...s, uid])),
 			})
 			// Attack
@@ -948,7 +949,7 @@ function PromptPanel({
 					<h3>{who}Commit characters to the quest</h3>
 					{closed ? <p className="sub">Nobody can quest at this stage and no encounter cards are revealed. Tap a card with a <b>Quest Action</b> to use it (as often as you like), then confirm.</p> : <p className="sub">Tap the characters you send questing (they exhaust), then confirm. The staging area has <Icon k="threat" /> {threat} threat — and more cards are about to be revealed.{isAssault(g) && <> <b>Assault:</b> progress only goes on the active location, and if threat beats your willpower the difference is damage to Minas Tirith (your threat doesn't rise).</>}{isDefense(g) && <> <b>Defense:</b> if threat beats your willpower, the enemy makes that much progress (your threat doesn’t go up). Hold them off: you make no progress yourself.</>}</p>}
 					{row(
-						characters(g, head.player).filter((c) => !c.exhausted).map((c) => c.uid),
+						characters(g, head.player).filter((c) => questReady(g, c.uid)).map((c) => c.uid),
 						(u) => commitSel.includes(u),
 						(u) => setCommitSel(toggle(u)),
 						(u) => <><Icon k="willpower" /> {stat(g, u, 'will')}</>,
