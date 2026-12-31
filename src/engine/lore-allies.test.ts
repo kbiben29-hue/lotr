@@ -1,9 +1,9 @@
-// Lore allies A-K.
+// Lore allies.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
-import { cantPlay, cardAbilities, newGame, runJobs, stat, tryApply } from './engine'
+import { alonePast, cantPlay, cantUse, cardAbilities, costOf, newGame, runJobs, stat, tryApply } from './engine'
 import { abilities } from './text'
 import { parseEffect } from './dsl'
 import { readCost } from './costs'
@@ -115,7 +115,7 @@ function table(phase: Game['phase'] = 'planning', heroes = ['Beravor']): Game {
 }
 const ally = (name: string, k = 0) => all(name)[k].id
 /** Applies a move, then says yes to every question and picks what `want` names (else the first choices). */
-function act(g: Game, it: Intent | null, want: { uids?: number[]; picks?: number[][]; no?: boolean } = {}): Game {
+function act(g: Game, it: Intent | null, want: { uids?: number[]; picks?: number[][]; no?: boolean; pick?: number } = {}): Game {
 	const go = (i: Intent) => {
 		const r = tryApply(g, i)
 		assert.equal(r.err, null, JSON.stringify(i))
@@ -130,7 +130,7 @@ function act(g: Game, it: Intent | null, want: { uids?: number[]; picks?: number
 			const mine = q.options.filter((u) => want.uids?.includes(u))
 			go({ t: 'choose', uids: mine.length ? mine.slice(0, q.max) : q.options.slice(0, q.max) } as Intent)
 		} else if (q.kind === 'search') go({ t: 'search', picks: picks.shift() ?? [...Array(q.pick).keys()] })
-		else if (q.kind === 'ask') go({ t: 'answer', yes: !want.no } as Intent)
+		else if (q.kind === 'ask') go({ t: 'answer', yes: !want.no, ...(want.pick != null ? { pick: want.pick } : {}) } as Intent)
 		else break
 	}
 	return g
@@ -421,5 +421,114 @@ test('Erebor Record Keeper readies a Dwarf for 1 Lore resource and never fights'
 		const r = use(g, u, { uids: [dwarf] })
 		assert.deepEqual([r.inst[u].exhausted, r.inst[dwarf].exhausted, r.inst[man].exhausted, r.inst[dwarf].res], [true, false, true, 8], c.pack)
 		assert.ok(forbidden(g, 'attack', u) && forbidden(g, 'defend', u), c.pack)
+	}
+})
+
+// ── Lore allies L-Z, first part ──
+
+const at = (g: Game, name: string) => Object.values(g.inst).find((i) => card(i.id).name === name)!.uid
+
+test('Long Lake Trader moves an Item to another character that may have it', () => {
+	const g = table('planning', ['Beravor', 'Bifur'])
+	const u = put(g, ally('Long Lake Trader'))
+	assert.ok(cantUse(g, 0, u, 0))
+	const [from, to] = [at(g, 'Beravor'), at(g, 'Bifur')]
+	const item = put(g, find("Celebrían's Stone", 'Attachment'), 'attached', { attachedTo: from })
+	const map = put(g, find('Protector of Lórien', 'Attachment'), 'attached', { attachedTo: from })
+	const will = stat(g, to, 'will')
+	const r = use(g, u, { uids: [to] })
+	assert.deepEqual([r.inst[u].exhausted, r.inst[item].attachedTo, r.inst[map].attachedTo], [true, to, from])
+	assert.equal(stat(r, to, 'will'), will + 2)
+	// somebody else's hero: not yours to take from
+	const no = table('planning', ['Beravor', 'Bifur'])
+	const w = put(no, ally('Long Lake Trader'))
+	no.inst[at(no, 'Beravor')].ctl = 1
+	put(no, find("Celebrían's Stone", 'Attachment'), 'attached', { attachedTo: at(no, 'Beravor'), ctl: 1 })
+	assert.ok(cantUse(no, 0, w, 0))
+})
+
+test('Ravenhill Scout and Mirkwood Explorer move progress, and it can explore the location', () => {
+	const g = table()
+	const scout = put(g, ally('Ravenhill Scout'))
+	const a = put(g, ROAD, 'staging')
+	const b = put(g, ROAD, 'staging')
+	assert.ok(cantUse(g, 0, scout, 0))
+	g.inst[a].progress = 2
+	const two = use(structuredClone(g), scout, { pick: 0 })
+	assert.deepEqual([two.inst[a].progress, two.inst[b].progress, two.inst[scout].exhausted], [0, 2, true])
+	const one = use(structuredClone(g), scout, { pick: 1 })
+	assert.deepEqual([one.inst[a].progress, one.inst[b].progress], [1, 1])
+	// the Explorer brings all of its own
+	const walker = put(g, ally('Mirkwood Explorer'))
+	const line = cardAbilities(g, walker).find((x) => x.a.kind === 'action')!.line
+	assert.ok(cantUse(g, 0, walker, line))
+	g.inst[walker].progress = 9
+	const r = act(g, { t: 'ability', player: 0, uid: walker, line }, { uids: [b] })
+	assert.equal(r.inst[walker].progress, 0)
+	assert.ok(!r.inst[b] && r.inst[a].progress === 2)
+})
+
+test('Master of Lore: the next Lore card of the named type costs 1 less, never below 1', () => {
+	const g = table()
+	const [u, v] = [put(g, ally('Master of Lore')), put(g, ally('Master of Lore'))]
+	const [three, two] = [ally('Ravenhill Scout'), ally('Long Lake Trader')]
+	const event = Object.values(CARDS).find((c) => c.type === 'Event' && c.sphere === 'Lore' && c.cost === 3)!.id
+	const spirit = Object.values(CARDS).find((c) => c.type === 'Ally' && c.sphere === 'Spirit' && c.cost === 3)!.id
+	let r = use(g, u, { pick: 0 })
+	assert.deepEqual([three, two, event, spirit].map((id) => costOf(r, 0, id)), [2, 1, 3, 3])
+	r = use(r, v, { pick: 0 })
+	assert.deepEqual([three, two].map((id) => costOf(r, 0, id)), [1, 1])
+	const res = r.inst[at(r, 'Beravor')].res
+	r = playIt(r, three)
+	assert.equal(r.inst[at(r, 'Beravor')].res, res - 1)
+	assert.equal(costOf(r, 0, three), 3)
+	const fresh = table()
+	const later = use(fresh, put(fresh, ally('Master of Lore')), { pick: 0 })
+	assert.equal(costOf(later, 0, three), 2)
+	later.phase = 'quest'
+	assert.equal(costOf(later, 0, three), 3)
+})
+
+test('Loyal Hound takes up to 2 damage off your hero, even a deadly blow', () => {
+	const g = table('planning', ['Beravor', 'Bifur'])
+	const u = put(g, ally('Loyal Hound'))
+	const hero = at(g, 'Beravor')
+	const hp = stat(g, hero, 'hp')
+	g.inst[hero].damage = hp - 1
+	const hit = (x: Game, to: number, n: number, want = {}) => {
+		x.jobs = [{ title: 'x', steps: [{ s: 'damage', to: { r: 'that' }, n }], i: 0, src: null, player: 0, that: [to], picks: {} }]
+		return act(x, null, want)
+	}
+	const r = hit(structuredClone(g), hero, 2)
+	assert.ok(!r.inst[u] && r.inst[hero].damage === hp - 1)
+	const no = hit(structuredClone(g), hero, 2, { no: true })
+	assert.deepEqual([!!no.inst[u], !!no.inst[hero]], [true, false], no.log.slice(-3).map((x) => JSON.stringify(x)).join())
+	// not for an ally
+	const man = put(g, ally('Mirkwood Explorer'))
+	assert.ok(hit(g, man, 1).inst[u])
+})
+
+test('Warden of Healing heals two and may be readied for 2 Lore', () => {
+	const g = table('planning', ['Beravor', 'Bifur'])
+	const u = put(g, ally('Warden of Healing'))
+	const [a, b] = [at(g, 'Beravor'), at(g, 'Bifur')]
+	g.inst[a].damage = g.inst[b].damage = 2
+	const pool = (x: Game) => x.inst[a].res + x.inst[b].res
+	const yes = use(structuredClone(g), u, { uids: [a, b] })
+	assert.deepEqual([yes.inst[a].damage, yes.inst[b].damage, yes.inst[u].exhausted, pool(yes)], [1, 1, false, 16])
+	const no = use(g, u, { uids: [a, b], no: true })
+	assert.deepEqual([no.inst[u].exhausted, pool(no)], [true, 18])
+})
+
+test('Miner of the Iron Hills discards a Condition; Mirkwood Runner alone gets past defense', () => {
+	const cond = Object.values(CARDS).find((c) => c.type === 'Attachment' && c.back === 'player' && /Condition/.test(c.traits ?? ''))!.id
+	for (const c of all('Miner of the Iron Hills')) {
+		const g = table()
+		const x = put(g, cond, 'attached', { attachedTo: at(g, 'Beravor') })
+		assert.ok(!playIt(g, c.id).inst[x], c.pack)
+	}
+	for (const c of all('Mirkwood Runner')) {
+		const g = table('combat')
+		assert.ok(alonePast(g, put(g, c.id), put(g, SPIDER, 'engaged', { ctl: 0 })), c.pack)
 	}
 })

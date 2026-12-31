@@ -78,6 +78,8 @@ function unmixed(s: Side) {
 }
 /** Cards the database has wrong, by what is printed on them (effects in our own words). */
 const FIXES: Record<string, Partial<Side>> = {
+	// Miner of the Iron Hills (Dwarves of Durin): a stray ~ in its own name
+	'1c9ecab1-f648-4110-8207-00c4e3b3b362': { text: 'Response: After Miner of the Iron Hills enters play, choose and discard 1 Condition attachment from play.' },
 	// Gates of Isengard: Victory 1 is missing
 	'27299002-f9b0-4f9d-a87b-012a6a6993ca': { vp: 1 },
 	// Smeagol's Secret Way: Victory 2 is missing (stage 1 of Shelob's Lair can't be left without it)

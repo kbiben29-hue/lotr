@@ -162,6 +162,8 @@ export interface Player {
 	dale?: { at: string; n: number }
 	/** Soldier of Dol Amroth. */
 	soldier?: { at: string; n: number }
+	/** Master of Lore: the next Lore card of each named type this phase. */
+	lore?: { at: string; n: Record<string, number> }
 	/** Man the Walls: the next ally this phase. */
 	walls?: { at: string; n: number }
 	/** The Gathering Storm: the next ally this phase is cheaper. */

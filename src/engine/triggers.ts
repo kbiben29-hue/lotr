@@ -337,6 +337,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 		if (a.kind === 'response' && /^cancel the effect of an encounter card just revealed/i.test(b)) return [{ k: 'justRevealed' }]
 		if (a.kind === 'response' && /^cancel (?:a|the) shadow effect/i.test(b)) return [{ k: 'shadowFx' }]
 		if (a.kind === 'response' && /^cancel (?:up to )?\d+ (?:point of )?damage just dealt to a character/i.test(b)) return [{ k: 'damaged', who: W('a character') }]
+		if (a.kind === 'response' && /^cancel up to 2 damage just dealt to a hero you control/i.test(b)) return [{ k: 'damaged', who: W('a hero you control') }]
 		if (a.kind === 'response' && /^cancel X damage just dealt to a hero/i.test(b)) return [{ k: 'damaged', who: W('a hero') }]
 		if (a.kind === 'response' && /^cancel up to 2 points of damage just dealt to a Gondor character/i.test(b)) return [{ k: 'damaged', who: W('a Gondor character') }]
 		if (a.kind === 'response' && /^cancel X damage just dealt to attached hero/i.test(b)) return [{ k: 'damaged', who: W('attached hero') }]

@@ -1138,7 +1138,7 @@ function checkDeaths(g: Game, by: number[] = []) {
 		const hp = stat(g, i.uid, 'hp')
 		if (i.damage <= 0 || hp <= 0 || i.damage < hp) continue
 		// Dori may still take that damage
-		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && (isCharacter(g, i.uid) && /"offer"|"do":"close"|"do":"discipline"/.test(JSON.stringify(j.steps)) || /takeDamage|"unharmed"|"honour|"guard"|"livery"/.test(JSON.stringify(j.steps))))) continue
+		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && (isCharacter(g, i.uid) && /"offer"|"do":"close"|"do":"discipline"/.test(JSON.stringify(j.steps)) || /takeDamage|"unharmed"|"honour|"hound"|"guard"|"livery"/.test(JSON.stringify(j.steps))))) continue
 		if (i.captive) {
 			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
 			tally(g, 'kill')
@@ -6458,6 +6458,8 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	if (storm && storm.at === phaseKey(g) && card(id).type === 'Ally') k = Math.max(0, k - storm.n)
 	const soldier = g.players[p].soldier
 	if (soldier && soldier.at === phaseKey(g) && card(id).sphere === 'Tactics') k = Math.max(0, k - soldier.n)
+	const lore = g.players[p].lore
+	if (lore && lore.at === phaseKey(g) && card(id).sphere === 'Lore') k = Math.min(k, Math.max(1, k - (lore.n[card(id).type] ?? 0)))
 	k = Math.max(0, k - (g.players[p].smoke ?? 0))
 	return g.players[p].grima === g.round ? Math.max(0, k - 1) : k
 }
@@ -7102,6 +7104,20 @@ const mountsFor = (g: Game, p: number, self: number) =>
 		.filter((c) => c.uid !== self && typeOf(g, c.uid) === 'Ally' && !R.forbidden(g, 'attach', c.uid) && !R.forbidden(g, 'attachRestricted', c.uid))
 		.filter((c) => !attachments(g, c.uid).some((a) => card(a.id).name === 'Wild Stallion') && attachments(g, c.uid).reduce((t, a) => t + (a.mount ? 1 : slots(g, a.id, c.uid)), 0) < 2)
 		.map((c) => c.uid)
+/** Long Lake Trader: who can take this Item (none when it isn't an Item on one of that player's characters). */
+function itemHosts(g: Game, p: number, uid: number): number[] {
+	const i = g.inst[uid]
+	const host = i?.zone === 'attached' && i.attachedTo != null ? g.inst[i.attachedTo] : undefined
+	if (!host || host.ctl !== p || !isCharacter(g, host.uid) || typeOf(g, uid) !== 'Attachment' || !traitsOf(g, uid).includes('Item')) return []
+	return Object.values(g.inst).filter((c) => c.zone === 'play' && c.uid !== host.uid && isCharacter(g, c.uid) && !attachTargetOk(g, i.id, c.uid, p)).map((c) => c.uid)
+}
+/** Moves progress from a card to a location (it isn't "placed" again). */
+function shiftProgress(g: Game, from: number, to: number, k: number) {
+	const n = Math.min(k, g.inst[from].progress)
+	g.inst[from].progress -= n
+	g.inst[to].progress += n
+	log(g, `${n} progress moves from ${nameOf(g, from)} to ${nameOf(g, to)}.`)
+}
 function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -7220,6 +7236,52 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 				const k = Object.values(g.inst).some((x) => x.zone === 'attached' && x.attachedTo === u) ? 4 : 2
 				if (g.inst[u]) dealDamage(g, u, k, job.title)
 			}
+			return 'ok'
+		}
+		case 'trader': {
+			const items = Object.values(g.inst).filter((x) => itemHosts(g, p, x.uid).length).map((x) => x.uid)
+			const it = chooseCards(g, job, `${key}:item`, items, 1, p, `${job.title}: tap the Item to move.`)
+			if (!it) return 'wait'
+			const u = it[0]
+			if (u == null) return 'ok'
+			const to = chooseCards(g, job, `${key}:to`, itemHosts(g, p, u), 1, p, `${job.title}: tap the character who gets ${nameOf(g, u)}.`)
+			if (!to) return 'wait'
+			if (to[0] == null) return 'ok'
+			g.inst[u].attachedTo = to[0]
+			g.inst[u].ctl = g.inst[to[0]].ctl
+			log(g, `${nameOf(g, u)} moves to ${nameOf(g, to[0])}.`)
+			fire(g, { k: 'attached', uid: u, host: to[0] })
+			return 'ok'
+		}
+		case 'ravenhill':
+		case 'explorer': {
+			const open = locationsOut(g).filter((u) => !immuneTo(g, u, job))
+			const takes = open.filter((u) => !R.forbidden(g, 'progress', u))
+			const from = what === 'explorer' ? (self == null ? [] : [self]) : chooseCards(g, job, `${key}:from`, open.filter((u) => g.inst[u].progress > 0 && takes.some((t) => t !== u)), 1, p, `${job.title}: tap the location to take progress from.`)
+			if (!from) return 'wait'
+			const u = from[0]
+			const most = u == null ? 0 : g.inst[u].progress
+			if (!most) return 'ok'
+			const to = chooseCards(g, job, `${key}:to`, takes.filter((t) => t !== u), 1, p, `${job.title}: tap the location that gets the progress.`)
+			if (!to) return 'wait'
+			if (to[0] == null) return 'ok'
+			if (what === 'ravenhill' && most > 1 && a.less === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'How much progress moves?', player: p, key: 'less', options: ['2', '1'] })
+				return 'wait'
+			}
+			shiftProgress(g, u, to[0], what === 'explorer' ? most : 2 - Number(a.less ?? 0))
+			return 'ok'
+		}
+		case 'master': {
+			const types = ['Ally', 'Attachment', 'Event', 'Side Quest']
+			if (a.type === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'Name a card type. The next Lore card of that type you play this phase costs 1 less (at least 1).', player: p, key: 'type', options: types })
+				return 'wait'
+			}
+			const t = types[Number(a.type)]
+			const was = P.lore?.at === phaseKey(g) ? P.lore.n : {}
+			P.lore = { at: phaseKey(g), n: { ...was, [t]: (was[t] ?? 0) + 1 } }
+			log(g, `${job.title}: the next Lore ${t.toLowerCase()} ${P.name} plays this phase costs ${P.lore.n[t]} less (at least 1).`)
 			return 'ok'
 		}
 		case 'weave': {
@@ -7393,10 +7455,11 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			return 'ok'
 		}
 		case 'honour':
+		case 'hound':
 		case 'honour5': {
 			const u = job.hurt
 			if (u == null || !g.inst[u]) return 'ok'
-			const k = Math.min(what === 'honour' ? 1 : 5, job.placed ?? 0, g.inst[u].damage)
+			const k = Math.min(what === 'honour' ? 1 : what === 'hound' ? 2 : 5, job.placed ?? 0, g.inst[u].damage)
 			g.inst[u].damage -= k
 			log(g, `${nameOf(g, u)}: ${k} damage cancelled.`)
 			return 'ok'
@@ -7974,6 +8037,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	const err = pay(g, it.player, id, k === 'X' ? 0 : k, payer)
 	if (err) return err
 	if (c.sphere === 'Tactics') delete P.soldier
+	if (c.sphere === 'Lore') delete P.lore?.n[c.type]
 	P.hand.splice(it.hand, 1)
 	P.played = [...(P.played ?? []), id]
 	if (silvanAlly(id)) delete P.cheaper
@@ -8062,6 +8126,9 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (/^Attach Wild Stallion to an ally/i.test(a.body) && (i.mount || !mountsFor(g, i.ctl ?? p, uid).length)) return i.mount ? 'Already attached.' : 'No ally can take it.'
 	if (handKind(i.id) && /into play from your hand/i.test(a.body)) return 'Use it while it is in your hand.'
 	if (/^choose an enemy with engagement cost higher than your threat/i.test(a.body) && !tooStrong(g, i.ctl ?? p).length) return 'No enemy with a higher engagement cost.'
+	if (/^move an Item attachment from a character you control/i.test(a.body) && !Object.values(g.inst).some((x) => itemHosts(g, i.ctl ?? p, x.uid).length)) return 'No Item to move to another character.'
+	if (/^move up to 2 progress(?: tokens)? from 1 location/i.test(a.body) && (locationsOut(g).length < 2 || !locationsOut(g).some((u) => g.inst[u].progress > 0))) return 'No progress to move to another location.'
+	if (/^move all progress from it to a location/i.test(a.body) && (!i.progress || !locationsOut(g).length)) return 'No progress to move to a location.'
 	if (/^travel to a location without resolving/i.test(a.body) && (g.active != null || !staging(g).some((x) => typeOf(g, x.uid) === 'Location' && !R.forbidden(g, 'travel', x.uid)))) return 'No location to travel to.'
 	if (/^Choose a Beorning ally with printed cost 3 or more/i.test(a.body) && !bearsFor(g, i.ctl ?? p).length) return 'No Beorning ally to bring in.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`

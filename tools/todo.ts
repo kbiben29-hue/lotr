@@ -304,7 +304,7 @@ for (const re of [
 	/^you cannot play .+ from your hand unless you are engaged with an enemy\.?$/i,
 	// Glorfindel: pileCards() in engine.ts, shown beside the hand
 	/^(glorfindel|~) can be played from your discard pile\.?$/i,
-	/^while .+ is attacking alone against an orc enemy, that enemy does not count its \[defense\]\.?$/i,
+	/^while .+ is attacking alone(?: against an orc enemy)?, (?:that|the defending) enemy does not count its \[defense\]\.?$/i,
 	// Spirit events A-K: cantPlay() and pileCards() in engine.ts
 	/^play only if the main quest has no keywords\.?$/i,
 	/^(elven-light|~) can only be played from your discard pile\.?$/i,

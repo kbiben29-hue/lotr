@@ -458,7 +458,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -1004,6 +1004,13 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^travel to a location without resolving its Travel effect\.?$/i, () => [{ s: 'ally', do: 'ghan' }]],
 	[/^return 1 Trap card from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'card', trait: 'Trap' }, to: 'hand' }]],
 	[/^choose a non-unique enemy in the staging area\. Engage that enemy and deal 2 damage to it \(4 damage instead if it has an attachment on it\)\.?$/i, () => [{ s: 'ally', do: 'faramir' }]],
+	// Lore allies L-Z (allyStep() in engine.ts)
+	[/^move an Item attachment from a character you control to another eligible character\.?$/i, () => [{ s: 'ally', do: 'trader' }]],
+	[/^move up to 2 progress(?: tokens)? from 1 location to another location\.?$/i, () => [{ s: 'ally', do: 'ravenhill' }]],
+	[/^move all progress from it to a location in play\.?$/i, () => [{ s: 'ally', do: 'explorer' }]],
+	[/^name a card type\. Lower the cost for you to play the next \[lore\] card of that type by 1 until the end of the phase \(to a minimum of 1\)\.?$/i, () => [{ s: 'ally', do: 'master' }]],
+	[/^cancel up to 2 damage just dealt to a hero you control\.?$/i, () => [{ s: 'ally', do: 'hound' }]],
+	[/^heal 1 damage on up to 2 different characters\. Then, you may pay 2 \[lore\] resources to ready Warden of Healing\.?$/i, () => [{ s: 'heal', to: { r: 'choose', f: { type: 'character' }, n: 2 }, n: 1 }, { s: 'buy', cost: [{ s: 'pay', n: 2, sphere: 'Lore' }], text: 'pay 2 [lore] resources to ready Warden of Healing', then: [{ s: 'ready', to: { r: 'self' } }] }]],
 	// Spirit allies L-Z, second part (allyStep() in engine.ts)
 	[/^name a number\. Then, search the top 5 cards of your deck for a card whose printed cost is equal to that number and add it to your hand\. Shuffle your deck\.?$/i, () => [{ s: 'ally', do: 'fisher' }]],
 	[/^if you paid all of its resour?ce cost from a single hero's resource pool, both that hero and .+? do not exhaust to quest this round\.?$/i, () => [{ s: 'ally', do: 'linhir' }]],
