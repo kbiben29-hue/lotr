@@ -179,7 +179,7 @@ export type Step =
 	| { s: 'lead'; do: 'kin' | 'knowledge' | 'follow' | 'spare' }
 	/** Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch. */
 	/** Spirit events (spiritEvent() in engine.ts). */
-	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' }
+	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' | 'backPay' | 'back' | 'path' | 'pathReady' | 'lend' | 'lendBack' | 'elven' | 'elwing' | 'heirs' }
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
 	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
@@ -947,6 +947,13 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Choose a Silvan or Noldor ally you control\.\s+That ally gets \+2 \[willpower\] until the end of the phase\.\s+At the end of the phase, shuffle that ally into its owner['’]s deck if it is still in play\.?$/i, () => [{ s: 'spe', do: 'children' }]],
 	[/^Choose a hero you control\.\s+Each hero with lower threat cost than the chosen hero gets \+2 \[defense\] until the end of the phase\.\s+Then, the players as a group may spend 2 \[leadership\] resources to give \+2 \[attack\] to each hero with lower threat cost than the chosen hero until the end of the phase\.?$/i, () => [{ s: 'spe', do: 'inspire' }]],
 	[/^Choose a hero\.\s+That hero gets \+2 \[willpower\] until the end of the phase\.\s+Then, if your threat is 20 or less and this is the first time you played a copy of Courage Awakened this round, return this card to your hand instead of discarding it\.?$/i, () => [{ s: 'mod', to: { r: 'choose', f: { type: 'hero' }, n: 1 }, stat: 'will', n: 2, until: 'phase' }, { s: 'lead3', do: 'swift' }]],
+	// Spirit events A-K, second part
+	[/^place X progress on a location in the staging area\.?$/i, () => [{ s: 'spe', do: 'back' }]],
+	[/^discard cards from the top of the encounter deck until you discard a treachery\.\s+Resolve its ['‘]when revealed['’] effects to ready each of your questing characters\.\s+Each of your questing characters gets \+1 \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'spe', do: 'path' }]],
+	[/^Choose a hero you control\.\s+Until the end of the phase, give control of that hero and all resources in that hero['’]s resource pool to another player\.?(?: \(Limit 1 per phase\.\))?$/i, () => [{ s: 'spe', do: 'lend' }]],
+	[/^Return Elven-light to your hand from your discard pile\.\s+Then, draw 1 card\.?$/i, () => [{ s: 'spe', do: 'elven' }]],
+	[/^Ready a questing character and give that character \+1 \[willpower\] until the end of the phase\.\s+Resolve that effect again for each copy of Elwing['’]s Flight .+$/i, () => [{ s: 'spe', do: 'elwing' }]],
+	[/^Choose a non-unique location in the staging area and raise your threat by X to discard it\.\s+X is the chosen location['’]s printed quest points\.?$/i, () => [{ s: 'spe', do: 'heirs' }]],
 	// Spirit attachments L-Z, first part
 	[/^cancel X damage just dealt to attached hero\.?$/i, () => [{ s: 'gear', do: 'livery' }]],
 	[/^\(choose two\): ready attached hero, add 1 resource to attached hero['\u2019]s resource pool, attached hero gets \+1 \[willpower\] until the end of the round, or put Miruvor on the top of your deck\.?$/i, () => [{ s: 'gear', do: 'miruvor' }]],

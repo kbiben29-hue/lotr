@@ -19,6 +19,8 @@ export function readCost(cost: string, name: string): Step[] | null {
 	if (/^exhaust this and discard X cards from your hand$/i.test(t)) return [{ s: 'exhaust', to: { r: 'self' } }]
 	const out: Step[] = []
 	let ok = true
+	// Backtrack
+	if (/^remove X progress from the main quest$/i.test(t)) return [{ s: 'spe', do: 'backPay' }]
 	// "Exhaust X and Y" / "Exhaust and discard X" / "Spend 1 resource and discard X"
 	const both = /^exhaust and discard (.+)$/i.exec(t)
 	if (both) t = `exhaust ${both[1]} and discard ${both[1]}`

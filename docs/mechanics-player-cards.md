@@ -104,3 +104,7 @@
 ## Spirit events A-K, first part (`spirit-events-ak.test.ts`)
 
 `spe` steps (`spiritEvent()`). Against the Shadow: `g.willDef` (read by `stat()`). Fair and Perilous: `Mod.addWill`. Flight to the Sea: `Player.winds`. Free to Choose: the `threatUp` event carries `n` and `enc` (not for player cards, refresh, failed quest or by-hand changes); a player card's own Doomed passes `mine` to `raiseThreat()`. Island Amid Perils: its cost step `islandPay` keeps the ally's cost in `job.fallen`.
+
+## Spirit events A-K, second part (`spirit-events-ak2.test.ts`)
+
+Also `spe` steps. Elven-light: `cantPlay()` / `play()` take `pile` (playable only from the discard pile). Backtrack's cost step `backPay` (amount asked). Desperate Alliance: only the hero's `ctl` moves, back via a `delay` step. Helm! Helm!: sys job `attacksOver` offers it and sets `g.attacksOver`. Elwing's Flight is also offered when staging is over (no action window in the quest phase).

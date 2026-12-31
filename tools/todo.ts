@@ -304,6 +304,10 @@ for (const re of [
 	// Glorfindel: pileCards() in engine.ts, shown beside the hand
 	/^(glorfindel|~) can be played from your discard pile\.?$/i,
 	/^while .+ is attacking alone against an orc enemy, that enemy does not count its \[defense\]\.?$/i,
+	// Spirit events A-K: cantPlay() and pileCards() in engine.ts
+	/^play only if the main quest has no keywords\.?$/i,
+	/^(elven-light|~) can only be played from your discard pile\.?$/i,
+	/^play only after the resolving enemy attacks step is complete\.?$/i,
 ]) LIVE_TEXT.push([re, () => true])
 
 /** Text that needs no code: deck-building rules, reminders, rulebook wording. */

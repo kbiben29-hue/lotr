@@ -516,6 +516,96 @@ function spiritEvent(g: Game, what: Extract<Step, { s: 'spe' }>['do'], job: Job,
 		}
 		const at = P.discard.lastIndexOf(job.srcId!)
 		if (at >= 0) P.discard.splice(at, 1)
+	} else if (what === 'backPay') {
+		const q = g.inst[g.quest!]
+		const left = staging(g).filter((l) => isLocation(g, l.uid)).map((l) => (questPoints(g, l.uid) ?? 0) - l.progress)
+		// never more than a location can still take
+		const most = Math.min(q.progress, Math.max(1, ...left))
+		if (most > 1 && job.asked?.[key] == null) {
+			g.queue.push({ kind: 'ask', title: job.title, text: 'Move how much progress off the quest?', player: p, key, options: Array.from({ length: most }, (_, x) => `${x + 1}`) })
+			return 'wait'
+		}
+		job.fallen = Math.min(most, Number(job.asked?.[key] ?? 0) + 1)
+		q.progress -= job.fallen
+	} else if (what === 'back') {
+		const us = chooseCards(g, job, key, staging(g).filter((l) => isLocation(g, l.uid)).map((l) => l.uid), 1, p, `${job.title}: which location gets ${job.fallen} progress?`)
+		if (!us) return 'wait'
+		for (const u of us) addProgress(g, u, job.fallen ?? 0)
+	} else if (what === 'path') {
+		let found: string | undefined
+		while (g.encounter.length && !found) {
+			const id = g.encounter.shift()!
+			g.encDiscard.push(id)
+			log(g, `${card(id).name} is discarded.`)
+			if (card(id).type === 'Treachery') found = id
+		}
+		if (found) {
+			const c = card(found)
+			const wr = abilities(c.text).filter((a) => a.kind === 'whenRevealed').map((a) => effJob(g, `When Revealed: ${c.name}`, a.body, null, p, { srcId: found }))
+			g.jobs.splice(1, 0, ...wr, { title: job.title, steps: [{ s: 'spe', do: 'pathReady' }], i: 0, src: null, srcId: job.srcId, player: p, that: [], picks: {} })
+		}
+	} else if (what === 'pathReady') {
+		for (const x of characters(g, p).filter((x) => x.committed)) {
+			if (x.exhausted && !R.forbidden(g, 'ready', x.uid)) {
+				x.exhausted = false
+				fire(g, { k: 'ready', uid: x.uid })
+			}
+			x.mods.push({ stat: 'will', n: 1, until: 'phase' })
+		}
+		log(g, 'Your questing characters ready and get +1 [willpower].')
+	} else if (what === 'lend') {
+		const us = chooseCards(g, job, key, heroes(g, p).map((h) => h.uid), 1, p, `${job.title}: lend which hero?`)
+		if (!us) return 'wait'
+		const others = active(g).filter((q) => q !== p)
+		if (!us.length || !others.length) return 'ok'
+		if (others.length > 1 && job.asked?.[`${key}:who`] == null) {
+			g.queue.push({ kind: 'ask', title: job.title, text: 'Who takes control?', player: p, key: `${key}:who`, options: others.map((q) => pname(g, q)) })
+			return 'wait'
+		}
+		const to = others[Number(job.asked?.[`${key}:who`] ?? 0)]
+		job.that = us
+		for (const u of us) {
+			g.inst[u].ctl = to
+			log(g, `${pname(g, to)} takes control of ${nameOf(g, u)} until the end of the phase.`)
+		}
+		job.steps.splice(job.i + 1, 0, { s: 'delay', at: 'phase', steps: [{ s: 'spe', do: 'lendBack' }] })
+	} else if (what === 'lendBack') {
+		for (const u of job.that)
+			if (g.inst[u]?.zone === 'play') {
+				g.inst[u].ctl = p
+				log(g, `${nameOf(g, u)} returns to ${pname(g, p)}.`)
+			}
+	} else if (what === 'elven') {
+		const at = P.discard.lastIndexOf(job.srcId!)
+		if (at >= 0) P.hand.push(...P.discard.splice(at, 1))
+		draw(g, p, 1)
+	} else if (what === 'elwing') {
+		// this copy is already in the discard pile
+		const times = P.discard.filter((id) => card(id).name === card(job.srcId!).name).length
+		const can = active(g).flatMap((q) => characters(g, q)).filter((x) => x.committed).map((x) => x.uid)
+		const chosen: number[] = []
+		for (let k = 0; k < Math.max(1, times); k++) {
+			const us = chooseCards(g, job, `${key}:${k}`, can, 1, p, `${job.title}: ready which questing character? (${k + 1} of ${Math.max(1, times)})`)
+			if (!us) return 'wait'
+			chosen.push(...us)
+		}
+		for (const u of chosen) {
+			const x = g.inst[u]
+			if (x.exhausted && !R.forbidden(g, 'ready', u)) {
+				x.exhausted = false
+				fire(g, { k: 'ready', uid: u })
+			}
+			x.mods.push({ stat: 'will', n: 1, until: 'phase' })
+			log(g, `${nameOf(g, u)} readies and gets +1 [willpower].`)
+		}
+	} else if (what === 'heirs') {
+		const us = chooseCards(g, job, key, heirTargets(g), 1, p, `${job.title}: discard which location?`)
+		if (!us) return 'wait'
+		for (const u of us) {
+			raiseThreat(g, p, questPoints(g, u) ?? 0, job.title, true)
+			log(g, `${nameOf(g, u)} is discarded.`)
+			removeInst(g, u, 'discard', true)
+		}
 	} else if (what === 'fair') {
 		const us = chooseCards(g, job, key, noldorOrSilvan(g), 1, p, `${job.title}: who adds [willpower] to [attack]?`)
 		if (!us) return 'wait'
@@ -567,6 +657,7 @@ function spiritEvent(g: Game, what: Extract<Step, { s: 'spe' }>['do'], job: Job,
 	}
 	return 'ok'
 }
+const heirTargets = (g: Game) => staging(g).filter((l) => isLocation(g, l.uid) && !card(l.id).unique && !hasKw(g, l.uid, 'Immune to player card effects')).map((l) => l.uid)
 const hobbitsQuesting = (g: Game, p: number) => characters(g, p).filter((x) => x.committed && /\bHobbit\b/.test(traitsOf(g, x.uid).join(' '))).map((x) => x.uid)
 const noldorOrSilvan = (g: Game) => active(g).flatMap((q) => characters(g, q)).filter((x) => /\b(Noldor|Silvan)\b/.test(traitsOf(g, x.uid).join(' '))).map((x) => x.uid)
 /** Tactics events A-K. */
@@ -5616,9 +5707,15 @@ function sysJob(g: Game, k: SysJob) {
 		case 'reveal':
 			reveal(g, k.player, k.engage)
 			return
+		case 'attacksOver': {
+			g.attacksOver = phaseKey(g)
+			const offers = stagingOffers(g, 'Helm! Helm!', 'Enemy attacks are over: play an event?')
+			if (offers.length) g.jobs.unshift(...offers)
+			return
+		}
 		case 'questResolve': {
 			if (!k.done && !k.offered) {
-				const offers = stagingOffers(g, 'Charge into Battle', 'Staging is over: play an event?')
+				const offers = ['Charge into Battle', 'Elwing’s Flight', "Elwing's Flight"].flatMap((name) => stagingOffers(g, name, 'Staging is over: play an event?'))
 				if (offers.length) return void g.jobs.unshift(...offers, sys({ k: 'questResolve', offered: true }))
 			}
 			if (!k.done) return fireThen(g, [{ k: 'time', at: 'end', of: 'staging' }], { k: 'questResolve', done: true })
@@ -5711,6 +5808,7 @@ function sysJob(g: Game, k: SysJob) {
 			const early = g.oath?.round === g.round ? turnOrder(g).filter((q) => g.oath!.players.includes(q)) : []
 			for (const q of early) jobs.push(sys({ k: 'playerAttacks', player: q }, q))
 			for (const q of turnOrder(g)) for (const e of engaged(g, q).sort((a, b) => stat(g, b.uid, 'eng') - stat(g, a.uid, 'eng'))) jobs.push(sys({ k: 'enemyAttack', enemy: e.uid, player: q }, q))
+			jobs.push(sys({ k: 'attacksOver' }))
 			for (const q of turnOrder(g)) if (!early.includes(q)) jobs.push(sys({ k: 'playerAttacks', player: q }, q))
 			jobs.push(sys({ k: 'phase', to: 'refresh' }))
 			g.jobs.push(...jobs)
@@ -6054,7 +6152,7 @@ export function topCard(g: Game, p: number): string | undefined {
 	return heroes(g, p).some((h) => playsTop(g, h.uid)) ? g.players[p].deck[0] : undefined
 }
 /** Glorfindel: a card that can be played from your discard pile has the hand index TOP - 1 - its place there. */
-const fromPile = (id: string) => sentences(plain(card(id).text))[0] === `${card(id).name} can be played from your discard pile.`
+const fromPile = (id: string) => [`${card(id).name} can be played from your discard pile.`, `${card(id).name} can only be played from your discard pile.`].includes(sentences(plain(card(id).text))[0])
 const pileAt = (index: number) => TOP - 1 - index
 /** One index for each such card in the discard pile. */
 export function pileCards(g: Game, p: number): number[] {
@@ -6158,7 +6256,7 @@ function anyMatchPlayable(g: Game, p: number, id: string): boolean {
 }
 const silvan = (id: string) => /\bSilvan\b/.test(card(id).traits ?? '')
 const silvanAlly = (id: string) => card(id).type === 'Ally' && silvan(id)
-const oncePhase = (id: string) => /You can only play 1 copy of .+ each phase|\(Limit once per phase\.\)/i.test(plain(card(id).text))
+const oncePhase = (id: string) => /You can only play 1 copy of .+ each phase|\(Limit (?:once|1) per phase\.\)/i.test(plain(card(id).text))
 /** Knight of the White Tower: one hero pays all of it. */
 const onePool = (id: string) => /resource cost must be paid from a single hero.s resource pool/i.test(plain(card(id).text))
 /** The most these heroes can put toward this card. */
@@ -6277,7 +6375,7 @@ const steelCards = (g: Game, p: number, defender: number | null | undefined) => 
 const swiftCards = (g: Game, p: number, by: number[]) => by.filter((u) => g.inst[u]?.ctl === p).flatMap((u) => ready(g, p, u, /\bWeapon\b/))
 const offeredOnly = (id: string) => /attached to that hero|Ready a defending \w+ character/i.test(plain(card(id).text))
 /** Why a card in hand can't be played now (null = it can). */
-export function cantPlay(g: Game, p: number, index: number, free = false): string | null {
+export function cantPlay(g: Game, p: number, index: number, free = false, pile = false): string | null {
 	if (index === TOP) {
 		const top = topCard(g, p)
 		if (!top) return 'No such card.'
@@ -6301,7 +6399,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		const P = g.players[p]
 		const [id] = P.discard.splice(pileAt(index), 1)
 		P.hand.push(id)
-		const why = cantPlay(g, p, P.hand.length - 1, free)
+		const why = cantPlay(g, p, P.hand.length - 1, free, true)
 		P.hand.pop()
 		P.discard.splice(pileAt(index), 0, id)
 		return why
@@ -6311,6 +6409,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 	if (g.ended) return 'The game is over.'
 	if (g.phase === 'setup' && !free) return 'Finish setting up first.'
 	const c = card(id)
+	if (!pile && /can only be played from your discard pile/i.test(plain(c.text))) return 'Play it from your discard pile.'
 	if (g.players[p].out) return `${pname(g, p)} is out of the game.`
 	if (g.players[p].noPlay === `${g.round}:${g.phase}`) return 'You can’t play cards this phase.'
 	if (c.type === 'Event' && R.barred(g, 'events', p)) return 'Events can’t be played right now.'
@@ -6366,6 +6465,17 @@ export function cantPlay(g: Game, p: number, index: number, free = false): strin
 		if (/^The Wizard.s Voice$/.test(c.name) && !active(g).some((q) => engaged(g, q).length)) return 'No enemy is engaged with a player.'
 		if (c.name === 'Tireless Hunters' && !awayFrom(g, p).length) return 'There is no enemy to engage.'
 		if (c.name === 'Revealed in Wrath' && !foes().some((i) => !card(i.id).unique)) return 'There is no non-unique enemy.'
+		if (c.name === 'Backtrack') {
+			if (keywordsIn(sideDef(g, g.quest!).kw, sideDef(g, g.quest!).text).length) return 'The main quest has a keyword.'
+			if (!g.inst[g.quest!].progress || !staging(g).some((l) => isLocation(g, l.uid))) return 'No progress to move to a location in the staging area.'
+		}
+		if (c.name === 'Desperate Alliance' && active(g).length < 2) return 'There is no other player.'
+		if (/^Elwing.s Flight$/.test(c.name) && !active(g).some((q) => characters(g, q).some((x) => x.committed))) return 'No character is questing.'
+		if (c.name === 'Heirs of Earendil' && !heirTargets(g).length) return 'There is no non-unique location in the staging area.'
+		if (c.name === 'Helm! Helm!') {
+			if (g.phase !== 'combat' || g.attacksOver !== phaseKey(g)) return 'Play it after the enemy attacks are over.'
+			if (!engaged(g, p).some((e) => !card(e.id).unique && !hasKw(g, e.uid, 'Immune to player card effects'))) return 'No non-unique enemy is engaged with you.'
+		}
 		if (c.name === 'Elevenses' && !hobbitsQuesting(g, p).length) return 'You have no questing Hobbit.'
 		if (c.name === 'Fair and Perilous' && !noldorOrSilvan(g).length) return 'There is no Noldor or Silvan character.'
 		if (c.name === 'Children of the Sea' && !noldorOrSilvan(g).some((u) => g.inst[u].ctl === p && !isHero(g, u))) return 'You control no Silvan or Noldor ally.'
@@ -7490,8 +7600,8 @@ function takeTop(g: Game, p: number): string {
 	return id
 }
 /** `freeFor`: played for 0 cost; the card belongs to this player. */
-function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, less?: number, payer?: number): string | null {
-	const why = cantPlay(g, it.player, it.hand, freeFor != null)
+function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, less?: number, payer?: number, pile = false): string | null {
+	const why = cantPlay(g, it.player, it.hand, freeFor != null, pile)
 	const own = freeFor ?? it.player
 	if (why) return why
 	const P = g.players[it.player]
@@ -7506,7 +7616,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	if (it.hand < TOP) {
 		const [id] = P.discard.splice(pileAt(it.hand), 1)
 		P.hand.push(id)
-		const err = play(g, { ...it, hand: P.hand.length - 1 }, freeFor, 0)
+		const err = play(g, { ...it, hand: P.hand.length - 1 }, freeFor, 0, undefined, true)
 		if (err) {
 			P.hand.pop()
 			P.discard.splice(pileAt(it.hand), 0, id)

@@ -253,6 +253,7 @@ export interface Job {
 export type SysJob =
 	| { k: 'reveal'; player: number; /** …and it engages that player. */ engage?: boolean }
 	| { k: 'questResolve'; done?: boolean; offered?: boolean }
+	| { k: 'attacksOver' }
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
 	/** Threat for questing unsuccessfully, after the responses to it. */
@@ -376,6 +377,8 @@ export interface Game {
 	battle?: boolean
 	/** Against the Shadow: the phase in which [spirit] characters defend with [willpower]. */
 	willDef?: string
+	/** The phase in which the enemy attacks are over (Helm! Helm!). */
+	attacksOver?: string
 	/** Each damage on an active location adds this much [threat] to the staging area until the end of the phase (Shelterless Land). */
 	stagingDamage?: number
 	/** The Council of Elrond: the faceup cards, with whose they are. */
