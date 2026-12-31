@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
-import { alonePast, cantPlay, cantUse, cardAbilities, costOf, hasKw, newGame, runJobs, stat, tryApply } from './engine'
+import { alonePast, attachTargetOk, attackable, cantPlay, cantUse, cardAbilities, costOf, hasKw, newGame, questPoints, runJobs, stat, tryApply } from './engine'
 import { abilities } from './text'
 import { parseEffect } from './dsl'
 import { readCost } from './costs'
@@ -715,4 +715,87 @@ test('Keen Longbow: 1 damage for each card discarded, up to 3', () => {
 		const hit = Math.max(0, stat(g, h, 'atk') - stat(g, foe, 'def'))
 		assert.deepEqual([r.inst[foe].damage, r.players[0].hand.length], [n + hit, was - n])
 	}
+})
+
+// ───────── Lore attachments A-K, second part ─────────
+test("Explorer's Almanac: its location may take quest progress before the stage", () => {
+	for (const mine of [true, false]) {
+		const g = table('staging', ['Beravor'])
+		const h = heroOf(g)
+		g.inst[h].committed = true
+		g.inst[h].mods.push({ stat: 'will', n: 20, until: 'round' })
+		const road = put(g, ROAD, 'staging')
+		assert.equal(attachTargetOk(g, att("Explorer's Almanac"), road, 0), null)
+		assert.ok(attachTargetOk(g, att("Explorer's Almanac"), put(g, ROAD, 'active'), 0))
+		wear(g, "Explorer's Almanac", road)
+		for (const i of Object.values(g.inst)) if (i.zone === 'active') delete g.inst[i.uid]
+		const qp = questPoints(g, road)!
+		g.jobs = [{ title: '', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'questResolve', done: true } }]
+		runJobs(g)
+		assert.equal(g.queue[0].kind, 'choose')
+		const result = (g.queue[0] as { text: string }).text.match(/^\d+/)![0]
+		const r = tryApply(g, { t: 'choose', uids: mine ? [road] : [] } as Intent)
+		assert.equal(r.err, null)
+		const put1 = r.g.log.filter((l) => /progress on/.test(JSON.stringify(l))).slice(mine ? -2 : -1).map((l) => Number(/(\d+) progress on/.exec(JSON.stringify(l))![1]))
+		assert.deepEqual(put1, mine ? [qp, Number(result) - qp] : [Number(result)])
+		assert.equal(!!r.g.inst[road], !mine)
+		assert.equal(r.g.almanac, undefined)
+	}
+})
+
+test('Expert Treasure-hunter: the discarded card is kept only if it is the named type', () => {
+	for (const [pick, hit] of [[0, true], [2, false]] as const) {
+		const g = table('staging', ['Beravor'])
+		const h = heroOf(g)
+		g.inst[h].committed = true
+		g.inst[h].mods.push({ stat: 'will', n: 9, until: 'round' })
+		wear(g, 'Expert Treasure-hunter', h)
+		const top = ally('Anborn')
+		g.players[0].deck.unshift(top)
+		let r = sysJob(g, { k: 'questResolve', done: true }, { pick })
+		assert.equal(r.queue[0]?.kind, 'peek')
+		r = act(r, { t: 'peek', bottom: false } as Intent)
+		assert.deepEqual([r.players[0].hand.filter((x) => x === top).length, r.players[0].discard.includes(top)], [hit ? 1 : 0, !hit])
+	}
+})
+
+test('Ambush: attaches to the next enemy; the engaged player discards it for an extra attack', () => {
+	let g = table('planning', ['Beravor'])
+	g = playIt(g, att('Ambush'))
+	const trap = Object.values(g.inst).find((i) => i.id === att('Ambush'))!.uid
+	assert.deepEqual([g.inst[trap].zone, g.inst[trap].attachedTo], ['staging', null])
+	const troll = find('Hill Troll', 'Enemy')
+	g = reveal(g, troll)
+	const foe = Object.values(g.inst).find((i) => i.id === troll)!.uid
+	assert.equal(g.inst[trap].attachedTo, foe)
+	g.phase = 'combat'
+	g.queue = []
+	g.jobs = []
+	const line = cardAbilities(g, trap)[0].line
+	assert.ok(cantUse(g, 0, trap, line), 'not while it is in the staging area')
+	Object.assign(g.inst[foe], { zone: 'engaged', ctl: 0 })
+	assert.equal(cantUse(g, 0, trap, line), null)
+	const h = heroOf(g)
+	// also while an enemy attack is waiting for a defender: that prompt comes back afterwards
+	g.queue = [{ kind: 'defend', player: 0, enemy: foe, options: [h] } as Game['queue'][number]]
+	let r = act(g, { t: 'ability', player: 0, uid: trap, line } as Intent)
+	assert.ok(!r.inst[trap] && r.players[0].discard.includes(att('Ambush')))
+	assert.equal(r.queue[0].kind, 'attack')
+	const hit = Math.max(0, stat(r, h, 'atk') - stat(r, foe, 'def'))
+	r = act(r, { t: 'attack', enemy: foe, attackers: [h] } as Intent)
+	assert.deepEqual([r.inst[foe].damage, r.inst[h].exhausted, r.queue[0]?.kind], [hit, true, 'defend'])
+	assert.ok(attackable(r, 0).includes(foe), 'the usual attack is still there')
+	g.inst[h].exhausted = true
+	assert.ok(cantUse(g, 0, trap, line))
+})
+
+test('Ambush belongs to whoever is engaged, not to who played it', () => {
+	const g = table('combat', ['Beravor'])
+	g.players.push({ ...structuredClone(g.players[0]), name: 'P2' })
+	const foe = put(g, SPIDER, 'engaged', { ctl: 1 })
+	put(g, ally('Anborn'), 'play', { ctl: 1 })
+	const trap = wear(g, 'Ambush', foe)
+	const line = cardAbilities(g, trap)[0].line
+	assert.ok(cantUse(g, 0, trap, line))
+	assert.equal(cantUse(g, 1, trap, line), null)
 })

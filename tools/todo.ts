@@ -292,6 +292,8 @@ for (const re of [
 	/^lower the cost to play \w+ and \w+ attachments on .+ by \d+\.?$/i,
 	/^play .+ into the staging area unattached\.?$/i,
 	/^if unattached, attach .+ to the next eligible enemy that enters the staging area\.?$/i,
+	// Explorer's Almanac: almanacs() / onQuest()
+	/^progress from questing successfully may be placed on the attached location before it is placed on the current quest\.?$/i,
 	/^any character may choose attached enemy as the target of an attack\.?$/i,
 	// The Passage of the Marshes: stageBlocked()
 	/^the players cannot (advance|defeat this stage) unless the first player controls smeagol( and there are at least \d+ locations in the victory display)?\.?$/i,

@@ -258,7 +258,7 @@ export interface Job {
 }
 export type SysJob =
 	| { k: 'reveal'; player: number; /** …and it engages that player. */ engage?: boolean }
-	| { k: 'questResolve'; done?: boolean; offered?: boolean }
+	| { k: 'questResolve'; done?: boolean; offered?: boolean; /** Explorer's Almanac has been asked about. */ mapped?: boolean }
 	| { k: 'attacksOver' }
 	| { k: 'afterStaging' }
 	| { k: 'engageChecks' }
@@ -301,7 +301,7 @@ export type Prompt =
 	| { kind: 'optEngage'; player: number; options: number[] }
 	| { kind: 'defend'; player: number; enemy: number; options: number[]; /** Any number of your own characters (Stand Together). */ many?: boolean; /** No more than this many (Hold the Line). */ max?: number; /** All of the options defend (Anchor Watch). */ all?: boolean }
 	| { kind: 'undefended'; player: number; enemy: number; dmg: number; options: number[]; /** The attack was defended by all of these: one of them takes the damage. */ among?: boolean }
-	| { kind: 'attack'; player: number; options: number[]; /** Charge into Battle: against the staging area, and no further attacks. */ charge?: boolean }
+	| { kind: 'attack'; player: number; options: number[]; /** Charge into Battle: against the staging area, and no further attacks. */ charge?: boolean; /** Ambush: one attack on top of the usual one. */ extra?: boolean }
 	| { kind: 'assign'; player: number; n: number; title: string; options: number[]; /** These have to be assigned all they can take before the others get any (Plain of Isengard). */ first?: number[] }
 	| { kind: 'search'; player: number; title: string; cards: string[]; from: 'deck' | 'hand' | 'encounter' | 'discard' | 'encDiscard'; pick: number; to: 'hand' | 'staging' | 'play' | 'discard' | 'engaged' | 'active' | 'name'; key: string; rest: 'shuffle' | 'bottom' | 'keep' | 'discard'; /** Instructions, when the usual ones don't fit. */ note?: string; /** What the card is for; one has to be picked. */ must?: string; /** Fewer than `pick` will do. */ upTo?: boolean; /** Put into play exhausted. */ exhausted?: boolean; /** The card is revealed: its "When Revealed" effects happen. */ reveal?: boolean }
 	/** Play one of these events from your hand now? */
@@ -369,6 +369,8 @@ export interface Game {
 	lasting?: { src: number; uids: number[]; rule: Rule; until: 'phase' | 'round' | 'game' }[]
 	/** The attack being resolved: "while attacking / defending". */
 	fight?: { attackers: number[]; defender: number | null }
+	/** Explorer's Almanac: locations that take this quest's progress before the stage does. */
+	almanac?: number[]
 	/** Cards revealed during this staging step (uids or ids for treacheries). */
 	revealed?: number
 	/** Engagement counter (order enemies engaged). */

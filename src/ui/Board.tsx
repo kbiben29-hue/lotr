@@ -266,7 +266,7 @@ export function Board({ g, dispatch, undo, canUndo, onExit, seat, net }: { g: Ga
 					return null
 			}
 		}
-		if (cardAbilities(g, uid).some((x) => (x.a.each || i.ctl === me) && !cantUse(g, me, uid, x.line))) return 'use'
+		if (cardAbilities(g, uid).some((x) => (x.a.each || x.a.anyone || i.ctl === me) && !cantUse(g, me, uid, x.line))) return 'use'
 		return null
 	}
 	const onTile = (uid: number, e: React.MouseEvent) => {

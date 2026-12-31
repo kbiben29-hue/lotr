@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**101 of 285 jobs done. 2267 of 5228 cards (43%) need nothing more.**
+**102 of 285 jobs done. 2270 of 5228 cards (43%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (29/37)
+## 6. Allies, attachments and events (30/37)
 
 The cards you build decks with, by sphere.
 
@@ -148,7 +148,7 @@ The cards you build decks with, by sphere.
 - [x] **P-lore-allies-a-k** ~~Lore allies A-K~~
 - [x] **P-lore-allies-l-z** ~~Lore allies L-Z~~
 - [x] **P-lore-attachments-a-k** ~~Lore attachments A-K, first part~~
-- [ ] **P-lore-attachments-a-k-2** Lore attachments A-K, second part (Explorer's Almanac, Expert Treasure-hunter, Ambush) · 4
+- [x] **P-lore-attachments-a-k-2** ~~Lore attachments A-K, second part (Explorer's Almanac, Expert Treasure-hunter, Ambush)~~
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
 - [ ] **P-lore-events-a-k** Lore events A-K · 37
 - [ ] **P-lore-events-l-z** Lore events L-Z · 28

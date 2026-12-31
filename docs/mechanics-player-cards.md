@@ -117,6 +117,10 @@ Also `spe` steps. Elven-light: `cantPlay()` / `play()` take `pile` (playable onl
 
 `ally` steps: `athelas` (`ailing()`: damage or a Condition), cost steps `pipeUnder` (Dúnedain Pipe) and `longbowPay` (Keen Longbow: `upTo` search prompt, count kept in `job.fallen`, then `longbow`). "Discard this and exhaust attached character" is paid exhaust first. A Burning Brand: only offered when its character defends.
 
+## Lore attachments A-K, second part (`lore-allies.test.ts`)
+
+Explorer's Almanac: `almanacs()`; `questResolve` asks (job step `almanac`, then resolves again with `mapped`), `onQuest()` fills `g.almanac` after the active location. Ambush: `Ability.anyone` + `cantUse()` (only the engaged player); its `attack` prompt has `extra`, so the usual attack on that enemy stays available. Expert Treasure-hunter: `hunch`, then `recover`.
+
 ## Lore allies A-K (`lore-allies.test.ts`)
 
 `ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Barliman Butterbur: effect `soak`, read where undefended damage is assigned. Ghân-buri-Ghân: `resume` drops the travel question once there is an active location.

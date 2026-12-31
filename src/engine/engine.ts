@@ -5333,6 +5333,8 @@ const emptied = (g: Game, uid: number) => /X is the total cost of each ally in t
 const embassyDone = (g: Game) => questSays(g, /pair each player card with the highest threat encounter card/i) && !g.jobs.some((j) => j.title === `When Revealed: ${nameOf(g, g.quest!)}`)
 /** Hit points these cards have left together: no point in assigning more damage than that. */
 const roomFor = (g: Game, us: number[]) => us.reduce((t, u) => t + Math.max(0, stat(g, u, 'hp') - g.inst[u].damage), 0)
+/** Explorer's Almanac: "Progress from questing successfully may be placed on the attached location before it is placed on the current quest." */
+const almanacs = (g: Game) => staging(g).filter((l) => isLocation(g, l.uid) && !R.forbidden(g, 'progress', l.uid) && (questPoints(g, l.uid) ?? 0) > l.progress && attachments(g, l.uid).some((a) => !R.isBlank(g, a) && /Progress from questing successfully may be placed on the attached location/i.test(plain(card(a.id).text)))).map((l) => l.uid)
 /** Progress for the current quest: the active location comes first. Returns what reached the quest. */
 function onQuest(g: Game, k: number, questing: boolean, mine = false, to?: number): number {
 	let left = k
@@ -5345,6 +5347,12 @@ function onQuest(g: Game, k: number, questing: boolean, mine = false, to?: numbe
 		addProgress(g, a, put, questing)
 		left -= put
 	}
+	if (questing)
+		for (const u of g.almanac ?? []) {
+			const put = Math.min(left, Math.max(0, (questPoints(g, u) ?? 0) - g.inst[u].progress))
+			addProgress(g, u, put, true)
+			left -= put
+		}
 	const cur = to ?? (g.current != null && g.inst[g.current] ? g.current : g.quest)
 	if (left <= 0 || cur == null) return 0
 	// Ride Them Down
@@ -5921,6 +5929,11 @@ function sysJob(g: Game, k: SysJob) {
 			if (!k.done) return fireThen(g, [{ k: 'time', at: 'end', of: 'staging' }], { k: 'questResolve', done: true })
 			const { will, threat } = questTotals(g)
 			const result = will - threat
+			if (result > 0 && !k.mapped && !isDefense(g)) {
+				const maps = almanacs(g)
+				const left = result - actives(g).filter((u) => !R.forbidden(g, 'progress', u)).reduce((t, u) => t + Math.max(0, (questPoints(g, u) ?? 0) - g.inst[u].progress), 0)
+				if (maps.length && left > 0) return void g.jobs.unshift({ title: "Explorer's Almanac", steps: [{ s: 'ally', do: 'almanac' }], i: 0, src: null, player: g.first, that: maps, picks: { left: [left] } }, sys({ k: 'questResolve', done: true, mapped: true }))
+			}
 			g.lastQuest = { will, threat, result }
 			log(g, `Quest: ${will} ${STAT_LABEL[questStat(g)]} vs ${threat} [threat].`)
 			const after: Job[] = []
@@ -5940,6 +5953,7 @@ function sysJob(g: Game, k: SysJob) {
 				} else log(g, `✔ The defense holds${result ? ': the players quest successfully' : ''}. No progress is made.`)
 			} else if (result > 0) {
 				onQuest(g, result, true)
+				delete g.almanac
 				log(g, '✔ The players quest successfully.')
 			} else if (result < 0) {
 				log(g, '✖ The players quest unsuccessfully.')
@@ -6249,7 +6263,7 @@ function sysJob(g: Game, k: SysJob) {
 					q.options = most != null ? [most] : defenders(g, q.player, q.enemy)
 					q.many = (most == null && g.together?.includes(q.player)) || undefined
 				} else if (q.kind === 'attack') {
-					q.options = attackable(g, q.player)
+					q.options = q.extra ? q.options.filter((u) => isEnemy(g, u) && !R.forbidden(g, 'beAttacked', u)) : attackable(g, q.player)
 					if (!q.options.length || !characters(g, q.player).some((c) => !c.exhausted)) continue
 				} else if (q.kind === 'optEngage' || q.kind === 'travel') {
 					q.options = q.options.filter((u) => g.inst[u]?.zone === 'staging')
@@ -7283,6 +7297,35 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			}
 			job.fallen = g.discarded?.length ?? 0
 			return 'ok'
+		case 'hunch': {
+			const types = ['Ally', 'Attachment', 'Event', 'Side Quest', 'Player Objective']
+			if (!P.deck.length) return 'ok'
+			if (a.hunch === undefined) {
+				g.queue.push({ kind: 'ask', title: job.title, text: 'Name a card type. If the top card of your deck has it, you take it into your hand.', player: p, key: 'hunch', options: types })
+				return 'wait'
+			}
+			const [id] = fromDeck(g, p, 1)
+			job.had = card(id).type === types[Number(a.hunch)] ? [{ id, owner: p }] : []
+			if (job.had.length) job.steps.splice(job.i + 1, 0, { s: 'recover' })
+			g.queue.push({ kind: 'peek', player: p, title: job.title, cards: [id], mayBottom: false, what: `${card(id).name}: ${job.had.length ? 'it is' : 'not'} the named type (${types[Number(a.hunch)]})${job.had.length ? ' and goes to your hand' : ', so it stays discarded'}.` })
+			return 'ok'
+		}
+		case 'almanac': {
+			const left = job.picks.left[0]
+			const got = chooseCards(g, job, key, job.that.filter((u) => g.inst[u]), job.that.length, p, `${left} progress is left for the quest. Tap ${job.that.length > 1 ? 'the locations that take' : 'the location to let it take'} progress first, or none.`, true)
+			if (!got) return 'wait'
+			g.almanac = got
+			return 'ok'
+		}
+		case 'ambush': {
+			if (job.picks[key]) return 'ok'
+			const foe = self != null ? g.inst[self].attachedTo : null
+			if (self == null || foe == null || !facing(g, foe, p)) return 'ok'
+			job.picks[key] = [foe]
+			removeInst(g, self, 'discard')
+			g.queue.push({ kind: 'attack', player: p, options: [foe], charge: true, extra: true })
+			return 'wait'
+		}
 		case 'longbow':
 			if (job.fallen) job.steps.splice(job.i + 1, 0, { s: 'damage', to: { r: 'attacker' }, n: job.fallen })
 			return 'ok'
@@ -8222,6 +8265,11 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (/^move all progress from it to a location/i.test(a.body) && (!i.progress || !locationsOut(g).length)) return 'No progress to move to a location.'
 	if (/^travel to a location without resolving/i.test(a.body) && (g.active != null || !staging(g).some((x) => typeOf(g, x.uid) === 'Location' && !R.forbidden(g, 'travel', x.uid)))) return 'No location to travel to.'
 	if (/^Choose a Beorning ally with printed cost 3 or more/i.test(a.body) && !bearsFor(g, i.ctl ?? p).length) return 'No Beorning ally to bring in.'
+	if (/^The engaged player discards .+ to declare an attack against the attached enemy/i.test(a.body)) {
+		const foe = i.attachedTo
+		if (foe == null || !facing(g, foe, p)) return 'Only the player engaged with the attached enemy can use it.'
+		if (g.noAttacks === g.round || R.forbidden(g, 'beAttacked', foe) || !Object.values(g.inst).some((x) => x.zone === 'play' && isCharacter(g, x.uid) && !x.exhausted && (x.ctl === p || (hasKw(g, x.uid, 'Ranged') && !onlyEngaged(g, foe))) && !R.forbidden(g, 'attack', x.uid) && !shuns(g, foe, x.uid))) return 'Nobody can attack that enemy right now.'
+	}
 	if (/^heal all damage on a character\. You may discard a Condition/i.test(a.body) && !ailing(g).length) return 'Nobody is damaged or has a Condition.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`
@@ -8611,7 +8659,7 @@ function step(g: Game, it: Intent): string | null {
 			if (it.attackers.length > 1 && R.forbidden(g, 'gang', it.enemy)) return `${nameOf(g, it.enemy)} can only be attacked by one character at a time.`
 			for (const u of it.attackers) if (!R.forbidden(g, 'tireAttack', u) && g.inst[u].tireless !== phaseKey(g)) g.inst[u].exhausted = true
 			endAttack(g)
-			g.inst[it.enemy].used = { ...(g.inst[it.enemy].used ?? {}), [hitKey(g, it.enemy, p)]: true }
+			if (!h.extra) g.inst[it.enemy].used = { ...(g.inst[it.enemy].used ?? {}), [hitKey(g, it.enemy, p)]: true }
 			g.queue.shift()
 			const enemy = it.enemy
 			g.jobs.unshift(

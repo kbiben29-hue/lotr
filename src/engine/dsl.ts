@@ -458,7 +458,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' | 'robin' | 'isengard' | 'mablung' | 'woodSentry' | 'athelas' | 'pipeUnder' | 'longbowPay' | 'longbow' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' | 'robin' | 'isengard' | 'mablung' | 'woodSentry' | 'athelas' | 'pipeUnder' | 'longbowPay' | 'longbow' | 'hunch' | 'almanac' | 'ambush' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -996,6 +996,8 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^place 1 progress(?: token)? on any location\.? ?\(2 (?:progress )?(?:tokens )?instead if attached hero is Glorfindel\.?\)\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'location' }, n: 1 } }, { s: 'when', cond: [{ x: { c: 'is', t: 'attached', f: { type: 'hero', name: 'Glorfindel' } } }], then: [{ s: 'progress', to: { r: 'that' }, n: 2 }], else: [{ s: 'progress', to: { r: 'that' }, n: 1 }] }]],
 	[/^heal all damage on a character\. You may discard a Condition attachment from that character\.?$/i, () => [{ s: 'ally', do: 'athelas' }]],
 	[/^deal 1 damage to that enemy for each card discarded this way\.?$/i, () => [{ s: 'ally', do: 'longbow' }]],
+	[/^name a card type and discard the top card of your deck\. If the discarded card is the named type, take it into your hand\.?$/i, () => [{ s: 'ally', do: 'hunch' }]],
+	[/^The engaged player discards .+? to declare an attack against the attached enemy\.?$/i, () => [{ s: 'ally', do: 'ambush' }]],
 	// Lore allies A-K (allyStep() in engine.ts)
 	[/^cancel the .when revealed. effects? of an enemy just revealed from the encounter deck\.?$/i, () => [{ s: 'cancel', what: 'wr' }]],
 	[/^discard a location in the staging(?: area)? with the same title as the just explored location\.?$/i, () => [{ s: 'ally', do: 'settler' }]],

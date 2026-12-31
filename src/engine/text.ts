@@ -222,7 +222,8 @@ export function abilities(text?: string, shadow?: string): Ability[] {
 				if (times > 1) a.times = times
 				a.body = a.body.replace(lim[0], '').trim()
 			}
-			if (kind === 'action' && /any player may trigger this action/i.test(a.body)) a.anyone = true
+			// (Ambush: whoever is engaged with its enemy; cantUse() checks who that is)
+			if (kind === 'action' && /any player may trigger this action|^The engaged player discards /i.test(a.body)) a.anyone = true
 			const all = / ?This effect may be triggered by each player once (?:each|per) (phase|round|game)\./i.exec(a.body)
 			if (all) {
 				a.limit = all[1].toLowerCase() as Ability['limit']
