@@ -108,6 +108,8 @@ export type Eff =
 	| { e: 'advance' }
 	/** An enemy that engages the first player by itself. */
 	| { e: 'engageFirst' }
+	/** Damage from undefended attacks against its controller may go on it (Barliman Butterbur). */
+	| { e: 'soak' }
 	/** Ready it as each phase begins (Forlong). */
 	| { e: 'phaseReady' }
 	/** Discard it once its willpower is this low (Denethor). */
@@ -128,7 +130,7 @@ export type Cond =
 	| { c: 'topDiscard'; type: string }
 	/** "the active location has an attachment on it" (Haldan). */
 	| { c: 'activeAtt' }
-	/** The current quest is a side quest (East Road Ranger). */
+	/** It is committed, and the current quest is a side quest (East Road Ranger). */
 	| { c: 'sideNow' }
 	/** What is being attacked. */
 	| { c: 'foe'; f: Filter }
@@ -444,6 +446,8 @@ export function condition(s0: string): C[] | null {
 	}
 	if ((m = /^the top card of your discard pile is an? (attachment|ally|event)$/i.exec(s))) return [{ x: { c: 'topDiscard', type: m[1].toLowerCase() } }]
 	if ((m = /^(?:~|it) has an? ([A-Z][\w-]+) attachment$/i.exec(s))) return [{ x: { c: 'is', t: 'self', f: { type: 'character', with: { trait: m[1] } } } }]
+	// Barliman Butterbur: no hero of yours without the trait
+	if ((m = /^each hero you control has the ([A-Z][\w-]+) trait$/i.exec(s)) && isTrait(m[1])) return [{ x: { c: 'count', of: { o: 'cards', f: { type: 'hero', ctl: 'you', otherTrait: canonTrait(m[1]) ?? m[1] } }, op: '<=', n: 0 } }]
 	if ((m = /^(.+?) has the (?:printed )?([A-Z][\w-]+) trait$/i.exec(s))) {
 		const t = target(m[1])
 		return t && [{ x: { c: 'is', t, f: { type: 'card', trait: m[2] } } }]
@@ -777,6 +781,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 	// Oliphaunt
 	// The Battle of the Pelennor Fields
 	if ((m = /^~ has (\d+) hit points plus (\d+) for each player$/i.exec(t))) return one('self', [{ e: 'stat', stat: 'hp', n: { base: Number(m[1]), per: Number(m[2]) } }])
+	if (/^damage from undefended attacks against you may be assigned to ~$/i.test(t)) return one('self', [{ e: 'soak' }])
 	// Messenger Raven ("of" is the card's own typo)
 	if (/^(?:~ )?cannot attack or defend$/i.test(t)) return one('self', [{ e: 'no', act: 'attack' }, { e: 'no', act: 'defend' }])
 	if (/^cannot attack, defend, o[rf] have attachments$/i.test(t)) return one('self', [{ e: 'no', act: 'attack' }, { e: 'no', act: 'defend' }, { e: 'no', act: 'attach' }])

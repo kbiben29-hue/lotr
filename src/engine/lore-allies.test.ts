@@ -1,15 +1,16 @@
-// Lore allies A-K, first part.
+// Lore allies A-K.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CARDS, card, starterDeck } from '../data/data'
 import { botMove } from './bot'
-import { newGame, runJobs, stat, tryApply } from './engine'
+import { cantPlay, cardAbilities, newGame, runJobs, stat, tryApply } from './engine'
 import { abilities } from './text'
 import { parseEffect } from './dsl'
 import { readCost } from './costs'
 import { triggersOf } from './triggers'
 import { readConstant } from './constants'
-import type { Game } from './types'
+import { forbidden } from './rules'
+import type { Game, Inst, Intent, SysJob } from './types'
 
 const all = (name: string) => Object.values(CARDS).filter((c) => c.name === name && c.type === 'Ally' && c.sphere === 'Lore' && !/^ALeP/.test(c.pack))
 function start(): Game {
@@ -92,4 +93,333 @@ test('Faramir engages and damages; the always-on text is read', () => {
 	assert.ok(!after || after.zone !== 'staging')
 	for (const name of ['Forest Road Traveler', 'East Road Ranger', 'Erebor Record Keeper'])
 		for (const c of all(name)) assert.ok(readConstant((c.text ?? '').replace(/<[^>]+>/g, '').split(/\n| Action:/)[0], name), name)
+})
+
+// ── played for real: the card from hand or its ability in play, checked against its printed text ──
+
+const find = (name: string, type: string) => Object.values(CARDS).find((c) => c.name === name && c.type === type && !/^ALeP/.test(c.pack))!.id
+function put(g: Game, cid: string, zone: Inst['zone'] = 'play', more: Partial<Inst> = {}): number {
+	const uid = g.next++
+	const enc = card(cid).back !== 'player'
+	g.inst[uid] = { uid, id: cid, side: 'A', zone, ctl: enc ? null : 0, owner: enc ? null : 0, exhausted: false, damage: 0, progress: 0, res: 0, attachedTo: null, shadows: [], mods: [], enc, ...more }
+	return uid
+}
+/** A table with nothing in the staging area and one rich hero. */
+function table(phase: Game['phase'] = 'planning', heroes = ['Beravor']): Game {
+	const g = start()
+	for (const i of Object.values(g.inst)) if (i.zone === 'staging' || i.zone === 'active' || i.zone === 'play') delete g.inst[i.uid]
+	g.active = null
+	g.phase = phase
+	for (const h of heroes) put(g, find(h, 'Hero'), 'play', { res: 9 })
+	return g
+}
+const ally = (name: string, k = 0) => all(name)[k].id
+/** Applies a move, then says yes to every question and picks what `want` names (else the first choices). */
+function act(g: Game, it: Intent | null, want: { uids?: number[]; picks?: number[][]; no?: boolean } = {}): Game {
+	const go = (i: Intent) => {
+		const r = tryApply(g, i)
+		assert.equal(r.err, null, JSON.stringify(i))
+		g = r.g
+	}
+	if (it) go(it)
+	else runJobs(g)
+	const picks = [...(want.picks ?? [])]
+	for (let k = 0; k < 20 && g.queue.length; k++) {
+		const q = g.queue[0]
+		if (q.kind === 'choose') {
+			const mine = q.options.filter((u) => want.uids?.includes(u))
+			go({ t: 'choose', uids: mine.length ? mine.slice(0, q.max) : q.options.slice(0, q.max) } as Intent)
+		} else if (q.kind === 'search') go({ t: 'search', picks: picks.shift() ?? [...Array(q.pick).keys()] })
+		else if (q.kind === 'ask') go({ t: 'answer', yes: !want.no } as Intent)
+		else break
+	}
+	return g
+}
+function playIt(g: Game, id: string, want = {}): Game {
+	g.players[0].hand.unshift(id)
+	assert.equal(cantPlay(g, 0, 0), null)
+	return act(g, { t: 'play', player: 0, hand: 0 } as Intent, want)
+}
+const use = (g: Game, uid: number, want = {}) => act(g, { t: 'ability', player: 0, uid, line: cardAbilities(g, uid)[0].line }, want)
+const sysJob = (g: Game, k: SysJob, want = {}) => {
+	g.jobs = [{ title: '', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: k }]
+	return act(g, null, want)
+}
+const reveal = (g: Game, id: string, want = {}) => {
+	g.encounter.unshift(id)
+	return sysJob(g, { k: 'reveal', player: 0 }, want)
+}
+const SPIDER = find('Forest Spider', 'Enemy')
+const ROAD = find('Old Forest Road', 'Location')
+
+test('Barliman Butterbur may take undefended damage while each hero is a Hobbit', () => {
+	const attack = (heroes: string[], mine = 0) => {
+		const g = table('combat', heroes)
+		const b = put(g, ally('Barliman Butterbur'), 'play', { ctl: mine })
+		const other = put(g, ally('Anborn'))
+		const foe = put(g, SPIDER, 'engaged', { ctl: 0 })
+		const r = sysJob(g, { k: 'enemyAttack', enemy: foe, player: 0, noShadow: true })
+		assert.equal(r.queue[0].kind, 'defend')
+		return { g: tryApply(r, { t: 'defend', uid: null }).g, b, other, foe }
+	}
+	const { g, b, other, foe } = attack(['Bilbo Baggins', 'Pippin'])
+	const q = g.queue[0]
+	assert.ok(q.kind === 'undefended' && q.options.includes(b) && !q.options.includes(other) && q.options.length === 3)
+	assert.notEqual(tryApply(g, { t: 'undefended', uid: other }).err, null)
+	// he takes it all: attack is not reduced by his defense
+	const after = tryApply(g, { t: 'undefended', uid: b })
+	assert.equal(after.err, null)
+	const atk = stat(g, foe, 'atk')
+	assert.ok(atk < 3 ? after.g.inst[b].damage === atk : !after.g.inst[b])
+	assert.ok(Object.values(after.g.inst).every((i) => i.uid === b || card(i.id).type !== 'Hero' || !i.damage))
+	// one hero without the trait, or somebody else's Barliman: heroes only
+	for (const r of [attack(['Bilbo Baggins', 'Beravor']), attack(['Bilbo Baggins', 'Pippin'], 1)]) {
+		const p = r.g.queue[0]
+		assert.ok(p.kind === 'undefended' && !p.options.includes(r.b) && p.options.length === 2)
+	}
+})
+
+test('Anborn exhausts to take back a Trap', () => {
+	const g = table()
+	const u = put(g, ally('Anborn'))
+	const trap = Object.values(CARDS).find((c) => /\bTrap\./.test(c.traits ?? '') && c.back === 'player')!.id
+	g.players[0].hand = []
+	g.players[0].discard = [find('Snowbourn Scout', 'Ally'), trap]
+	const r = use(g, u)
+	assert.deepEqual([r.players[0].hand, r.players[0].discard.length, r.inst[u].exhausted], [[trap], 1, true])
+})
+
+test('Dale Messenger heals only the chosen player\'s characters with a player card attachment', () => {
+	const g = table('planning', ['Beravor', 'Bifur'])
+	const [a, b] = Object.values(g.inst).filter((i) => card(i.id).type === 'Hero').map((i) => i.uid)
+	g.inst[a].damage = g.inst[b].damage = 2
+	put(g, find('Dagger of Westernesse', 'Attachment'), 'attached', { attachedTo: a })
+	const r = playIt(g, ally('Dale Messenger'))
+	assert.deepEqual([r.inst[a].damage, r.inst[b].damage], [1, 2])
+})
+
+test('Dúnedain Lookout cancels an enemy\'s When Revealed effect, not a treachery\'s', () => {
+	const king = find('King Spider', 'Enemy') // each player exhausts 1 character
+	for (const c of [...all('Dúnedain Lookout'), ...all('Dunedain Lookout')]) {
+		for (const no of [false, true]) {
+			const g = table('quest')
+			const u = put(g, c.id)
+			const r = reveal(g, king, { no })
+			assert.equal(!!r.inst[u], no, c.pack)
+			assert.equal(Object.values(r.inst).some((i) => i.zone === 'play' && i.exhausted), no, c.pack)
+			assert.ok(Object.values(r.inst).some((i) => i.id === king && i.zone === 'staging'))
+		}
+		const g = table('quest')
+		const u = put(g, c.id)
+		assert.ok(reveal(g, find('The Necromancer\'s Reach', 'Treachery')).inst[u], 'stays for a treachery')
+	}
+})
+
+test('East Road Ranger, Forest Road Traveler: their numbers', () => {
+	const g = table('quest')
+	const e = put(g, ally('East Road Ranger'))
+	const side = put(g, Object.values(CARDS).find((c) => c.type === 'Side Quest' && c.back !== 'player')!.id, 'staging')
+	assert.equal(stat(g, e, 'will'), 1)
+	g.current = side
+	assert.equal(stat(g, e, 'will'), 1, 'not committed')
+	g.inst[e].committed = true
+	assert.equal(stat(g, e, 'will'), 3)
+	g.current = null
+	assert.equal(stat(g, e, 'will'), 1)
+	const f = put(g, ally('Forest Road Traveler'))
+	const nums = () => (['will', 'atk', 'def'] as const).map((s) => stat(g, f, s))
+	const road = put(g, ROAD, 'active')
+	g.active = road
+	assert.deepEqual(nums(), [1, 1, 1])
+	for (const n of [2, 3]) {
+		put(g, find('Dagger of Westernesse', 'Attachment'), 'attached', { attachedTo: road })
+		assert.deepEqual(nums(), [n, n, n])
+	}
+})
+
+test('Eryn Galen Settler discards the twin of the explored active location', () => {
+	for (const zone of ['active', 'staging'] as const) {
+		const g = table()
+		const u = put(g, ally('Eryn Galen Settler'))
+		const gone = put(g, ROAD, zone, { progress: 99 })
+		if (zone === 'active') g.active = gone
+		const twin = put(g, ROAD, 'staging')
+		const other = put(g, find('Enchanted Stream', 'Location'), 'staging')
+		const r = act(g, { t: 'manual', op: { op: 'tokens', uid: gone, what: 'progress', delta: 1 } })
+		assert.equal(!!r.inst[gone], false)
+		assert.equal(!!r.inst[twin], zone === 'staging', zone)
+		assert.equal(!!r.inst[u], zone === 'staging', zone)
+		assert.ok(r.inst[other])
+	}
+})
+
+test('Faramir takes 2 off the enemy he engages, 4 with an attachment, never a unique one', () => {
+	const big = find('Hill Troll', 'Enemy')
+	for (const worn of [false, true]) {
+		const g = table()
+		const foe = put(g, big, 'staging')
+		const boss = put(g, Object.values(CARDS).find((c) => c.type === 'Enemy' && c.unique)!.id, 'staging')
+		if (worn) put(g, find('Ranger Spikes', 'Attachment'), 'attached', { attachedTo: foe })
+		const r = playIt(g, ally('Faramir'))
+		assert.deepEqual([r.inst[foe].zone, r.inst[foe].ctl, r.inst[foe].damage, r.inst[boss].zone], ['engaged', 0, worn ? 4 : 2, 'staging'])
+	}
+})
+
+test('Firyal looks at the top encounter card after committing, and may discard it', () => {
+	for (const take of [true, false]) {
+		const g = table('quest')
+		const u = put(g, ally('Firyal'))
+		g.encounter.unshift(ROAD)
+		const n = g.encDiscard.length
+		g.queue = [{ kind: 'commit', player: 0 }]
+		const r = tryApply(g, { t: 'commit', player: 0, uids: [u] }).g
+		let x = r
+		while (x.queue[0]?.kind === 'ask') x = tryApply(x, { t: 'answer', yes: true } as Intent).g
+		assert.ok(x.queue[0]?.kind === 'search')
+		assert.deepEqual(x.queue[0].cards, [ROAD])
+		const second = x.encounter[1]
+		x = tryApply(x, { t: 'search', picks: take ? [0] : [] }).g
+		if (take) assert.equal(x.encDiscard[n], ROAD)
+		// the staging step then reveals the next card
+		assert.ok(Object.values(x.inst).some((i) => i.id === ROAD) === !take || second === ROAD)
+	}
+})
+
+test('Gaffer Gamgee goes back to hand; a stronger enemy can\'t attack you this round', () => {
+	const g = table('combat')
+	g.queue = []
+	const u = put(g, ally('Gaffer Gamgee'))
+	const foe = put(g, SPIDER, 'engaged', { ctl: 0 })
+	const eng = stat(g, foe, 'eng')
+	g.players[0].threat = eng
+	assert.notEqual(tryApply(g, { t: 'ability', player: 0, uid: u, line: cardAbilities(g, u)[0].line }).err, null, 'equal is not higher')
+	g.players[0].threat = eng - 1
+	const r = use(g, u)
+	assert.ok(!r.inst[u] && r.players[0].hand.includes(ally('Gaffer Gamgee')))
+	const no = sysJob(r, { k: 'enemyAttack', enemy: foe, player: 0, noShadow: true })
+	assert.notEqual(no.queue[0]?.kind, 'defend')
+	no.round++
+	assert.equal(sysJob(no, { k: 'enemyAttack', enemy: foe, player: 0, noShadow: true }).queue[0]?.kind, 'defend')
+})
+
+test('Galdor of the Havens draws 1 card after a discard from hand, once per round', () => {
+	const g = table()
+	put(g, ally('Galdor of the Havens'))
+	const discard = (x: Game) => {
+		x.jobs = [{ title: 'x', steps: parseEffect('Discard 2 cards from your hand.', { name: 'x', players: 1 } as never), i: 0, src: null, player: 0, that: [], picks: {} }]
+		return act(x, null)
+	}
+	const [h, d] = [g.players[0].hand.length, g.players[0].deck.length]
+	const r = discard(g)
+	assert.deepEqual([r.players[0].hand.length, r.players[0].deck.length], [h - 1, d - 1])
+	const s = discard(r)
+	assert.deepEqual([s.players[0].hand.length, s.players[0].deck.length], [h - 3, d - 1])
+	s.round++
+	for (const i of Object.values(s.inst)) i.used = {}
+	assert.equal(discard(s).players[0].deck.length, d - 2)
+})
+
+test('Ghân-buri-Ghân: X is the active location\'s threat; he travels without the Travel effect', () => {
+	const pass = find('Necromancer\'s Pass', 'Location') // Travel: discard 2 cards at random
+	const g = table('travel')
+	const u = put(g, ally('Ghân-buri-Ghân'))
+	assert.equal(stat(g, u, 'will'), 0)
+	const at = put(g, pass, 'staging')
+	const more = put(g, ROAD, 'staging')
+	put(g, SPIDER, 'staging') // the encounter phase waits for it
+	g.queue = [{ kind: 'travel', options: [at, more] }]
+	const hand = g.players[0].hand.length
+	const r = use(g, u, { uids: [at] })
+	assert.ok(!r.inst[u])
+	assert.deepEqual([r.active, r.inst[at].zone, r.inst[more].zone, r.players[0].hand.length], [at, 'active', 'staging', hand])
+	assert.deepEqual([r.phase, r.queue[0]?.kind], ['encounter', 'optEngage'], 'no second travel')
+	const v = put(r, ally('Ghân-buri-Ghân'))
+	assert.equal(stat(r, v, 'will'), stat(r, at, 'threat'))
+	r.phase = 'travel'
+	r.queue = []
+	assert.notEqual(tryApply(r, { t: 'ability', player: 0, uid: v, line: cardAbilities(r, v)[0].line }).err, null, 'there is an active location')
+})
+
+test('Gildor Inglorion exhausts and puts the hand card among the top 3', () => {
+	const g = table()
+	const u = put(g, ally('Gildor Inglorion'))
+	const P = g.players[0]
+	const [a, b, c, h] = ['Snowbourn Scout', 'Gandalf', 'Faramir', 'Beorn'].map((n) => find(n, 'Ally'))
+	const rest = [...P.deck]
+	P.deck.unshift(a, b, c)
+	P.hand = [h]
+	const r = use(g, u, { picks: [[1], [0]] })
+	assert.equal(r.inst[u].exhausted, true)
+	assert.deepEqual(r.players[0].hand, [b])
+	assert.deepEqual(r.players[0].deck.slice(0, 3).sort(), [a, c, h].sort())
+	assert.deepEqual(r.players[0].deck.slice(3), rest)
+})
+
+test('Harbor Master gains +1 defense each time a card effect gives your hero resources', () => {
+	const g = table()
+	const u = put(g, ally('Harbor Master'))
+	const h = Object.values(g.inst).find((i) => card(i.id).type === 'Hero')!.uid
+	const gain = (x: Game) => {
+		x.jobs = [{ title: 'x', steps: [{ s: 'resource', to: { r: 'that' }, n: 2 } as never], i: 0, src: null, player: 0, that: [h], picks: {} }]
+		return act(x, null)
+	}
+	let r = gain(g)
+	assert.deepEqual([r.inst[h].res, stat(r, u, 'def')], [11, 1])
+	r = gain(r)
+	assert.equal(stat(r, u, 'def'), 2)
+})
+
+test('"must choose and discard 1 character" discards it (King Spider\'s wording)', () => {
+	const g = table()
+	g.jobs = [{ title: 'x', steps: parseEffect('Each player must choose and discard 1 character he controls.', { name: 'x', players: 1 } as never), i: 0, src: null, player: 0, that: [], picks: {} }]
+	const u = put(g, ally('Anborn'))
+	assert.ok(!act(g, null, { uids: [u] }).inst[u])
+})
+
+test('Pippin (Encounter at Amon Din): one hero without the trait is enough to lose his Response', () => {
+	const pip = Object.values(CARDS).find((c) => c.name === 'Pippin' && c.pack === 'Encounter at Amon Din')!.id
+	for (const other of ['Bilbo Baggins', 'Beravor']) {
+		const g = table('planning', [other])
+		const u = put(g, pip)
+		assert.equal(cardAbilities(g, u).some((x) => /return it to the staging area/i.test(x.a.raw)), other === 'Bilbo Baggins', other)
+	}
+})
+
+test('Hunter of Lamedon reveals when played from hand', () => {
+	const g = table()
+	const id = ally('Hunter of Lamedon')
+	g.players[0].hand = []
+	g.players[0].deck.unshift(id)
+	assert.deepEqual(playIt(g, id).players[0].hand, [id])
+})
+
+test('Ithilien Tracker: only the next enemy counts 0 threat, until the end of the phase', () => {
+	const g = table('quest')
+	const u = put(g, ally('Ithilien Tracker'))
+	const before = put(g, SPIDER, 'staging')
+	let r = use(g, u)
+	assert.equal(r.inst[u].exhausted, true)
+	const of = (x: Game) => Object.values(x.inst).filter((i) => i.zone === 'staging' && i.id === SPIDER).map((i) => i.uid)
+	r = reveal(r, ROAD)
+	r = reveal(r, SPIDER)
+	r = reveal(r, SPIDER)
+	const [x, y, z] = of(r)
+	assert.equal(x, before)
+	assert.ok(stat(r, x, 'threat') > 0 && stat(r, z, 'threat') > 0)
+	assert.equal(stat(r, y, 'threat'), 0)
+	r = sysJob(r, { k: 'phase', to: 'travel' })
+	assert.ok(stat(r, y, 'threat') > 0)
+})
+
+test('Erebor Record Keeper readies a Dwarf for 1 Lore resource and never fights', () => {
+	for (const c of all('Erebor Record Keeper')) {
+		const g = table('planning', ['Bifur'])
+		const u = put(g, c.id)
+		const dwarf = Object.values(g.inst).find((i) => card(i.id).name === 'Bifur')!.uid
+		g.inst[dwarf].exhausted = true
+		const man = put(g, ally('Anborn'), 'play', { exhausted: true })
+		const r = use(g, u, { uids: [dwarf] })
+		assert.deepEqual([r.inst[u].exhausted, r.inst[dwarf].exhausted, r.inst[man].exhausted, r.inst[dwarf].res], [true, false, true, 8], c.pack)
+		assert.ok(forbidden(g, 'attack', u) && forbidden(g, 'defend', u), c.pack)
+	}
 })

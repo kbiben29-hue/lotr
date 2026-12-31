@@ -115,4 +115,4 @@ Also `spe` steps. Elven-light: `cantPlay()` / `play()` take `pile` (playable onl
 
 ## Lore allies A-K (`lore-allies.test.ts`)
 
-`ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Still to do: Barliman Butterbur (undefended damage on an ally).
+`ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Barliman Butterbur: effect `soak`, read where undefended damage is assigned. Ghân-buri-Ghân: `resume` drops the travel question once there is an active location.

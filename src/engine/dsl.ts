@@ -28,6 +28,8 @@ export interface Filter {
 	sphere?: string
 	/** Printed sphere is not this one. */
 	otherSphere?: string
+	/** Without this trait. */
+	otherTrait?: string
 	/** …or the card with this name, whatever its traits ("a Noldor, or Aragorn"). */
 	orName?: string
 	/** Has this keyword. */
@@ -672,11 +674,13 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 		return a && b && [...a, ...b]
 	}],
 	// players choosing cards ("The first player chooses 1 character currently committed to a quest.")
-	[/^(the first player|each player|the defending player|the player with the highest threat) (?:must )?chooses? (?:and \w+ )?(1|a|an|one) (.+)$/i, (m, c) => {
-		const f = filterOf(m[3], c)
+	[/^(the first player|each player|the defending player|the player with the highest threat) (?:must )?chooses? (?:and (exhaust|discard)s? )?(1|a|an|one) (.+)$/i, (m, c) => {
+		const f = filterOf(m[4], c)
 		if (!f) return null
 		const by: Who = /first/i.test(m[1]) ? 'first' : /each/i.test(m[1]) ? 'each' : /defending/i.test(m[1]) ? 'defending' : 'highest'
-		return { s: 'pick', to: { r: 'choose', f: by === 'each' && f.type !== 'enemy' && f.type !== 'location' ? { ...f, ctl: f.ctl ?? 'you' } : f, n: 1, by } }
+		// (King Spider: "must choose and exhaust 1 character")
+		const s = (m[2]?.toLowerCase() ?? 'pick') as 'exhaust' | 'discard' | 'pick'
+		return { s, to: { r: 'choose', f: by === 'each' && f.type !== 'enemy' && f.type !== 'location' ? { ...f, ctl: f.ctl ?? 'you' } : f, n: 1, by } }
 	}],
 	[/^choose a player$/i, () => ({ s: 'pickPlayer', who: 'choose' })],
 	[/^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card(?: that was)?(?: just)?(?: revealed)?(?: (?:from|by) the encounter deck)?$/i, () => ({ s: 'cancel', what: 'wr' })],

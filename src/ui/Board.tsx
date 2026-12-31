@@ -1002,11 +1002,11 @@ function PromptPanel({
 				<div className="panel prompt">
 					<h3>{who}{head.among ? 'Who takes the damage?' : 'Undefended attack'}</h3>
 					<p>
-						Tap the {head.among ? 'defender' : 'hero'} that takes all <b>{head.dmg}</b> damage from {nameOf(g, head.enemy)}, then confirm.
+						Tap the {head.among ? 'defender' : head.options.some((u) => typeOf(g, u) !== 'Hero') ? 'character' : 'hero'} that takes all <b>{head.dmg}</b> damage from {nameOf(g, head.enemy)}, then confirm.
 					</p>
 					{row(head.options, (u) => defender === u, (u) => setDefender(defender === u ? null : u), (u) => <>{stat(g, u, 'hp') - g.inst[u].damage} <Icon k="hitpoints" /></>)}
 					<button className="primary" disabled={defender == null} onClick={() => dispatch({ t: 'undefended', uid: defender! })}>
-						{defender != null ? `Confirm: ${nameOf(g, defender)} takes ${head.dmg}` : head.among ? 'Confirm defender' : 'Confirm hero'}
+						{defender != null ? `Confirm: ${nameOf(g, defender)} takes ${head.dmg}` : head.among ? 'Confirm defender' : 'Confirm'}
 					</button>
 				</div>
 			)

@@ -86,6 +86,8 @@ const FIXES: Record<string, Partial<Side>> = {
 	// The Passing of the Grey Company: X quest points / [threat]; the setup line of Overcome by Fear (`grey` step) hides the rule after it
 	'820e2015-fc9c-4547-8e93-d4eb7cd79691': { B: { ...data.cards['820e2015-fc9c-4547-8e93-d4eb7cd79691']?.B, qp: 'X' } } as Partial<Side>,
 	'a25b4139-f1d0-4466-83f2-f06fa3e0c30b': { threat: 'X' },
+	// Ghân-buri-Ghân: [willpower] X printed as 0
+	'76951dec-233c-41aa-83d2-36497e89e7be': { will: 'X' },
 	// Wingfoot: a full stop where the comma belongs
 	'17cb8a9a-6369-4ea9-a614-02908bd7b77f': { text: 'Attach to a Ranger hero. <b>Response:</b> After attached hero commits to a quest, name enemy, location, or treachery. If a card of the named type is revealed during this quest phase, exhaust Wingfoot to ready attached hero.' },
 	'926d92fd-b7b8-4f13-8018-3f632c84a3d7': { text: 'Your threat cannot be reduced. Forced: At the end of the round, raise your threat by 1. Then you may spend 1 [fellowship] resource to detach Overcome by Fear and set it aside, out of play.' },

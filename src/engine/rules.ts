@@ -231,7 +231,7 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 		const ok = (() => {
 			switch (x.c) {
 				case 'sideNow':
-					return g.current != null && !!g.inst[g.current] && card(g.inst[g.current].id).type === 'Side Quest'
+					return !!g.inst[src]?.committed && g.current != null && !!g.inst[g.current] && card(g.inst[g.current].id).type === 'Side Quest'
 				case 'noActive':
 					return g.active == null
 				case 'activeAtt':
@@ -438,7 +438,7 @@ export function commitMax(g: Game): number | null {
 	return k
 }
 export const mustTravel = (g: Game) => [...inForce(g)].some(({ src, r }) => r.eff.some((e) => e.e === 'mustTravel') && holds(g, src, r))
-export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 'start' | 'phaseReady' | 'discardAt'): Eff | null => {
+export const selfEff = (g: Game, uid: number, want: 'control' | 'engageFirst' | 'start' | 'phaseReady' | 'discardAt' | 'soak'): Eff | null => {
 	for (const r of rulesOf(sideDef(g, uid))) if (r.t === 'self' && holds(g, uid, r)) for (const e of r.eff) if (e.e === want) return e
 	if (want === 'engageFirst') for (const { src, r } of fromVictory(g)) for (const e of r.eff) if (e.e === want && targetUid(g, src, r.t, uid) && holds(g, src, r)) return e
 	return null

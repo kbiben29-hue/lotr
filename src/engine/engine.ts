@@ -1527,6 +1527,7 @@ export function matches(g: Game, uid: number, f: Filter, you: number, job?: Job)
 	if (f.common && card(i.id).unique) return false
 	if (f.first && ctl !== g.first) return false
 	if (f.otherSphere && sphereOf(i.id) === f.otherSphere) return false
+	if (f.otherTrait && traitsOf(g, uid).includes(f.otherTrait)) return false
 	if (f.not && bareName(nameOf(g, uid)) === bareName(f.not)) return false
 	if (f.without && attachments(g, uid).some((a) => (f.without!.name ? bareName(nameOf(g, a.uid)) === bareName(f.without!.name === 'this' && job?.srcId ? card(job.srcId).name : f.without!.name) : new RegExp(`\\b${f.without!.trait}\\b`, 'i').test(`${sideDef(g, a.uid).traits ?? ''} ${nameOf(g, a.uid)}`)))) return false
 	if (f.nonTrait && traitsOf(g, uid).includes(f.nonTrait)) return false
@@ -6102,7 +6103,8 @@ function sysJob(g: Game, k: SysJob) {
 				}
 				checkDeaths(g, [k.enemy])
 			} else if (k.defender == null) {
-				let hs = heroes(g, k.player).map((h) => h.uid)
+				// Barliman Butterbur may take it for the heroes
+				let hs = [...heroes(g, k.player), ...characters(g, k.player).filter((c) => !isHero(g, c.uid) && !R.isBlank(g, c) && R.selfEff(g, c.uid, 'soak'))].map((h) => h.uid)
 				// "Damage from undefended attacks made by Gollum must be placed on Bilbo Baggins."
 				for (const i of Object.values(g.inst)) {
 					const m = (i.zone !== 'quest' || i.side === 'B') && /Damage from undefended attacks made by (.+?) must be placed on (.+?)\./i.exec(plain(sideDef(g, i.uid).text))
@@ -6249,6 +6251,11 @@ function sysJob(g: Game, k: SysJob) {
 				} else if (q.kind === 'optEngage' || q.kind === 'travel') {
 					q.options = q.options.filter((u) => g.inst[u]?.zone === 'staging')
 					if (q.kind === 'optEngage' && !q.options.length) continue
+				}
+				// Ghân-buri-Ghân: the players have travelled already
+				if (q.kind === 'travel' && g.active != null && !(twoActive(g) && g.active2 == null)) {
+					g.jobs.push(sys({ k: 'phase', to: 'encounter' }))
+					continue
 				}
 				g.queue.push(q)
 			}
@@ -7144,7 +7151,7 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 		}
 		case 'settler': {
 			const name = job.gone?.id ? card(job.gone.id).name : ''
-			const can = staging(g).filter((i) => typeOf(g, i.uid) === 'Location' && nameOf(g, i.uid) === name).map((i) => i.uid)
+			const can = staging(g).filter((i) => typeOf(g, i.uid) === 'Location' && nameOf(g, i.uid) === name && !immuneTo(g, i.uid, job)).map((i) => i.uid)
 			const got = pickOne(can, `${job.title}: discard which ${name}?`)
 			if (!got) return 'wait'
 			if (got[0] != null) removeInst(g, got[0], 'discard', true)
@@ -7200,16 +7207,11 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 				log(g, `🗺 The players travel to ${nameOf(g, u)} without resolving its Travel effect.`)
 				fire(g, { k: 'travel', uid: u })
 				fire(g, { k: 'active', uid: u })
-				// the travel phase's own travel is used up
-				if (g.queue[0]?.kind === 'travel') {
-					g.queue.shift()
-					g.jobs.push(sys({ k: 'phase', to: 'encounter' }))
-				}
 			}
 			return 'ok'
 		}
 		case 'faramir': {
-			const can = staging(g).filter((i) => isEnemy(g, i.uid) && !card(i.id).unique && canEngage(g, i.uid)).map((i) => i.uid)
+			const can = staging(g).filter((i) => isEnemy(g, i.uid) && !card(i.id).unique && canEngage(g, i.uid) && !immuneTo(g, i.uid, job)).map((i) => i.uid)
 			const got = pickOne(can, `${job.title}: engage which enemy?`)
 			if (!got) return 'wait'
 			const u = got[0]
@@ -8416,7 +8418,7 @@ function step(g: Game, it: Intent): string | null {
 		}
 		case 'undefended': {
 			if (h?.kind !== 'undefended') return 'Not now.'
-			if (!h.options.includes(it.uid)) return h.among ? 'Pick one of the defenders.' : 'Pick one of your heroes.'
+			if (!h.options.includes(it.uid)) return h.among ? 'Pick one of the defenders.' : 'Pick one of the characters shown.'
 			g.queue.shift()
 			dealDamage(g, it.uid, h.dmg, h.among ? 'attack' : `undefended attack by ${nameOf(g, h.enemy)}`, [h.enemy], !h.among)
 			trample(g, h.enemy, it.uid)
