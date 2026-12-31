@@ -39,6 +39,8 @@ export type Count =
 	/** Facedown cards under this card (or under the one named). */
 	/** Different player cards attached (by name), to a maximum of 3: Guardian of Esgaroth. */
 	| { o: 'kinds' }
+	/** Attachments on the active location (Forest Road Traveler). */
+	| { o: 'onActive' }
 	/** Different spheres among these cards. */
 	| { o: 'spheres'; f: Filter }
 	| { o: 'under'; name?: string }
@@ -126,6 +128,8 @@ export type Cond =
 	| { c: 'topDiscard'; type: string }
 	/** "the active location has an attachment on it" (Haldan). */
 	| { c: 'activeAtt' }
+	/** The current quest is a side quest (East Road Ranger). */
+	| { c: 'sideNow' }
 	/** What is being attacked. */
 	| { c: 'foe'; f: Filter }
 	/** The enemy being attacked has a higher engagement cost than your threat. */
@@ -261,6 +265,7 @@ export function count(s0: string): Count | null {
 		const f = filter('a ' + s)
 		return f && { o: 'cards', f }
 	}
+	if (/^attachment on the active location$/i.test(s)) return { o: 'onActive' }
 	if (/^different player card attachments? (?:it|he|she) has$/i.test(s)) return { o: 'kinds' }
 	let m = /^(.+?) in (?:the|a) victory display$/i.exec(s)
 	if (m) {
@@ -348,6 +353,7 @@ export function condition(s0: string): C[] | null {
 		const f = filter(foe[1])
 		return f && [{ x: { c: 'count', of: { o: 'cards', f: { ...f, zone: 'engaged' } }, op: '>=', n: 1 } }]
 	}
+	if (/^(?:~|it) is committed to a side quest$/i.test(s)) return [{ x: { c: 'sideNow' } }]
 	if (/^the active location has an attachment on it$/i.test(s)) return [{ x: { c: 'activeAtt' } }]
 	if (/^any player is not engaged with an enemy$/i.test(s)) return [{ x: { c: 'idle' } }]
 	if (/^the encounter deck did not place at least 1 progress on this stage as the result of questing$/i.test(s)) return [{ x: { c: 'sieged' }, not: true }]
@@ -606,13 +612,13 @@ export function readConstant(sentence: string, name: string): Rule[] | null {
 	const hit = memo.get(key)
 	if (hit !== undefined) return hit
 	// "+1 [willpower], +1 [attack] +1 [defense]" (a missing "and")
-	let t = bare(sentence).trim().replace(/\s+/g, ' ').replace(/(\[\w+\]) ([+-]\d+ \[\w+\])(?=\.?$)/, '$1 and $2')
+	let t = bare(sentence).replace(/~(?=[A-Z])/g, '').trim().replace(/\s+/g, ' ').replace(/(\[\w+\]) ([+-]\d+ \[\w+\])(?=\.?$)/, '$1 and $2')
 	// Bilbo: the quest that deals him sees to the hero limit; there are no boons outside campaign mode
 	t = t.replace(/does not count against the hero limit and /i, '').replace(/ and can trigger action and response effects on cards in the boons area/i, '')
 	const nm = bare(name).trim()
 	if (nm.length > 1) t = t.replace(new RegExp(`(?:\\b[Tt]he )?(?<![\\w])${esc(nm.replace(/^The /, ''))}(?![\\w])`, 'g'), '~')
 	// Escort from Edoras: "While committed to a quest, ~ gets …"
-	t = t.replace(/^while committed to (a|the) quest, ~ (.+?)\.?$/i, '~ $2 while ~ is committed to $1 quest')
+	t = t.replace(/^~ gets (.+?) while committed to a side quest(\.?)$/i, '~ gets $1 while ~ is committed to a side quest$2').replace(/^while committed to (a|the) quest, ~ (.+?)\.?$/i, '~ $2 while ~ is committed to $1 quest')
 	const out = read(t.replace(/(?<!["'])\.$/, ''), [])
 	memo.set(key, out)
 	return out
@@ -772,6 +778,7 @@ function read(t: string, cond: C[]): Rule[] | null {
 	// The Battle of the Pelennor Fields
 	if ((m = /^~ has (\d+) hit points plus (\d+) for each player$/i.exec(t))) return one('self', [{ e: 'stat', stat: 'hp', n: { base: Number(m[1]), per: Number(m[2]) } }])
 	// Messenger Raven ("of" is the card's own typo)
+	if (/^(?:~ )?cannot attack or defend$/i.test(t)) return one('self', [{ e: 'no', act: 'attack' }, { e: 'no', act: 'defend' }])
 	if (/^cannot attack, defend, o[rf] have attachments$/i.test(t)) return one('self', [{ e: 'no', act: 'attack' }, { e: 'no', act: 'defend' }, { e: 'no', act: 'attach' }])
 	if (/^cannot have attachments or be attacked by more than 1 character at a time$/i.test(t)) return one('self', [{ e: 'no', act: 'attach' }, { e: 'no', act: 'gang' }])
 	if ((m = /^the players cannot travel to ([A-Z]\w+) locations$/i.exec(t)) && isTrait(m[1])) return one({ type: 'location', trait: canonTrait(m[1]) ?? m[1] }, [{ e: 'no', act: 'travel' }])

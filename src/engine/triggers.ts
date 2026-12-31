@@ -311,6 +311,8 @@ const T: [RegExp, Make][] = [
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat from the doomed keyword$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]), doomed: true }]],
 	[new RegExp(`^${PLAYER} raises? (?:your|his|their) threat(?: by any amount)?$`), (m) => [{ k: 'threatUp', p: playerOf(m[1]) }]],
 	[/^your threat is raised by an encounter card effect$/, () => [{ k: 'threatUp', p: 'you', enc: true }]],
+	[/^1 or more cards are discarded from your hand$/, () => [{ k: 'handDiscard', p: 'you' }]],
+	[/^a card effect adds any number of resources to the resource pool of a hero you control$/, () => [{ k: 'gained', who: W('a hero you control') }]],
 	[/^a card is discarded from your hand$/, () => [{ k: 'handDiscard', p: 'you' }]],
 	[/^(.+?) is removed from the quest$/, (m) => [{ k: 'unquest', who: W(m[1]) }]],
 	[/^your threat is reduced by an event card effect$/, () => [{ k: 'threatDown', p: 'you', event: true }]],
@@ -331,6 +333,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 	if (!a.timing) {
 		const b = a.body
 		if (a.kind === 'response' && /^cancel (?:the )?"?'?when revealed'?"? effects? of (?:a|an|that|the) (?:encounter |treachery )?card/i.test(b)) return [{ k: 'wr', who: /treachery/i.test(b.slice(0, 70)) ? { type: 'treachery' } : 'any' }]
+		if (a.kind === 'response' && /^cancel the .when revealed. effects? of an enemy just revealed/i.test(b)) return [{ k: 'wr', who: { type: 'enemy' } }]
 		if (a.kind === 'response' && /^cancel the effect of an encounter card just revealed/i.test(b)) return [{ k: 'justRevealed' }]
 		if (a.kind === 'response' && /^cancel (?:a|the) shadow effect/i.test(b)) return [{ k: 'shadowFx' }]
 		if (a.kind === 'response' && /^cancel (?:up to )?\d+ (?:point of )?damage just dealt to a character/i.test(b)) return [{ k: 'damaged', who: W('a character') }]

@@ -456,7 +456,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -988,6 +988,18 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^if you have less than 3 cards in your hand, draw until you have 3 cards in your hand\.?$/i, () => [{ s: 'ally', do: 'lindir' }]],
 	[/^place 1 progress on a location \(2 progress instead if that location has the Forest trait\.?\)?\.?$/i, () => [{ s: 'pick', to: { r: 'choose', f: { type: 'location' }, n: 1 } }, { s: 'when', cond: [{ x: { c: 'fighter', who: 'that', f: { type: 'card', trait: 'Forest' } } }], then: [{ s: 'progress', to: { r: 'that' }, n: 2 }], else: [{ s: 'progress', to: { r: 'that' }, n: 1 }] }]],
 	[/^that player may spend 1 \[spirit\] resource to ready Sam Gamgee\. He gets \+1 \[willpower\],? \+1 \[attack\],? and \+1 \[defense\] until the end of the round\.?(?: \(Limit once per round\.\))?$/i, () => [{ s: 'perPlayer', who: 'that', steps: [{ s: 'buy', cost: [{ s: 'pay', n: 1, sphere: 'Spirit' }], text: 'spend 1 [spirit] resource to ready this', then: [{ s: 'ready', to: { r: 'self' } }, ...(['will', 'atk', 'def'] as const).map((stat): Step => ({ s: 'mod', to: { r: 'self' }, stat, n: 1, until: 'round' }))] }] }]],
+	// Lore allies A-K (allyStep() in engine.ts)
+	[/^cancel the .when revealed. effects? of an enemy just revealed from the encounter deck\.?$/i, () => [{ s: 'cancel', what: 'wr' }]],
+	[/^discard a location in the staging(?: area)? with the same title as the just explored location\.?$/i, () => [{ s: 'ally', do: 'settler' }]],
+	[/^choose an enemy with engagement cost higher than your threat\. Until the end of the round, that enemy cannot attack you\.?$/i, () => [{ s: 'ally', do: 'gaffer' }]],
+	[/^look at the top card of the encounter deck\. Then, you may discard the looked at card\.?$/i, () => [{ s: 'ally', do: 'firyal' }]],
+	[/^reveal the top card of your deck\. If it is an Outlands card, add it to your hand\. Otherwise, discard it\.?$/i, () => [{ s: 'ally', do: 'lamedon' }]],
+	[/^lower the \[threat\] of the next enemy added to the staging area to 0 until the end of the phase\.?$/i, () => [{ s: 'ally', do: 'tracker' }]],
+	[/^look at the top 3 cards of your deck\. Switch one of those cards with a card from your hand\. Then, return the 3 cards to the top of your deck, in any order\.?$/i, () => [{ s: 'ally', do: 'gildor' }]],
+	[/^choose a player\. That player heals 1 damage from each character (?:he|they) controls? with a player card attachment\.?$/i, () => [{ s: 'pickPlayer', who: 'choose' }, { s: 'ally', do: 'messenger' }]],
+	[/^travel to a location without resolving its Travel effect\.?$/i, () => [{ s: 'ally', do: 'ghan' }]],
+	[/^return 1 Trap card from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'card', trait: 'Trap' }, to: 'hand' }]],
+	[/^choose a non-unique enemy in the staging area\. Engage that enemy and deal 2 damage to it \(4 damage instead if it has an attachment on it\)\.?$/i, () => [{ s: 'ally', do: 'faramir' }]],
 	// Spirit allies L-Z, second part (allyStep() in engine.ts)
 	[/^name a number\. Then, search the top 5 cards of your deck for a card whose printed cost is equal to that number and add it to your hand\. Shuffle your deck\.?$/i, () => [{ s: 'ally', do: 'fisher' }]],
 	[/^if you paid all of its resour?ce cost from a single hero's resource pool, both that hero and .+? do not exhaust to quest this round\.?$/i, () => [{ s: 'ally', do: 'linhir' }]],

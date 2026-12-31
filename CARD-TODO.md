@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**98 of 284 jobs done. 2227 of 5229 cards (43%) need nothing more.**
+**98 of 284 jobs done. 2245 of 5229 cards (43%) need nothing more.**
 
 For Claude, each time:
 
@@ -145,8 +145,8 @@ The cards you build decks with, by sphere.
 - [x] **P-spirit-events-a-k-2** ~~Spirit events A-K, second part (Backtrack, A Desperate Path, Desperate Alliance, Elven-light, Elwing’s Flight, Heirs of Eärendil, Helm! Helm!)~~
 - [x] **P-spirit-events-l-z** ~~Spirit events L-Z, first part (Late Adventurer, Lords of the Eldar, Mustering the Rohirrim, Out of Sight, Reforged, Ride Them Down, Shadows Give Way, Smoke and Think, Smoke Rings)~~
 - [x] **P-spirit-events-l-z-2** ~~Spirit events L-Z, second part (Renewed Friendship, Small Target, South Away!, Tale of Tinúviel, The Muster of Rohan, Tides of Fate, Untroubled by Darkness, We Do Not Sleep, Well Warned, A Watchful Peace)~~
-- [ ] **P-lore-allies-a-k** Lore allies A-K · 25
-- [ ] **P-lore-allies-l-z** Lore allies L-Z · 18
+- [ ] **P-lore-allies-a-k** Lore allies A-K · 1
+- [ ] **P-lore-allies-l-z** Lore allies L-Z · 17
 - [ ] **P-lore-attachments-a-k** Lore attachments A-K · 13
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
 - [ ] **P-lore-events-a-k** Lore events A-K · 41

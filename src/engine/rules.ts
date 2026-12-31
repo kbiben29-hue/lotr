@@ -93,6 +93,8 @@ export function countOf(g: Game, src: number, c: Count, on = src): number {
 			return g.players.filter((p) => !p.out).length
 		case 'stage':
 			return g.stage
+		case 'onActive':
+			return Object.values(g.inst).filter((i) => i.zone === 'attached' && i.attachedTo != null && (i.attachedTo === g.active || i.attachedTo === g.active2)).length
 		case 'activeThreat':
 			return g.active != null && g.active !== src ? stat(g, g.active, 'threat') : 0
 		case 'activeDamage':
@@ -228,6 +230,8 @@ export function holds(g: Game, src: number, r: Pick<Rule, 'cond'>): boolean {
 		}
 		const ok = (() => {
 			switch (x.c) {
+				case 'sideNow':
+					return g.current != null && !!g.inst[g.current] && card(g.inst[g.current].id).type === 'Side Quest'
 				case 'noActive':
 					return g.active == null
 				case 'activeAtt':

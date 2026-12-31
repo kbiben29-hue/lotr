@@ -72,6 +72,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	const fixed = held ? undefined : i.mods.filter((m) => m.stat === s && m.set != null).pop()
 	if (fixed) return fixed.set!
 	if (s === 'eng' && g.freeEngage && isEnemy(g, uid)) return 0
+	if (s === 'threat' && g.tracked?.uids.includes(uid)) return 0
 	// Against the Shadow
 	if (s === 'def' && g.willDef === phaseKey(g) && isCharacter(g, uid) && hasIcon(g, uid, 'Spirit')) return stat(g, uid, 'will')
 	// Fallen into Evil: the hero's threat is its willpower, its engagement cost its threat cost
@@ -4873,7 +4874,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
 				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
-				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'jubayr' && !facedownShadows(g, job.attack).length) || (x.do === 'linhir' && i.paidBy == null) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
+				if (steps.some((x) => x.s === 'ally' && ((x.do === 'azain' && !sharingFoes(g, job.gone?.id).length) || (x.do === 'guardian' && !locationsOut(g).length) || (x.do === 'maggot' && !engagedWith(g, you).length) || (x.do === 'settler' && !staging(g).some((l) => that.some((u) => g.inst[u] && l.uid !== u && nameOf(g, l.uid) === nameOf(g, u)))) || (x.do === 'messenger' && !Object.values(g.inst).some((c) => c.damage > 0 && Object.values(g.inst).some((w) => w.attachedTo === c.uid && card(w.id).back === 'player'))) || (x.do === 'jubayr' && !facedownShadows(g, job.attack).length) || (x.do === 'linhir' && i.paidBy == null) || (x.do === 'smith' && !(i.paidBy != null && g.inst[i.paidBy] && smithFor(g, you, i.paidBy).length))))) continue
 				if (ev.k === 'justRevealed') job.wizard = ev.id
 				if (ev.k === 'shadowWizard') Object.assign(job, { attack: ev.uid, wizard: ev.id })
 				if (ev.k === 'attacks' || ev.k === 'shadowNone') job.attack = ev.uid
@@ -5047,6 +5048,15 @@ function wield(g: Game, foe: number, id: string) {
 	log(g, `${card(id).name} is attached to ${nameOf(g, foe)}.`)
 }
 /** A card has come into the staging area (revealed or added). */
+/** Ithilien Tracker: the next enemy in the staging area counts no threat this phase. */
+function track(g: Game, uid: number) {
+	if (!g.tracked?.next || !isEnemy(g, uid) || g.inst[uid].zone !== 'staging') return
+	g.tracked = { next: false, uids: [...g.tracked.uids, uid] }
+	log(g, `${nameOf(g, uid)} has 0 [threat] until the end of the phase.`)
+}
+/** Gaffer Gamgee: enemies whose engagement cost is higher than this player's threat. */
+const tooStrong = (g: Game, p: number) => Object.values(g.inst).filter((i) => isEnemy(g, i.uid) && stat(g, i.uid, 'eng') > g.players[p].threat && !immuneTo(g, i.uid, { srcId: GAFFER } as Job)).map((i) => i.uid)
+const GAFFER = '3ea6d276-cdff-4520-a590-9c79f57e5791'
 function arrived(g: Game, uid: number) {
 	const i = g.inst[uid]
 	if (!i) return
@@ -5058,6 +5068,7 @@ function arrived(g: Game, uid: number) {
 	startsWith(g, uid)
 	guard(g, uid)
 	springTraps(g, uid)
+	track(g, uid)
 	fire(g, { k: 'staged', uid })
 	fire(g, { k: 'enter', uid })
 	// Ambush: an engagement check against this enemy right away
@@ -5615,6 +5626,7 @@ function endPhaseMods(g: Game) {
 	delete g.battle
 	g.stagingDamage = 0
 	g.truce = undefined
+	g.tracked = undefined
 	g.together = undefined
 	for (const i of Object.values(g.inst)) {
 		i.mods = i.mods.filter((m) => m.until !== 'phase')
@@ -6006,6 +6018,11 @@ function sysJob(g: Game, k: SysJob) {
 				return
 			}
 			if (e.ctl != null && e.ctl !== k.player && e.zone === 'engaged' && !k.any) return
+			// Gaffer Gamgee
+			if (g.kept?.some((x) => x.round === g.round && x.player === k.player && x.enemy === k.enemy)) {
+				log(g, `${nameOf(g, k.enemy)} can't attack ${pname(g, k.player)} this round.`)
+				return
+			}
 			// Feint, Thicket of Spears
 			if (g.truce?.some((t) => t.player === k.player && (t.enemy === k.enemy || (t.enemy == null && facing(g, k.enemy, k.player) && !immuneTo(g, k.enemy, { srcId: t.src } as Job))))) {
 				log(g, `${nameOf(g, k.enemy)} can't attack ${pname(g, k.player)} this phase.`)
@@ -7083,6 +7100,7 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 	const P = g.players[p]
 	const self = job.src != null && g.inst[job.src] ? job.src : null
 	const a = (job.asked ??= {})
+	const pickOne = (opts: number[], text: string) => chooseCards(g, job, key, opts, 1, p, text)
 	switch (what) {
 		case 'lindir':
 			if (P.hand.length < 3) draw(g, p, 3 - P.hand.length)
@@ -7091,10 +7109,28 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			// this enemy skips only this player's engagement checks
 			for (const u of job.that) if (g.inst[u]) (g.inst[u].unchecked ??= {})[p] = g.round
 			return 'ok'
+		case 'gildor':
+		// (falls through: the 3 cards go back in any order)
 		case 'gaze': {
-			const who = job.who ?? p
+			const who = what === 'gildor' ? p : (job.who ?? p)
 			const deck = g.players[who].deck
-			const n = Math.min(5, deck.length)
+			const n = Math.min(what === 'gildor' ? 3 : 5, deck.length)
+			if (what === 'gildor' && n && P.hand.length && !a.swapped) {
+				if (!job.picks[`${key}:take`]) {
+					g.queue.push({ kind: 'search', player: p, title: job.title, cards: deck.slice(0, n), from: 'deck', pick: 1, to: 'name', key: `${key}:take`, rest: 'keep', must: 'switch with a card from your hand' })
+					return 'wait'
+				}
+				a.at ??= g.picked![0]
+				if (!job.picks[`${key}:give`]) {
+					g.queue.push({ kind: 'search', player: p, title: job.title, cards: [...P.hand], from: 'hand', pick: 1, to: 'name', key: `${key}:give`, rest: 'keep', must: 'put on your deck' })
+					return 'wait'
+				}
+				const h = g.picked![0]
+				const at = Number(a.at)
+				;[deck[at], P.hand[h]] = [P.hand[h], deck[at]]
+				a.swapped = 1
+				log(g, `${pname(g, p)} switches a card with one of the top ${n} of the deck.`)
+			}
 			for (a.pos ??= 0; n - Number(a.pos) > 1; a.pos = Number(a.pos) + 1) {
 				const at = Number(a.pos)
 				if (!job.picks[`${key}:back${at}`]) {
@@ -7103,6 +7139,84 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 				}
 				const [id] = deck.splice(at + g.picked![0], 1)
 				deck.splice(at, 0, id)
+			}
+			return 'ok'
+		}
+		case 'settler': {
+			const name = job.gone?.id ? card(job.gone.id).name : ''
+			const can = staging(g).filter((i) => typeOf(g, i.uid) === 'Location' && nameOf(g, i.uid) === name).map((i) => i.uid)
+			const got = pickOne(can, `${job.title}: discard which ${name}?`)
+			if (!got) return 'wait'
+			if (got[0] != null) removeInst(g, got[0], 'discard', true)
+			return 'ok'
+		}
+		case 'gaffer': {
+			const got = pickOne(tooStrong(g, p), `${job.title}: which enemy can't attack you this round?`)
+			if (!got) return 'wait'
+			const u = got[0]
+			if (u != null) {
+				g.kept = [...(g.kept ?? []).filter((x) => x.round === g.round), { player: p, enemy: u, round: g.round }]
+				log(g, `${nameOf(g, u)} can't attack ${pname(g, p)} this round.`)
+			}
+			return 'ok'
+		}
+		case 'firyal': {
+			const top = g.encounter[0]
+			if (!top) return 'ok'
+			if (!job.picks[key]) {
+				g.queue.push({ kind: 'search', player: p, title: job.title, cards: [top], from: 'encounter', pick: 1, to: 'name', key, rest: 'keep', note: 'Tap the card to discard it, or take nothing to leave it on top.' })
+				return 'wait'
+			}
+			if (g.picked?.length) {
+				g.encDiscard.push(g.encounter.shift()!)
+				log(g, `${job.title}: ${card(top).name} is discarded from the top of the encounter deck.`)
+			}
+			return 'ok'
+		}
+		case 'lamedon': {
+			const id = P.deck.shift()
+			if (!id) return 'ok'
+			const yes = card(id).traits?.includes('Outlands')
+			;(yes ? P.hand : P.discard).push(id)
+			log(g, `${job.title}: ${card(id).name} is revealed and ${yes ? 'goes to the hand' : 'is discarded'}.`)
+			return 'ok'
+		}
+		case 'tracker':
+			g.tracked = { next: true, uids: g.tracked?.uids ?? [] }
+			return 'ok'
+		case 'messenger': {
+			const worn = (u: number) => Object.values(g.inst).some((x) => x.zone === 'attached' && x.attachedTo === u && card(x.id).back === 'player')
+			for (const c of characters(g, job.who ?? p)) if (c.damage > 0 && worn(c.uid)) heal(g, c.uid, 1)
+			return 'ok'
+		}
+		case 'ghan': {
+			const can = g.active == null ? staging(g).filter((i) => typeOf(g, i.uid) === 'Location' && !R.forbidden(g, 'travel', i.uid) && !R.forbidden(g, 'leaveStaging', i.uid)).map((i) => i.uid) : []
+			const got = pickOne(can, `${job.title}: travel to which location?`)
+			if (!got) return 'wait'
+			const u = got[0]
+			if (u != null) {
+				g.inst[u].zone = 'active'
+				g.active = u
+				log(g, `🗺 The players travel to ${nameOf(g, u)} without resolving its Travel effect.`)
+				fire(g, { k: 'travel', uid: u })
+				fire(g, { k: 'active', uid: u })
+				// the travel phase's own travel is used up
+				if (g.queue[0]?.kind === 'travel') {
+					g.queue.shift()
+					g.jobs.push(sys({ k: 'phase', to: 'encounter' }))
+				}
+			}
+			return 'ok'
+		}
+		case 'faramir': {
+			const can = staging(g).filter((i) => isEnemy(g, i.uid) && !card(i.id).unique && canEngage(g, i.uid)).map((i) => i.uid)
+			const got = pickOne(can, `${job.title}: engage which enemy?`)
+			if (!got) return 'wait'
+			const u = got[0]
+			if (u != null) {
+				engage(g, u, p)
+				const k = Object.values(g.inst).some((x) => x.zone === 'attached' && x.attachedTo === u) ? 4 : 2
+				if (g.inst[u]) dealDamage(g, u, k, job.title)
 			}
 			return 'ok'
 		}
@@ -7945,6 +8059,8 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (g.noTrigger === g.round) return 'No Actions or Responses until the end of the round.'
 	if (/^Attach Wild Stallion to an ally/i.test(a.body) && (i.mount || !mountsFor(g, i.ctl ?? p, uid).length)) return i.mount ? 'Already attached.' : 'No ally can take it.'
 	if (handKind(i.id) && /into play from your hand/i.test(a.body)) return 'Use it while it is in your hand.'
+	if (/^choose an enemy with engagement cost higher than your threat/i.test(a.body) && !tooStrong(g, i.ctl ?? p).length) return 'No enemy with a higher engagement cost.'
+	if (/^travel to a location without resolving/i.test(a.body) && (g.active != null || !staging(g).some((x) => typeOf(g, x.uid) === 'Location' && !R.forbidden(g, 'travel', x.uid)))) return 'No location to travel to.'
 	if (/^Choose a Beorning ally with printed cost 3 or more/i.test(a.body) && !bearsFor(g, i.ctl ?? p).length) return 'No Beorning ally to bring in.'
 	if (R.forbidden(g, 'trigger', uid)) return `${nameOf(g, uid)} can't use its abilities.`
 	if (isGuarded(g, uid)) return `${nameOf(g, uid)} is still guarded.`
@@ -8723,6 +8839,7 @@ function ungol(g: Game, what: Extract<Step, { s: 'ungol' }>['do'], job: Job, key
 			Object.assign(i, { side: 'B', damage: 0, progress: 0, res: 0, mods: [], used: {} })
 			log(g, `🔄 ${nameOf(g, i.uid)} awake: the enemy side is faceup.`)
 			toStaging(g, i.uid)
+			track(g, i.uid)
 			fire(g, { k: 'staged', uid: i.uid })
 			return 'ok'
 		}

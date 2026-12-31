@@ -455,6 +455,10 @@ export interface Game {
 	questPhase?: { key: string; n: number }
 	/** Until the end of the phase: this enemy (none = every enemy engaged with him) can't attack this player (Feint, Thicket of Spears). `src` = the card that says so. */
 	truce?: { player: number; enemy?: number; src?: string }[]
+	/** Until the end of the round: this enemy can't attack this player (Gaffer Gamgee). */
+	kept?: { player: number; enemy: number; round: number }[]
+	/** Until the end of the phase: Ithilien Tracker. `next` = waiting for the next enemy to reach the staging area. */
+	tracked?: { next: boolean; uids: number[] }
 	/** Until the end of the phase: players who may declare any number of defenders (Stand Together). */
 	together?: number[]
 	/** Characters damaged by the enemy attack being resolved (Black Dart: “attach to that hero”). */
