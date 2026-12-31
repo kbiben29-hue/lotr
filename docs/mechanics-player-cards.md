@@ -92,3 +92,7 @@
 - Lampwright: `Game.lamp` is checked (and cleared) by the next `reveal()`.
 - Wild Stallion: the ally becomes an attachment (`Inst.mount`: type Attachment, trait Mount, one Restricted slot); its quoted stats come from `readConstant` in rules.ts.
 - Prince Imrahil (ally): `risen()` makes `typeOf` say Hero while a hero is in his controller's discard pile.
+
+## Spirit attachments L-Z, first part (`spirit-attachments-lz.test.ts`)
+
+`gear` steps `livery` (X resources, picked on the hero's card) and `miruvor` (two picks in turn; its hero is kept in `job.picks.host`, since discarding it is the cost). Star Brooch: act `lowerWill`, read by `stat()` and `statBonus()`. Snowmane: `slots()` depends on the host.

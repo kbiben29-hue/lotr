@@ -172,7 +172,7 @@ export type Step =
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
 	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
 	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' | 'battle' | 'unseen' | 'skyward' | 'shire' | 'laststand' | 'steel' | 'eyrie' | 'proud' | 'swiftPay' | 'swift' }
-	| { s: 'gear'; do: 'hook' | 'blade' | 'pony' | 'fall' | 'dale' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' }
+	| { s: 'gear'; do: 'hook' | 'blade' | 'pony' | 'fall' | 'dale' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' | 'livery' | 'miruvor' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
@@ -654,6 +654,8 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^each player chooses 1 non-\[fellowship\] hero he controls to be a Captive\b.*$/i, () => ({ s: 'captive', do: 'take' })],
 	[/^the first player attaches 1 of the Captives to (?:him|this)$/i, () => ({ s: 'captive', do: 'attach' })],
 	[/^if this is defeated, place the attached Captive faceup underneath To Isengard$/i, () => []],
+	// Mirror of Galadriel: searching the top of the deck shuffles it already
+	[/^shuffle the rest back into your deck$/i, () => []],
 	[/^deal (\d+) damage to the attached Captive$/i, (m) => ({ s: 'captive', do: 'hurt', n: Number(m[1]) })],
 	[/^the players cannot place more than (\d+) progress on the current quest this round$/i, (m) => ({ s: 'questCap', n: Number(m[1]) })],
 	// (stageBlocked() keeps to it)
@@ -930,6 +932,9 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	// Spirit attachments L-Z, first part
+	[/^cancel X damage just dealt to attached hero\.?$/i, () => [{ s: 'gear', do: 'livery' }]],
+	[/^\(choose two\): ready attached hero, add 1 resource to attached hero['\u2019]s resource pool, attached hero gets \+1 \[willpower\] until the end of the round, or put Miruvor on the top of your deck\.?$/i, () => [{ s: 'gear', do: 'miruvor' }]],
 	// Spirit attachments A-K
 	[/^add attached hero's \[willpower\] to its \[attack\] for this attack\.?$/i, () => [{ s: 'gear', do: 'blade' }]],
 	[/^add .+ to the victory display to reduce your threat by X, where X is the attached hero's threat cost\.?$/i, () => [{ s: 'gear', do: 'fall' }]],
@@ -1139,6 +1144,7 @@ export function parseEffect(text: string, ctx: Ctx): Step[] {
 		const on = (['type', 'cost', 'sphere', 'title', 'trait'] as const).filter((x) => new RegExp(`\\b${x}\\b`, 'i').test(rid[2]))
 		return [...(rid[1].trim() ? parseEffect(rid[1], ctx) : []), { s: 'riddle', on, top: Number(rid[3] ?? 1) }, ...(rid[4].trim() ? parseEffect(rid[4], ctx) : [])]
 	}
+	if (ctx.name === 'Mithril Shirt' && /^reduce that amount by 1\.?$/i.test(t.trim())) return [{ s: 'ally', do: 'honour' }]
 	for (const [re, make] of WHOLE) {
 		const m = re.exec(t.trim())
 		if (m) return make(m)

@@ -339,7 +339,13 @@ function* on(g: Game, uid: number, want: Eff['e'], own = false): Generator<{ src
 }
 export function statBonus(g: Game, uid: number, s: StatKey): number {
 	let v = 0
-	for (const { src, e } of on(g, uid, 'stat')) if (e.e === 'stat' && e.stat === s) v += amountOf(g, src, e.n, uid)
+	// Star Brooch: nothing takes willpower away
+	const held = s === 'will' && forbidden(g, 'lowerWill', uid)
+	for (const { src, e } of on(g, uid, 'stat'))
+		if (e.e === 'stat' && e.stat === s) {
+			const k = amountOf(g, src, e.n, uid)
+			v += held ? Math.max(0, k) : k
+		}
 	return v
 }
 /** How much progress a card can get each round, if there's a limit. */

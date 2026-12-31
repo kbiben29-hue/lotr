@@ -13,6 +13,8 @@ export function readCost(cost: string, name: string): Step[] | null {
 	let t = bare(cost).replace(/~(?=[A-Z])/g, '').trim().replace(/\.$/, '').replace(/\s+/g, ' ').replace(/^choose and (?=discard\b)/i, '')
 	for (const nm of [bare(name), bare(name).split(/ [Oo]f /)[0]]) if (nm.length > 2) t = t.replace(new RegExp(`(?:\\bthe )?(?<![\\w])${esc(nm)}(?![\\w])`, 'gi'), 'this')
 	t = t.replace(/\b(him|her|himself|herself|itself|it)\b(?!s?\w)/g, 'this')
+	// Livery of the Tower: X is picked, and paid, by the effect itself
+	if (name === 'Livery of the Tower' && /^spend X resources from attached hero's pool$/i.test(bare(cost).trim().replace(/\.$/, ''))) return []
 	const out: Step[] = []
 	let ok = true
 	// "Exhaust X and Y" / "Exhaust and discard X" / "Spend 1 resource and discard X"

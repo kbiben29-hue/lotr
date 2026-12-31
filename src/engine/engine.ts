@@ -68,7 +68,8 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	const i = g.inst[uid]
 	if (!i) return 0
 	// "reduce its [willpower] to 0 until the end of the round"
-	const fixed = i.mods.filter((m) => m.stat === s && m.set != null).pop()
+	const held = s === 'will' && R.forbidden(g, 'lowerWill', uid)
+	const fixed = held ? undefined : i.mods.filter((m) => m.stat === s && m.set != null).pop()
 	if (fixed) return fixed.set!
 	if (s === 'eng' && g.freeEngage && isEnemy(g, uid)) return 0
 	// Fallen into Evil: the hero's threat is its willpower, its engagement cost its threat cost
@@ -90,7 +91,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 				[m[4], m[5]],
 				[m[6], m[7]],
 			])
-				if (sv && st && STATN[st.toLowerCase()] === s) v += sgn(sv)
+				if (sv && st && STATN[st.toLowerCase()] === s && !(held && sgn(sv) < 0)) v += sgn(sv)
 			if (m[8] && s === 'hp') v += sgn(m[8])
 		}
 		const h = HP_MOD.exec(t)
@@ -99,7 +100,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// Rivendell Bow: with the printed ranged keyword, during a ranged attack
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl) && printedKw(d).includes('Ranged'))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /If attached character has the printed ranged keyword, it gets \+1 \[attack\] during a ranged attack/i.test(plain(card(a.id).text))).length
-	for (const m of i.mods) if (m.stat === s && (m.vs == null || g.fight?.defender === m.vs) && (m.over == null || outranked(g, uid, m.over))) v += m.n
+	for (const m of i.mods) if (m.stat === s && (m.vs == null || g.fight?.defender === m.vs) && (m.over == null || outranked(g, uid, m.over)) && !(held && (m.n < 0 || m.set != null))) v += m.n
 	// Bow of the Galadhrim: "+2 [attack] instead if attacking an enemy not engaged with you"
 	if (s === 'atk' && i.ctl != null && g.fight?.defender != null && g.inst[g.fight.defender] && g.fight.attackers.includes(uid) && !facing(g, g.fight.defender, i.ctl))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy not engaged with you/i.test(plain(card(a.id).text))).length
@@ -114,7 +115,7 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	// War Axe: one for each restricted attachment
 	if (s === 'atk')
 		for (const a of attachments(g, uid))
-			if (!R.isBlank(g, a) && PER_RESTRICTED.test(plain(card(a.id).text))) v += attachments(g, uid).reduce((t, x) => t + slots(x.id), 0)
+			if (!R.isBlank(g, a) && PER_RESTRICTED.test(plain(card(a.id).text))) v += attachments(g, uid).reduce((t, x) => t + slots(g, x.id, uid), 0)
 	// Spear of the Mark: "+2 [attack] instead if attacking an enemy in the staging area"
 	if (s === 'atk' && g.fight?.defender != null && g.inst[g.fight.defender]?.zone === 'staging' && g.fight.attackers.includes(uid))
 		v += attachments(g, uid).filter((a) => !R.isBlank(g, a) && /\(\+2 \[attack\] instead if attacking an enemy in the staging area/i.test(plain(card(a.id).text))).length
@@ -799,7 +800,7 @@ function checkDeaths(g: Game, by: number[] = []) {
 		const hp = stat(g, i.uid, 'hp')
 		if (i.damage <= 0 || hp <= 0 || i.damage < hp) continue
 		// Dori may still take that damage
-		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && (isCharacter(g, i.uid) && /"offer"|"do":"close"|"do":"discipline"/.test(JSON.stringify(j.steps)) || /takeDamage|"unharmed"|"honour|"guard"/.test(JSON.stringify(j.steps))))) continue
+		if (g.jobs.some((j) => j.hurt === i.uid && j.i < j.steps.length && (isCharacter(g, i.uid) && /"offer"|"do":"close"|"do":"discipline"/.test(JSON.stringify(j.steps)) || /takeDamage|"unharmed"|"honour|"guard"|"livery"/.test(JSON.stringify(j.steps))))) continue
 		if (i.captive) {
 			log(g, `☠ ${nameOf(g, i.uid)} is destroyed.`)
 			tally(g, 'kill')
@@ -3768,6 +3769,48 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		case 'gear': {
 			const self = job.src != null ? g.inst[job.src] : undefined
 			const host = self?.attachedTo != null ? g.inst[self.attachedTo] : undefined
+			// Livery of the Tower: X resources from the hero cancel X of the damage just dealt
+			if (s.do === 'livery') {
+				const h = g.inst[job.hurt ?? -1]
+				const most = h ? Math.min(job.placed ?? 0, h.damage, h.res) : 0
+				if (!h || !most) return 'ok'
+				const ks = Array.from({ length: most }, (_, k) => most - k)
+				const got = chooseCards(g, job, key, ks.map(() => h.uid), 1, job.player, `${job.title}: tap how much [damage] to cancel, 1 resource each.`, false, ks.map((k) => `-${k} [damage] / -${k} resource${k === 1 ? '' : 's'}`))
+				if (!got) return 'wait'
+				const k = ks[Number(job.asked?.[`${key}:at`] ?? 0)] ?? most
+				h.damage -= k
+				h.res -= k
+				log(g, `${nameOf(g, h.uid)}: ${k} damage cancelled.`)
+				return 'ok'
+			}
+			// Miruvor: two of the four, one after the other (its hero was noted before it was discarded)
+			if (s.do === 'miruvor') {
+				const u = job.picks.host?.[0]
+				if (u == null || !g.inst[u]) return 'ok'
+				const all = ['Ready the hero', '+1 resource', '+1 [willpower] this round', 'Miruvor on top of your deck']
+				const done: number[] = []
+				for (let turn = 0; turn < 2; turn++) {
+					const left = [0, 1, 2, 3].filter((k) => !done.includes(k))
+					const k2 = `${key}:${turn}`
+					if (!chooseCards(g, job, k2, left.map(() => u), 1, job.player, `${job.title}: tap ${turn ? 'the second' : 'the first'} of two.`, false, left.map((k) => all[k]))) return 'wait'
+					done.push(left[Number(job.asked?.[`${k2}:at`] ?? 0)])
+				}
+				for (const k of done) {
+					const h = g.inst[u]
+					if (k === 0) h.exhausted = false
+					else if (k === 1) h.res++
+					else if (k === 2) h.mods.push({ stat: 'will', n: 1, until: 'round' })
+					else {
+						const P = g.players.find((q) => job.srcId && q.discard.includes(job.srcId))
+						if (P && job.srcId) {
+							P.discard.splice(P.discard.lastIndexOf(job.srcId), 1)
+							P.deck.unshift(job.srcId)
+						}
+					}
+				}
+				log(g, `${job.title}: ${done.map((k) => all[k]).join(', ')}.`)
+				return 'ok'
+			}
 			// (Secret Vigil and Mighty Prowess act on an enemy that has left play)
 			if (s.do === 'vigil') {
 				const k = job.gone ? n(card(job.gone.id!).threat) : 0
@@ -4409,6 +4452,8 @@ function collect(g: Game, ev: Ev): Job[] {
 				// Rivendell Blade: "that enemy" is the one attacked
 				if (ev.k === 'attacker' && /^that enemy gets -\d+ \[defense\]/i.test(a.body)) job.that = [ev.foe]
 				if (ev.k === 'attacks' && ev.defenders) job.defenders = ev.defenders
+				// Livery of the Tower: the hero needs a resource to pay with
+				if (steps.some((x) => x.s === 'gear' && x.do === 'livery') && !g.inst[i.attachedTo ?? -1]?.res) continue
 				// Merry: nobody to ready, nothing to ask
 				if (steps.some((x) => x.s === 'hero' && x.do === 'rally') && !rallied(g, i.uid, job.by).length) continue
 				// Azain, Beorning Guardian, Farmer Maggot: don't pay for nothing
@@ -6000,18 +6045,23 @@ export function attachTargetOk(g: Game, id: string, target: number, p?: number):
 	const only = /Cannot have non-(\w+) attachments/i.exec(plain(sideDef(g, target).text))
 	if (only && !(c.traits ?? '').split('.').some((x) => x.trim().toLowerCase() === only[1].toLowerCase())) return `${nameOf(g, target)} can only have ${only[1]} attachments.`
 	if (R.forbidden(g, 'attach', target) || R.forbidden(g, 'attachPlayer', target) || R.forbidden(g, 'attachNonObjective', target)) return `${nameOf(g, target)} can't have attachments.`
-	if (slots(id)) {
+	if (slots(g, id, target)) {
 		if (R.forbidden(g, 'attachRestricted', target)) return `${nameOf(g, target)} can't have restricted attachments.`
 		const room = 2 + attachments(g, target).filter((a) => /can have 1 additional restricted attachment/i.test(plain(card(a.id).text)) && !R.isBlank(g, a)).length
-		if (attachments(g, target).reduce((t, a) => t + (a.mount ? 1 : slots(a.id)), 0) + slots(id) > room) return `${nameOf(g, target)} already has ${room} restricted attachments.`
+		if (attachments(g, target).reduce((t, a) => t + (a.mount ? 1 : slots(g, a.id, target)), 0) + slots(g, id, target) > room) return `${nameOf(g, target)} already has ${room} restricted attachments.`
 	}
 	const but = notFrom(g, target)
 	if (but && (c.sphere ?? '').toLowerCase() !== but) return `${nameOf(g, target)} is immune to non-${but[0].toUpperCase() + but.slice(1)} player card effects.`
 	if (i.enc && hasKw(g, target, 'Immune to player card effects')) return `${nameOf(g, target)} is immune to player card effects.`
 	return null
 }
-/** Restricted slots it takes (Raiment of War: two). */
-const slots = (id: string) => (/counts as 2 Restricted attachments/i.test(plain(card(id).text)) ? 2 : keywordsIn(card(id).kw, card(id).text).includes('Restricted') ? 1 : 0)
+/** Restricted slots it takes on that host (Raiment of War: two; Snowmane on Théoden: none). */
+function slots(g: Game, id: string, host: number): number {
+	const t = plain(card(id).text)
+	const free = /If attached hero is (.+?), .+? loses the restricted keyword/i.exec(t)
+	if (free && bareName(free[1]) === bareName(nameOf(g, host))) return 0
+	return /counts as 2 Restricted attachments/i.test(t) ? 2 : keywordsIn(card(id).kw, card(id).text).includes('Restricted') ? 1 : 0
+}
 export function eventAbility(id: string): Ability | undefined {
 	const list = abilities(card(id).text)
 	// (Hidden Cache has both: played from hand, it's the Action)
@@ -6520,7 +6570,7 @@ function facedownShadows(g: Game, attacking?: number) {
 const mountsFor = (g: Game, p: number, self: number) =>
 	characters(g, p)
 		.filter((c) => c.uid !== self && typeOf(g, c.uid) === 'Ally' && !R.forbidden(g, 'attach', c.uid) && !R.forbidden(g, 'attachRestricted', c.uid))
-		.filter((c) => !attachments(g, c.uid).some((a) => card(a.id).name === 'Wild Stallion') && attachments(g, c.uid).reduce((t, a) => t + (a.mount ? 1 : slots(a.id)), 0) < 2)
+		.filter((c) => !attachments(g, c.uid).some((a) => card(a.id).name === 'Wild Stallion') && attachments(g, c.uid).reduce((t, a) => t + (a.mount ? 1 : slots(g, a.id, c.uid)), 0) < 2)
 		.map((c) => c.uid)
 function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
@@ -7427,6 +7477,8 @@ function useAbility(g: Game, it: Extract<Intent, { t: 'ability' }>): string | nu
 	if (a.limit) i.used = { ...(i.used ?? {}), [limitKey(i, it.line, a, p)]: true }
 	log(g, `${pname(g, p)} uses ${nameOf(g, it.uid)}.`)
 	const eff = effJob(g, nameOf(g, it.uid), a.body, it.uid, p, {})
+	const host = i.attachedTo
+	if (host != null && eff.steps.some((s) => s.s === 'gear' && s.do === 'miruvor')) eff.picks.host = [host]
 	if (!eff.steps.some((s) => s.s === 'gear' && s.do === 'hook')) eff.steps.unshift(...costSteps(g, a.cost, it.uid, p, nameOf(g, it.uid)).steps)
 	g.jobs.unshift(eff)
 	return null

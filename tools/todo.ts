@@ -100,6 +100,8 @@ const R: Rule[] = RULES.map((r, i) => ({ ...r, id: `R${i + 1}` }))
 const LIVE_KEYWORDS = /^(hide \d+|surge|time \d+|sentinel|ranged|doomed (\d+|x)|archery (\d+|x)|indestructible|unique|restricted|immune to player card effects|secrecy \d+|peril|devoted|permanent|encounter|ambush|battle|siege|defense|toughness (\d+|x)|regenerate \d+|guarded.*|mire \d+|phantom|assault|dire)$/i
 /** Constant text that already works (on player attachments / quests / anything). */
 const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
+	// Snowmane: slots()
+	[/^if attached hero is theoden, .+ loses the restricted keyword\.?$/i, () => true],
 	// Herugrim: cheaperOn()
 	[/^reduce the cost to play .+ on .+ by 1\.?$/i, (c) => c.name === 'Herugrim'],
 	// Prince Imrahil (ally): risen() in engine.ts
@@ -473,6 +475,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				const later = /^(Long Lake Fisherman|Wild Stallion|Prince Imrahil|Linhir Sea-captain|Minas Tirith Lampwright)$/
 				add('P-spirit-allies-l-z', 'P', 'Spirit allies L-Z, first part (Lindir, Pelargir Shipwright, Rider of Rohan, Rider of the Mark, Rohirrim Scout, Sam Gamgee, Woodland Courier)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
 				add('P-spirit-allies-l-z-2', 'P', 'Spirit allies L-Z, second part (Long Lake Fisherman, Minas Tirith Lampwright, Wild Stallion, Prince Imrahil, Linhir Sea-captain)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
+				continue
+			}
+			if (sp === 'Spirit' && t === 'Attachment' && s === 'L-Z') {
+				const later = /^(Map of Earnil|Silver Harp|Silver Lamp|Thr[oó]r's Key|To the Sea, to the Sea!|Warden of Arnor|Windfola)$/
+				const plainName = (c: CardDef) => c.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'")
+				add('P-spirit-attachments-l-z', 'P', 'Spirit attachments L-Z, first part (Light of Valinor, Livery of the Tower, Mirror of Galadriel, Miruvor, Mithril Shirt, Snowmane, Star Brooch)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(plainName(c))))
+				add('P-spirit-attachments-l-z-2', 'P', 'Spirit attachments L-Z, second part (Map of Earnil, Silver Harp, Silver Lamp, Thrór’s Key, To the Sea, Warden of Arnor, Windfola)', player.filter((c) => c.sphere === sp && c.type === t && later.test(plainName(c))))
 				continue
 			}
 			add(`P-${sp.toLowerCase()}-${name}-${s.toLowerCase()}`, 'P', `${sp} ${name}${s === 'A-Z' ? '' : ' ' + s}`, player.filter((c) => c.sphere === sp && c.type === t && within(s)(c)))

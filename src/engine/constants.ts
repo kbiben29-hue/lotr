@@ -64,7 +64,7 @@ export type Count =
 export type Target = 'self' | 'attached' | 'active' | 'quest' | 'stage' | Filter
 export type Act =
 	/** 'readyCard': only by player card effects (the refresh phase still readies it). */
-	| 'attack' | 'defend' | 'commit' | 'ready' | 'readyCard' | 'damage' | 'heal' | 'optEngage' | 'engage' | 'leaveStaging' | 'shadow' | 'progress' | 'travel' | 'trigger' | 'cancel' | 'attach' | 'attachRestricted' | 'attachPlayer' | 'attachNonObjective'
+	| 'attack' | 'defend' | 'commit' | 'ready' | 'readyCard' | 'damage' | 'heal' | 'optEngage' | 'engage' | 'leaveStaging' | 'shadow' | 'progress' | 'travel' | 'trigger' | 'cancel' | 'attach' | 'attachRestricted' | 'attachPlayer' | 'attachNonObjective' | 'lowerWill'
 	/** "does not exhaust to…" / "does not ready during the refresh phase". */
 	| 'beAttacked'
 	/** More than one attacker. */
@@ -631,6 +631,12 @@ function read(t: string, cond: C[]): Rule[] | null {
 	if ((m = /^((?:attached hero|~) gets \+\d+ \[defense\]) while defending against (?:an attack by )?an enemy with an engagement cost higher than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'state', t: /^~/.test(m[1]) ? 'self' : 'attached', s: 'defending' } }, { x: { c: 'attackerAbove' } }])
 	// Bywater Shirriff
 	if ((m = /^(.+?) while you are engaged with an enemy with (?:an )?engagement cost higher than your threat$/i.exec(t))) return read(m[1], [...cond, { x: { c: 'engagedAbove' } }])
+	// Star Brooch
+	if (/^while you are engaged with an enemy, attached hero gets \+1 \[willpower\] and cannot have its \[willpower\] reduced$/i.test(t)) {
+		const when: typeof cond = [...cond, { x: { c: 'count', of: { o: 'cards', f: { type: 'enemy', zone: 'engaged', ctl: 'you' } }, op: '>=', n: 1 } }]
+		const more = read('attached hero gets +1 [willpower]', when)
+		return more && [...more, { cond: when, t: 'attached', eff: [{ e: 'no', act: 'lowerWill' }] }]
+	}
 	// Hauberk of Mail
 	if ((m = /^(attached (?:hero|character|ally)) (gets \+\d+ \[\w+\]) \(and (\+\d+ hit points?) if attached character has the (sentinel|ranged) keyword\)$/i.exec(t))) {
 		const base = read(`${m[1]} ${m[2]}`, cond)
@@ -903,7 +909,7 @@ export function readAttach(sentence: string): Place[] | null {
 function places(t: string): Place[] | null {
 	const m = /^Attach(?: ~)? (?:to )?(.+)$/i.exec(t)
 	if (!m) return null
-	const s = m[1].replace(/, or to (?=[A-Z])/, ', or ').replace(/with the (?:printed )?(ranged|sentinel) keyword/i, 'with $1').replace(/\bhero hero\b/, 'hero').replace(/\bHaradrim\b/, 'Harad')
+	const s = m[1].replace(/, or to (?=[A-Z])/, ', or ').replace(/with the (?:printed )?(ranged|sentinel) keyword/i, 'with $1').replace(/\bhero hero\b/, 'hero').replace(/\bHaradrim\b/, 'Harad').replace(/\bNolder\b/, 'Noldor')
 	if (/^a quest(?: card)?(?: in play)?$|^the (?:main|current) quest$/i.test(s)) return [{ quest: true }]
 	if (/^(?:the|an) active location$/i.test(s)) return [{ active: true }]
 	if (/^the ring-bearer$/i.test(s)) return [{ holds: 'The One Ring' }]
