@@ -148,6 +148,8 @@ export interface Player {
 	engagedRound?: number
 	/** O Lórien!: the next Silvan ally played in this phase (`round:phase`) costs `n` less. */
 	cheaper?: { at: string; n: number }
+	/** Smoke and Think: the next card costs this much less. */
+	smoke?: number
 	/** Erebor Toymaker: the next attachment this phase is cheaper. */
 	tinker?: { at: string; n: number }
 	/** To the Sea, to the Sea!: the next Noldor ally this phase costs this much less. */
@@ -377,6 +379,10 @@ export interface Game {
 	battle?: boolean
 	/** Against the Shadow: the phase in which [spirit] characters defend with [willpower]. */
 	willDef?: string
+	/** Lords of the Eldar: the bonus Noldor characters have this round. */
+	lords?: { round: number; n: number }
+	/** Ride Them Down: quest progress goes to this enemy as damage. */
+	ride?: { at: string; uid: number }
 	/** The phase in which the enemy attacks are over (Helm! Helm!). */
 	attacksOver?: string
 	/** Each damage on an active location adds this much [threat] to the staging area until the end of the phase (Shelterless Land). */

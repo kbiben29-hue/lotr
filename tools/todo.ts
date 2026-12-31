@@ -20,6 +20,7 @@ const FILE = new URL('../CARD-TODO.md', import.meta.url)
 
 /** Cards that are finished although the checker can't tell (special code in the engine, or truly a by-hand card): card id → why. */
 const HANDLED: Record<string, string> = {
+	'51223bd0-ffd1-11df-a976-1801204c9057': 'Late Adventurer: eventAbility() joins cost and effect, spe late',
 	'5205f00e-c538-4b5e-976c-5db99d33bc4e': "Na'asiyah: her Action is asked when she is declared as attacker or defender",
 	'28296152-f2b0-4ccc-9be9-423d08aa174f': 'Saruman: payers() (icons), raiseThreat() (reduce to 1), the doomed-played trigger',
 	'2b75792d-5873-4fc6-9272-d20dd517d36b': 'Brand son of Bain: the bare-attachment played trigger',
@@ -489,6 +490,12 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				const plainName = (c: CardDef) => c.name.replace(/’/g, "'")
 				add('P-spirit-events-a-k', 'P', 'Spirit events A-K, first part (Against the Shadow, A Elbereth!, Children of the Sea, Courage Awakened, Elevenses, Fair and Perilous, Flight to the Sea, Free to Choose, Inspiring Presence, Island Amid Perils)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(plainName(c))))
 				add('P-spirit-events-a-k-2', 'P', 'Spirit events A-K, second part (Backtrack, A Desperate Path, Desperate Alliance, Elven-light, Elwing’s Flight, Heirs of Eärendil, Helm! Helm!)', player.filter((c) => c.sphere === sp && c.type === t && later.test(plainName(c))))
+				continue
+			}
+			if (sp === 'Spirit' && t === 'Event' && s === 'L-Z') {
+				const later = /^(Renewed Friendship|Small Target|South Away!|Tale of Tin[uú]viel|The Muster of Rohan|Tides of Fate|Untroubled by Darkness|We Do Not Sleep|Well Warned|A Watchful Peace)$/
+				add('P-spirit-events-l-z', 'P', 'Spirit events L-Z, first part (Late Adventurer, Lords of the Eldar, Mustering the Rohirrim, Out of Sight, Reforged, Ride Them Down, Shadows Give Way, Smoke and Think, Smoke Rings)', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
+				add('P-spirit-events-l-z-2', 'P', 'Spirit events L-Z, second part (Renewed Friendship, Small Target, South Away!, Tale of Tinúviel, The Muster of Rohan, Tides of Fate, Untroubled by Darkness, We Do Not Sleep, Well Warned, A Watchful Peace)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
 				continue
 			}
 			if (sp === 'Spirit' && t === 'Attachment' && s === 'L-Z') {

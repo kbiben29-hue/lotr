@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**96 of 283 jobs done. 2207 of 5229 cards (42%) need nothing more.**
+**97 of 284 jobs done. 2217 of 5229 cards (42%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (24/35)
+## 6. Allies, attachments and events (25/36)
 
 The cards you build decks with, by sphere.
 
@@ -143,9 +143,10 @@ The cards you build decks with, by sphere.
 - [x] **P-spirit-attachments-l-z-2** ~~Spirit attachments L-Z, second part (Map of Earnil, Silver Harp, Silver Lamp, Thrór’s Key, To the Sea, Warden of Arnor, Windfola)~~
 - [x] **P-spirit-events-a-k** ~~Spirit events A-K, first part (Against the Shadow, A Elbereth!, Children of the Sea, Courage Awakened, Elevenses, Fair and Perilous, Flight to the Sea, Free to Choose, Inspiring Presence, Island Amid Perils)~~
 - [x] **P-spirit-events-a-k-2** ~~Spirit events A-K, second part (Backtrack, A Desperate Path, Desperate Alliance, Elven-light, Elwing’s Flight, Heirs of Eärendil, Helm! Helm!)~~
-- [ ] **P-spirit-events-l-z** Spirit events L-Z · 29
+- [x] **P-spirit-events-l-z** ~~Spirit events L-Z, first part (Late Adventurer, Lords of the Eldar, Mustering the Rohirrim, Out of Sight, Reforged, Ride Them Down, Shadows Give Way, Smoke and Think, Smoke Rings)~~
+- [ ] **P-spirit-events-l-z-2** Spirit events L-Z, second part (Renewed Friendship, Small Target, South Away!, Tale of Tinúviel, The Muster of Rohan, Tides of Fate, Untroubled by Darkness, We Do Not Sleep, Well Warned, A Watchful Peace) · 18
 - [ ] **P-lore-allies-a-k** Lore allies A-K · 25
-- [ ] **P-lore-allies-l-z** Lore allies L-Z · 19
+- [ ] **P-lore-allies-l-z** Lore allies L-Z · 18
 - [ ] **P-lore-attachments-a-k** Lore attachments A-K · 13
 - [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
 - [ ] **P-lore-events-a-k** Lore events A-K · 41

@@ -108,3 +108,7 @@
 ## Spirit events A-K, second part (`spirit-events-ak2.test.ts`)
 
 Also `spe` steps. Elven-light: `cantPlay()` / `play()` take `pile` (playable only from the discard pile). Backtrack's cost step `backPay` (amount asked). Desperate Alliance: only the hero's `ctl` moves, back via a `delay` step. Helm! Helm!: sys job `attacksOver` offers it and sets `g.attacksOver`. Elwing's Flight is also offered when staging is over (no action window in the quest phase).
+
+## Spirit events L-Z, first part (`spirit-events-lz.test.ts`)
+
+`spe` steps. Late Adventurer: `eventAbility()` joins cost and effect. Ride Them Down: `g.ride`, read in `onQuest()`; both Quest Actions are also offered when staging is over. Lords of the Eldar: `g.lords` (read by `stat()`). Smoke and Think: `Player.smoke`, cleared by the next card played. Reforged: an X `fromPile`; `hostsFor()` asks what an attachment goes on.

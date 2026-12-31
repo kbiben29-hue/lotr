@@ -79,6 +79,8 @@ export function stat(g: Game, uid: number, s: StatKey): number {
 	const d = sideDef(g, uid)
 	const own = s === 'threat' && /Hero/.test(d.type) ? undefined : (d as unknown as Record<string, number | string | undefined>)[s]
 	let v = own === 'X' ? R.xOf(g, uid) : n(own)
+	// Lords of the Eldar
+	if ((s === 'will' || s === 'atk' || s === 'def') && g.lords?.round === g.round && isCharacter(g, uid) && traitsOf(g, uid).some((t) => bareName(t) === 'noldor')) v += g.lords.n
 	for (const a of attachments(g, uid)) {
 		if (R.isBlank(g, a)) continue
 		// wordings constants.ts can't read whole: at least the numbers
@@ -606,6 +608,39 @@ function spiritEvent(g: Game, what: Extract<Step, { s: 'spe' }>['do'], job: Job,
 			log(g, `${nameOf(g, u)} is discarded.`)
 			removeInst(g, u, 'discard', true)
 		}
+	} else if (what === 'late') {
+		const us = chooseCards(g, job, key, lateOnes(g, p), 1, p, `${job.title}: who joins the quest?`)
+		if (!us) return 'wait'
+		for (const u of us) {
+			g.inst[u].exhausted = true
+			g.inst[u].committed = true
+			log(g, `${nameOf(g, u)} exhausts and is committed to the quest.`)
+			g.jobs.splice(1, 0, ...collect(g, { k: 'exhaust', uid: u }), ...collect(g, { k: 'commit', uid: u }))
+		}
+	} else if (what === 'lords') {
+		const at = P.discard.lastIndexOf(job.srcId!)
+		if (at >= 0) P.deck.push(...P.discard.splice(at, 1))
+		g.lords = { round: g.round, n: (g.lords?.round === g.round ? g.lords.n : 0) + 1 }
+		log(g, 'Until the end of the round, Noldor characters get +1 [willpower], [attack] and [defense].')
+	} else if (what === 'ride') {
+		const us = chooseCards(g, job, key, rideTargets(g), 1, p, `${job.title}: ride down which enemy?`)
+		if (!us) return 'wait'
+		for (const u of us) {
+			g.ride = { at: phaseKey(g), uid: u }
+			log(g, `This phase, quest progress is dealt to ${nameOf(g, u)} as damage.`)
+		}
+	} else if (what === 'shadows') {
+		for (const u of shadowed(g)) {
+			log(g, `${nameOf(g, u)}: shadow cards discarded.`)
+			g.encDiscard.push(...g.inst[u].shadows.splice(0))
+		}
+	} else if (what === 'think') {
+		P.smoke = (P.smoke ?? 0) + pipes(g, p).length
+		log(g, `The next card ${P.name} plays costs ${P.smoke} less.`)
+	} else if (what === 'rings') {
+		raiseThreat(g, p, -pipes(g, p).length, job.title)
+		for (const h of active(g).flatMap((q) => heroes(g, q)))
+			if (attachments(g, h.uid).some((a) => /\bPipe\./.test(card(a.id).traits ?? ''))) h.mods.push({ stat: 'will', n: 1, until: 'phase' })
 	} else if (what === 'fair') {
 		const us = chooseCards(g, job, key, noldorOrSilvan(g), 1, p, `${job.title}: who adds [willpower] to [attack]?`)
 		if (!us) return 'wait'
@@ -657,6 +692,11 @@ function spiritEvent(g: Game, what: Extract<Step, { s: 'spe' }>['do'], job: Job,
 	}
 	return 'ok'
 }
+/** Late Adventurer: ready characters not on the quest yet. */
+const lateOnes = (g: Game, p: number) => characters(g, p).filter((x) => !x.committed && !x.exhausted && !x.ko && !R.forbidden(g, 'commit', x.uid)).map((x) => x.uid)
+const rideTargets = (g: Game) => staging(g).filter((e) => isEnemy(g, e.uid) && !card(e.id).unique && !hasKw(g, e.uid, 'Immune to player card effects')).map((e) => e.uid)
+const shadowed = (g: Game) => Object.values(g.inst).filter((i) => (i.zone === 'engaged' || i.zone === 'staging') && i.shadows.length && isEnemy(g, i.uid) && !hasKw(g, i.uid, 'Immune to player card effects')).map((i) => i.uid)
+const pipes = (g: Game, p: number) => Object.values(g.inst).filter((i) => i.zone === 'attached' && i.ctl === p && /\bPipe\./.test(card(i.id).traits ?? ''))
 const heirTargets = (g: Game) => staging(g).filter((l) => isLocation(g, l.uid) && !card(l.id).unique && !hasKw(g, l.uid, 'Immune to player card effects')).map((l) => l.uid)
 const hobbitsQuesting = (g: Game, p: number) => characters(g, p).filter((x) => x.committed && /\bHobbit\b/.test(traitsOf(g, x.uid).join(' '))).map((x) => x.uid)
 const noldorOrSilvan = (g: Game) => active(g).flatMap((q) => characters(g, q)).filter((x) => /\b(Noldor|Silvan)\b/.test(traitsOf(g, x.uid).join(' '))).map((x) => x.uid)
@@ -4201,8 +4241,27 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				g.queue.push({ kind: 'search', player: job.player, title: job.title, cards: can.map((c) => c.id), from: 'discard', pick: 1, to: 'name', key, rest: 'keep', must: s.to === 'hand' ? 'take back into your hand' : `put into play under ${s.owner ? 'its owner’s' : 'your'} control` })
 				return 'wait'
 			}
-			const c = can[g.picked?.[0] ?? 0]
+			const at = Number(((job.asked ??= {})[`${key}:i`] ??= g.picked?.[0] ?? 0))
+			const c = can[at]
+			// Reforged: an attachment also needs someone to go on
+			let host: number | undefined
+			if (s.to === 'play' && card(c.id).type === 'Attachment') {
+				const us = chooseCards(g, job, `${key}:host`, hostsFor(g, c.id, job.player), 1, job.player, `${job.title}: attach ${card(c.id).name} to what?`)
+				if (!us) return 'wait'
+				host = us[0]
+				if (host == null) return 'ok'
+			}
 			g.players[c.owner].discard.splice(c.at, 1)
+			if (host != null) {
+				const uid = addInst(g, c.id, 'attached', job.player, c.owner)
+				g.inst[uid].attachedTo = host
+				log(g, `${card(c.id).name} is attached to ${nameOf(g, host)}.`)
+				trapped(g, uid, host)
+				fire(g, { k: 'enter', uid })
+				fire(g, { k: 'attached', uid, host })
+				job.that = [uid]
+				return 'ok'
+			}
 			if (s.to === 'hand') {
 				g.players[job.player].hand.push(c.id)
 				log(g, `${card(c.id).name} goes back to ${pname(g, job.player)}'s hand.`)
@@ -4364,9 +4423,11 @@ function inPiles(g: Game, s: Extract<Step, { s: 'fromPile' }>, p: number, event?
 		return pile
 			.map((id, at) => ({ id, owner, at }))
 			.filter(({ id, at }) => at !== own && R.printed(card(id), s.f) && (!s.f.sphere || sphereOf(id) === s.f.sphere) && (!s.x || typeof card(id).cost === 'number'))
+			.filter(({ id }) => s.to === 'hand' || card(id).type !== 'Attachment' || hostsFor(g, id, p).length > 0)
 			.filter(({ id }) => s.to === 'hand' || (!(card(id).unique && Object.values(g.inst).some((i) => !i.enc && card(i.id).unique && card(i.id).name === card(id).name)) && !(card(id).type === 'Ally' && allyFull(g, s.owner ? owner : p))))
 	})
 }
+const hostsFor = (g: Game, id: string, p: number) => Object.keys(g.inst).map(Number).filter((u) => !attachTargetOk(g, id, u, p))
 /** Men of the West: how many there are to take back. */
 const outlands = (g: Game, p: number) => g.players[p].discard.filter((id) => card(id).type === 'Ally' && /\bOutlands\b/.test(card(id).traits ?? '')).length
 /** Parting Gifts: the [leadership] heroes with something to give. */
@@ -5154,6 +5215,12 @@ function onQuest(g: Game, k: number, questing: boolean, mine = false, to?: numbe
 	}
 	const cur = to ?? (g.current != null && g.inst[g.current] ? g.current : g.quest)
 	if (left <= 0 || cur == null) return 0
+	// Ride Them Down
+	const ridden = questing && g.ride?.at === phaseKey(g) ? g.inst[g.ride.uid] : undefined
+	if (ridden && (ridden.zone === 'staging' || ridden.zone === 'engaged')) {
+		dealDamage(g, ridden.uid, Math.min(left, roomFor(g, [ridden.uid])), 'Ride Them Down')
+		return 0
+	}
 	if ((questing || mine) && besieged(g, cur)) {
 		log(g, `Assault: no progress can be placed on ${nameOf(g, cur)} this way.`)
 		return 0
@@ -5715,7 +5782,7 @@ function sysJob(g: Game, k: SysJob) {
 		}
 		case 'questResolve': {
 			if (!k.done && !k.offered) {
-				const offers = ['Charge into Battle', 'Elwing’s Flight', "Elwing's Flight"].flatMap((name) => stagingOffers(g, name, 'Staging is over: play an event?'))
+				const offers = ['Charge into Battle', 'Elwing’s Flight', "Elwing's Flight", 'Late Adventurer', 'Ride Them Down'].flatMap((name) => stagingOffers(g, name, 'Staging is over: play an event?'))
 				if (offers.length) return void g.jobs.unshift(...offers, sys({ k: 'questResolve', offered: true }))
 			}
 			if (!k.done) return fireThen(g, [{ k: 'time', at: 'end', of: 'staging' }], { k: 'questResolve', done: true })
@@ -6233,6 +6300,7 @@ export function costOf(g: Game, p: number, id: string, target?: number): number 
 	if (storm && storm.at === phaseKey(g) && card(id).type === 'Ally') k = Math.max(0, k - storm.n)
 	const soldier = g.players[p].soldier
 	if (soldier && soldier.at === phaseKey(g) && card(id).sphere === 'Tactics') k = Math.max(0, k - soldier.n)
+	k = Math.max(0, k - (g.players[p].smoke ?? 0))
 	return g.players[p].grima === g.round ? Math.max(0, k - 1) : k
 }
 const dunedainAlly = (id: string) => card(id).type === 'Ally' && /\bDúnedain\./.test(card(id).traits ?? '')
@@ -6347,6 +6415,8 @@ export function eventAbility(id: string): Ability | undefined {
 	const found = list.find((a) => a.kind === 'action') ?? list.find((a) => a.kind === 'response')
 	// "As an additional cost to play Skyward Volley, exhaust a ranged character you control."
 	const extra = found && !found.cost ? /As an additional cost to play [^,]+, (exhaust [^.]+)\./i.exec(plain(card(id).text))?.[1] : undefined
+	// Late Adventurer: the exhausting and the committing are one step
+	if (found?.cost && /^Exhaust a character you control that is not committed/i.test(found.cost)) return { ...found, cost: undefined, body: `${found.cost} to commit that character to the quest.` }
 	if (found) return extra ? { ...found, cost: extra } : found
 	// Descendants of Kings is printed without the "Action:"
 	const body = plain(card(id).text)
@@ -6476,6 +6546,10 @@ export function cantPlay(g: Game, p: number, index: number, free = false, pile =
 			if (g.phase !== 'combat' || g.attacksOver !== phaseKey(g)) return 'Play it after the enemy attacks are over.'
 			if (!engaged(g, p).some((e) => !card(e.id).unique && !hasKw(g, e.uid, 'Immune to player card effects'))) return 'No non-unique enemy is engaged with you.'
 		}
+		if (c.name === 'Late Adventurer' && !lateOnes(g, p).length) return 'You have no ready character off the quest.'
+		if (c.name === 'Ride Them Down' && !rideTargets(g).length) return 'There is no non-unique enemy in the staging area.'
+		if (c.name === 'Shadows Give Way' && !shadowed(g).length) return 'No enemy has a shadow card.'
+		if ((c.name === 'Smoke Rings' || c.name === 'Smoke and Think') && !pipes(g, p).length) return 'You control no Pipe.'
 		if (c.name === 'Elevenses' && !hobbitsQuesting(g, p).length) return 'You have no questing Hobbit.'
 		if (c.name === 'Fair and Perilous' && !noldorOrSilvan(g).length) return 'There is no Noldor or Silvan character.'
 		if (c.name === 'Children of the Sea' && !noldorOrSilvan(g).some((u) => g.inst[u].ctl === p && !isHero(g, u))) return 'You control no Silvan or Noldor ally.'
@@ -6489,7 +6563,7 @@ export function cantPlay(g: Game, p: number, index: number, free = false, pile =
 			if (steps[0]?.s === 'fromPile') {
 				const s = steps[0]
 				const most = payers(g, p, id).reduce((t, u) => t + g.inst[u].res, 0)
-				if (!inPiles(g, s, p).some((x) => !s.x || n(card(x.id).cost) <= most)) return s.x ? 'No ally you can pay for in a discard pile.' : 'No such card in the discard pile.'
+				if (!inPiles(g, s, p).some((x) => !s.x || n(card(x.id).cost) <= most)) return s.x ? s.f.type === 'attachment' ? 'No card you can pay for in a discard pile.' : 'No ally you can pay for in a discard pile.' : 'No such card in the discard pile.'
 			}
 		}
 	}
@@ -7650,6 +7724,7 @@ function play(g: Game, it: Extract<Intent, { t: 'play' }>, freeFor?: number, les
 	P.hand.splice(it.hand, 1)
 	P.played = [...(P.played ?? []), id]
 	if (silvanAlly(id)) delete P.cheaper
+	delete P.smoke
 	if (c.type === 'Attachment') delete P.tinker
 	if (noldorAlly(c.id)) delete P.sea
 	if (dunedainAlly(id)) delete P.heir

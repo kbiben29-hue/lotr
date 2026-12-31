@@ -179,7 +179,7 @@ export type Step =
 	| { s: 'lead'; do: 'kin' | 'knowledge' | 'follow' | 'spare' }
 	/** Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch. */
 	/** Spirit events (spiritEvent() in engine.ts). */
-	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' | 'backPay' | 'back' | 'path' | 'pathReady' | 'lend' | 'lendBack' | 'elven' | 'elwing' | 'heirs' }
+	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' | 'backPay' | 'back' | 'path' | 'pathReady' | 'lend' | 'lendBack' | 'elven' | 'elwing' | 'heirs' | 'late' | 'lords' | 'ride' | 'shadows' | 'think' | 'rings' }
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
 	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
@@ -871,7 +871,7 @@ const STEP_RE: [RegExp, (m: RegExpExecArray, ctx: Ctx) => Step | Step[] | null][
 	[/^end the (?:current )?(?:quest )?phase$/i, () => ({ s: 'endPhase' })],
 	[/^(?:this effect|its 'when revealed' effects|it) cannot be canceled$|^cannot be canceled$/i, () => ({ s: 'note', text: '' })],
 	// searching
-	[/^search the top (\w+) cards of your deck for (?:1|a|an|one) (.+?)(?: card)? and (?:add|put) (?:it|that card) (?:to|into) your hand(?:\. shuffle the (?:other|remaining) cards back into your deck)?$/i, (m) => ({ s: 'searchDeck', top: num(m[1]), n: 1, what: m[2], to: 'hand', who: 'you' })],
+	[/^search the top (\w+) cards of your deck for (?:any 1|1|a|an|one) (.+?)(?: card)? and (?:add|put) (?:it|that card) (?:to|into) your hand(?:\. (?:then, )?shuffle the (?:other|remaining) cards back into your deck)?$/i, (m) => ({ s: 'searchDeck', top: num(m[1]), n: 1, what: m[2], to: 'hand', who: 'you' })],
 	[/^search your deck for (?:1|a|an|one) (.+?)(?: card)? and (?:add|put) (?:it|that card) (?:to|into) your hand(?:\. shuffle your deck)?$/i, (m) => ({ s: 'searchDeck', top: null, n: 1, what: m[1], to: 'hand', who: 'you' })],
 	[/^each player may search the top (\w+) cards of his deck for (?:1|a|any) card and add it to his hand$/i, (m) => ({ s: 'searchDeck', top: num(m[1]), n: 1, what: 'card', to: 'hand', who: 'each' })],
 	[/^(?:each player must )?search the encounter deck and discard pile for (?:1|a) (.+?)(?: of his choice)?,? and add it to the staging area$/i, (m) => ({ s: 'searchEnc', what: m[1], to: 'staging', who: /each player/i.test(m[0]) ? 'each' : 'first', discardToo: true })],
@@ -954,6 +954,15 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Return Elven-light to your hand from your discard pile\.\s+Then, draw 1 card\.?$/i, () => [{ s: 'spe', do: 'elven' }]],
 	[/^Ready a questing character and give that character \+1 \[willpower\] until the end of the phase\.\s+Resolve that effect again for each copy of Elwing['’]s Flight .+$/i, () => [{ s: 'spe', do: 'elwing' }]],
 	[/^Choose a non-unique location in the staging area and raise your threat by X to discard it\.\s+X is the chosen location['’]s printed quest points\.?$/i, () => [{ s: 'spe', do: 'heirs' }]],
+	// Spirit events L-Z, first part
+	[/^Exhaust a character you control that is not committed to the quest to commit that character to the quest\.?$/i, () => [{ s: 'spe', do: 'late' }]],
+	[/^Place Lords of the Eldar on the bottom of your deck from your discard pile\.\s+Then, until the end of the round all Noldor characters get \+1 \[willpower\], \+1 \[attack\], and \+1 \[defense\]\.?$/i, () => [{ s: 'spe', do: 'lords' }]],
+	[/^Enemies engaged with you cannot attack you this phase\.?$/i, () => [{ s: 'truce', all: true }]],
+	[/^Choose an Item attachment with a printed cost of X in any player['’]s discard pile and play that attachment for no cost\.(?: \(The chosen attachment can belong to any sphere of influence\.\))?$/i, () => [{ s: 'fromPile', f: { type: 'attachment', trait: 'Item' }, any: true, to: 'play', x: true }]],
+	[/^Choose a non-unique enemy in the staging area\.\s+Until the end of the phase, progress that would be placed on the quest from questing successfully is instead assigned as damage to the chosen enemy\..*$/i, () => [{ s: 'spe', do: 'ride' }]],
+	[/^Discard each shadow card from each enemy in play\.?$/i, () => [{ s: 'spe', do: 'shadows' }]],
+	[/^Reduce the cost of the next card you play by 1 for each Pipe you control\.?$/i, () => [{ s: 'spe', do: 'think' }]],
+	[/^Reduce your threat by 1 for each Pipe you control\.\s+Each hero with a Pipe attachment gets \+1 \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'spe', do: 'rings' }]],
 	// Spirit attachments L-Z, first part
 	[/^cancel X damage just dealt to attached hero\.?$/i, () => [{ s: 'gear', do: 'livery' }]],
 	[/^\(choose two\): ready attached hero, add 1 resource to attached hero['\u2019]s resource pool, attached hero gets \+1 \[willpower\] until the end of the round, or put Miruvor on the top of your deck\.?$/i, () => [{ s: 'gear', do: 'miruvor' }]],
