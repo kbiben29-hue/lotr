@@ -170,11 +170,11 @@ export type Step =
 	/** Mariner's Compass: a location from the top 5 of the encounter deck changes places with one in staging. */
 	| { s: 'compass' }
 	/** Tome of Atanatar: play a Leadership event from your discard pile; it goes under your deck. */
-	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' | 'Spirit' }
+	| { s: 'tome'; sphere: 'Leadership' | 'Tactics' | 'Spirit' | 'Lore' }
 	/** Tactics attachments: Grappling Hook, Golden Shield. */
 	/** Tactics events A-K (engine.ts `tactics()`); `hail` and `weapon` are costs. */
 	| { s: 'tev'; do: 'close' | 'discipline' | 'hail' | 'hailHit' | 'heavy' | 'weapon' | 'cleaver' | 'flight' | 'knife' | 'debt' | 'charge' | 'fury' | 'bilbo' | 'wrath' | 'wrathAll' | 'battle' | 'unseen' | 'skyward' | 'shire' | 'laststand' | 'steel' | 'eyrie' | 'proud' | 'swiftPay' | 'swift' }
-	| { s: 'gear'; do: 'hook' | 'blade' | 'pony' | 'fall' | 'dale' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' | 'livery' | 'miruvor' | 'windfola' | 'harp' | 'sea' }
+	| { s: 'gear'; do: 'hook' | 'blade' | 'pony' | 'fall' | 'dale' | 'shield' | 'prowess' | 'mock' | 'eagle' | 'vigil' | 'guard' | 'double' | 'livery' | 'miruvor' | 'windfola' | 'harp' | 'sea' | 'pursuit' }
 	/** Heir of Valandil: the next Dúnedain ally this phase is cheaper by 1 for each enemy engaged with you. */
 	| { s: 'heir' }
 	/** Leadership events: Descendants of Kings, Knowledge of the Enemy, Follow Me!, Ever Onward. */
@@ -1088,7 +1088,8 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^discard a shadow card from that enemy\.?$/i, () => [{ s: 'dropShadow', that: true }]],
 	[/^declare attached hero as an attacker \(and resolve its attack\) against that enemy\.?$/i, () => [{ s: 'quickStrike', rider: true }]],
 	[/^search the top 5 cards of the encounter deck for a location\. Switch that location with a location in the staging area\. Shuffle the encounter deck\.?$/i, () => [{ s: 'compass' }]],
-	[/^play any \[(leadership|tactics|spirit)\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, (m) => [{ s: 'tome', sphere: /^tactics$/i.test(m[1]) ? 'Tactics' : /^spirit$/i.test(m[1]) ? 'Spirit' : 'Leadership' }]],
+	[/^play any \[(leadership|tactics|spirit|lore)\] event card in your discard pile as if it were in your hand\. Then, place that event on the bottom of your deck\.?$/i, (m) => [{ s: 'tome', sphere: (m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()) as 'Lore' }]],
+	[/^discard cards from the encounter deck until a location is discarded\. Add that location to the staging area to choose an? non-unique enemy in the staging area and shuffle it into the encounter deck\.?$/i, () => [{ s: 'until', f: { type: 'location' }, n: 1 }, { s: 'found', to: 'staging' }, { s: 'gear', do: 'pursuit' }]],
 	// Tactics events A-K
 	[/^cancel X damage just dealt to a hero\.?$/i, () => [{ s: 'tev', do: 'close' }]],
 	[/^cancel up to 2 points of damage just dealt to a Gondor character\.?$/i, () => [{ s: 'tev', do: 'discipline' }]],

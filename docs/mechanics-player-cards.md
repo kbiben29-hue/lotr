@@ -125,6 +125,10 @@ Explorer's Almanac: `almanacs()`; `questResolve` asks (job step `almanac`, then 
 
 Trigger "attached quest is defeated" = `stageDone` on `attached`; "a quest card in play" also takes side quests (`Place.side`). The Long Defeat: `ally` step `mend` (repeats itself, `picks.mend` = damage left, `picks.mended` = who is done). Woodmen's Path: `questPoints()`. Weather-stained Cloak: text gained while committed (`honour`). Ranger Spear: a `foe` filter `with: { trait: '' }` (any attachment).
 
+## Lore attachments L-Z, second part (`lore-allies.test.ts`)
+
+Put Off Pursuit: `until` + `found`, then `gear` step `pursuit` (no location found: no enemy goes). Scroll of Isildur: `tome` with Lore (Response events are not offered).
+
 ## Lore allies A-K (`lore-allies.test.ts`)
 
 `ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Barliman Butterbur: effect `soak`, read where undefended damage is assigned. Ghân-buri-Ghân: `resume` drops the travel question once there is an active location.

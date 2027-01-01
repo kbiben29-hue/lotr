@@ -923,3 +923,63 @@ test('Wingfoot: both printings are read', () => {
 	for (const c of Object.values(CARDS).filter((x) => x.name === 'Wingfoot'))
 		assert.ok(abilities(c.text).some((a) => a.kind === 'response' && !parseEffect(a.body, { name: c.name, players: 1 }).some((s) => s.s === 'manual')), c.pack)
 })
+
+test('Put Off Pursuit: a location joins the staging area, a non-unique enemy goes back into the deck', () => {
+	const setUp = () => {
+		const g = table('planning', ['Beravor'])
+		const road = put(g, ROAD, 'active')
+		g.active = road
+		const qp = questPoints(g, road)!
+		assert.equal(attachTargetOk(g, att('Put Off Pursuit'), road, 0), null)
+		wear(g, 'Put Off Pursuit', road)
+		assert.equal(questPoints(g, road), qp + 2)
+		assert.ok(attachTargetOk(g, att('Put Off Pursuit'), road, 0), 'limit 1 per location')
+		g.inst[road].progress = qp + 2
+		const boss = Object.values(CARDS).find((c) => c.type === 'Enemy' && c.unique && !c.kw && !/staging area|immune/i.test(c.text ?? ''))!.id
+		return { g, road, spider: put(g, SPIDER, 'staging'), troll: put(g, find('Hill Troll', 'Enemy'), 'staging'), boss: put(g, boss, 'staging') }
+	}
+	const { g, road, spider, troll, boss } = setUp()
+	g.encounter = [SPIDER, ROAD, SPIDER]
+	// every enemy but the unique one can be picked
+	let asked: number[] = []
+	let r = structuredClone(g)
+	r.jobs = [{ title: '', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'stageDone' } }]
+	runJobs(r)
+	for (let k = 0; k < 5 && r.queue.length; k++) {
+		const q = r.queue[0]
+		if (q.kind === 'choose') asked = q.options
+		const t = tryApply(r, (q.kind === 'choose' ? { t: 'choose', uids: [troll] } : { t: 'answer', yes: true }) as Intent)
+		assert.equal(t.err, null)
+		r = t.g
+	}
+	assert.deepEqual([...asked].sort(), [spider, troll].sort())
+	assert.ok(!r.inst[road] && !r.inst[troll] && r.inst[spider] && r.inst[boss])
+	assert.ok(Object.values(r.inst).some((i) => i.id === ROAD && i.zone === 'staging'))
+	assert.deepEqual([...r.encounter].sort(), [SPIDER, card(g.inst[troll].id).id].sort())
+	// no location left in the deck: nobody goes
+	const none = setUp()
+	none.g.encounter = [SPIDER]
+	const r2 = settled(none.g)
+	assert.ok(r2.inst[none.spider] && r2.inst[none.troll] && !r2.inst[none.road])
+})
+
+test('Scroll of Isildur plays a Lore event from the discard pile, then puts it under the deck', () => {
+	const ev = find('Lore of Imladris', 'Event')
+	for (const c of Object.values(CARDS).filter((x) => x.name === 'Scroll of Isildur')) {
+		let g = table('planning', ['Beravor'])
+		const h = Object.values(g.inst).find((i) => card(i.id).type === 'Hero')!.uid
+		const scroll = put(g, c.id, 'attached', { attachedTo: h })
+		const line = cardAbilities(g, scroll)[0].line
+		g.players[0].discard = []
+		assert.ok(cantUse(g, 0, scroll, line), 'nothing to play')
+		g.players[0].discard = [ev]
+		g.inst[h].damage = 2
+		g = use(g, scroll)
+		assert.equal(g.queue[0]?.kind, 'offer')
+		g = act(g, { t: 'offer', id: ev } as Intent)
+		assert.equal(g.inst[h].damage, 0, c.pack)
+		assert.equal(g.players[0].deck.at(-1), ev)
+		assert.ok(!g.players[0].discard.includes(ev) && !g.inst[scroll])
+		assert.equal(g.players[0].discard.includes(c.id), !/Remove Scroll/.test(c.text ?? ''))
+	}
+})

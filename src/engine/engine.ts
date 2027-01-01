@@ -4154,6 +4154,18 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				log(g, `${card(id).name} returns to ${P.name}'s hand.`)
 				return 'ok'
 			}
+			// Put Off Pursuit: adding the location is the cost, so without one no enemy goes
+			if (s.do === 'pursuit') {
+				if (!job.that.length) return 'ok'
+				const can = staging(g).filter((i) => isEnemy(g, i.uid) && !card(i.id).unique && !R.forbidden(g, 'leaveStaging', i.uid) && !immuneTo(g, i.uid, job)).map((i) => i.uid)
+				const got = chooseCards(g, job, key, can, 1, job.player, `${job.title}: choose an enemy to shuffle into the encounter deck.`)
+				if (!got) return 'wait'
+				for (const u of got) {
+					log(g, `${nameOf(g, u)} is shuffled into the encounter deck.`)
+					removeInst(g, u, 'deckShuffle')
+				}
+				return 'ok'
+			}
 			// To the Sea, to the Sea!: tap X, then the X cards
 			if (s.do === 'sea') {
 				const P = g.players[job.player]
@@ -8312,8 +8324,8 @@ export function cantUse(g: Game, p: number, uid: number, line: number): string |
 	if (a.phase && a.phase !== g.phase) return `Use it in the ${a.phase} phase.`
 	const by = a.each || a.anyone ? p : i.ctl ?? p
 	if (a.valour && !valiant(g, by)) return `Valour: your threat must be ${isDire(g) ? 80 : 40} or more.`
-	const tome = /^play any \[(leadership|tactics|spirit)\] event card in your discard pile/i.exec(a.body)?.[1]
-	if (tome && !tomeable(g, by, /^tactics$/i.test(tome) ? 'Tactics' : /^spirit$/i.test(tome) ? 'Spirit' : 'Leadership').length) return 'No event in your discard pile can be played now.'
+	const tome = /^play any \[(leadership|tactics|spirit|lore)\] event card in your discard pile/i.exec(a.body)?.[1]
+	if (tome && !tomeable(g, by, tome[0].toUpperCase() + tome.slice(1).toLowerCase()).length) return 'No event in your discard pile can be played now.'
 	const host = i.attachedTo != null ? g.inst[i.attachedTo] : undefined
 	if (/discard X cards from your hand/i.test(a.cost ?? '') && !g.players[by].hand.length) return 'You have no card to discard.'
 	if (/to commit attached character to the quest|^commit attached character to the quest/i.test(`${a.cost} ${a.body}`) && (!host || host.committed || R.forbidden(g, 'commit', host.uid))) return 'The attached character can’t commit.'
