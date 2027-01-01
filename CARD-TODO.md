@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**102 of 285 jobs done. 2270 of 5228 cards (43%) need nothing more.**
+**103 of 286 jobs done. 2277 of 5227 cards (44%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (30/37)
+## 6. Allies, attachments and events (31/38)
 
 The cards you build decks with, by sphere.
 
@@ -149,13 +149,14 @@ The cards you build decks with, by sphere.
 - [x] **P-lore-allies-l-z** ~~Lore allies L-Z~~
 - [x] **P-lore-attachments-a-k** ~~Lore attachments A-K, first part~~
 - [x] **P-lore-attachments-a-k-2** ~~Lore attachments A-K, second part (Explorer's Almanac, Expert Treasure-hunter, Ambush)~~
-- [ ] **P-lore-attachments-l-z** Lore attachments L-Z · 14
+- [x] **P-lore-attachments-l-z** ~~Lore attachments L-Z, first part~~
+- [ ] **P-lore-attachments-l-z-2** Lore attachments L-Z, second part (Put Off Pursuit, Scroll of Isildur) · 3
 - [ ] **P-lore-events-a-k** Lore events A-K · 37
 - [ ] **P-lore-events-l-z** Lore events L-Z · 28
 - [ ] **P-neutral-allies-a-z** Neutral allies · 18
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 36
 - [ ] **P-neutral-events-a-z** Neutral events · 26
-- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 39
+- [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 38
 
 ## 7. The other quests (0/100)
 

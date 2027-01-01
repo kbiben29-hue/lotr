@@ -2110,6 +2110,12 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 				}
 				const fit = (want ? pool.filter((id) => handFits(id, want)) : pool).filter((id) => (!under || Number(card(id).cost) <= Number(under[1])) && !(s.to === 'play' && card(id).type === 'Ally' && allyFull(g, p)) && !(s.to === 'play' && card(id).type === 'Attachment' && !hosts(id, p).length))
 				if (back && !fit.length) continue
+				// The Road Goes Ever On: no side quest left, so nothing else may be taken
+				if (want === 'side quest' && !fit.length) {
+					P.deck = shuffle(P.deck, g.rng)
+					log(g, `${pname(g, p)} finds no side quest.`)
+					continue
+				}
 				if (s.must && !fit.length) {
 					P.deck = shuffle(P.deck, g.rng)
 					log(g, `${pname(g, p)} finds no ${want} to put into play.`)
@@ -3580,6 +3586,7 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 					if (x?.s === 'grey' && x.do === 'fear') return !fearOf(g, facingIt(g, job)) && !!g.piles['Set aside']?.some((id) => card(id).name === FEAR)
 					if (x?.s === 'ungol' && x.do === 'hand') return g.players[job.player].hand.length >= 3
 					if (o[1]?.s === 'heal' && (x?.s === 'spend' || x?.s === 'discardHand')) return canPay(g, [x], job.src, job.player)
+					if (x?.s === 'ally' && x.do === 'mend') return mendable(g, job.player).length > 0
 					if (x?.s === 'assign') return Object.keys(g.inst).some((u) => matches(g, Number(u), x.f, job.player, job))
 					if (x?.s === 'endPhase') return g.phase === 'staging'
 					// Gwaihir: "spend 1 [fellowship] resource and discard Gwaihir to discard a non-unique enemy"
@@ -4690,7 +4697,7 @@ const sharingFoes = (g: Game, id?: string) => {
 	const traits = (id ? card(id).traits ?? '' : '').split('.').map((t) => bareName(t.trim())).filter(Boolean)
 	return Object.values(g.inst).filter((i) => (i.zone === 'staging' || i.zone === 'engaged') && isEnemy(g, i.uid) && traitsOf(g, i.uid).some((t) => traits.includes(bareName(t)))).map((i) => i.uid)
 }
-const handFits = (id: string, what?: string) => !what || what.split(' or ').some((w) => w.trim().split(' ').every((x) => fits(id, x.toLowerCase()) || (/^unique$/i.test(x) && !!card(id).unique)))
+const handFits = (id: string, what?: string) => !what || (/^side quest$/i.test(what) && card(id).type === 'Side Quest') || what.split(' or ').some((w) => w.trim().split(' ').every((x) => fits(id, x.toLowerCase()) || (/^unique$/i.test(x) && !!card(id).unique)))
 /** Can these costs be paid right now? (Choices: enough cards to choose from.) */
 function canPay(g: Game, steps: Step[], uid: number | null, p: number): boolean {
 	const job: Job = { title: '', steps: [], i: 0, src: uid, player: p, that: [], picks: {} }
@@ -4885,7 +4892,7 @@ function collect(g: Game, ev: Ev): Job[] {
 				// your own attack: "the defending enemy"
 				if ((ev.k === 'attacker' || ev.k === 'attacks') && ev.foe != null) (job as Job & { defender?: number | null }).defender = ev.foe
 				// (Ranger Provisions is discarded with the location it was on)
-				if (!(GOING.has(ev.k) && i.uid === uid) && !((ev.k === 'explored' || ev.k === 'destroyed') && i.attachedTo === uid)) job.alive = true
+				if (!(GOING.has(ev.k) && i.uid === uid) && !((ev.k === 'explored' || ev.k === 'destroyed' || ev.k === 'stageDone') && i.attachedTo === uid)) job.alive = true
 				else job.last = { damage: i.damage, progress: i.progress, res: i.res }
 				if (a.kind === 'response') {
 					job.steps = [{ s: 'if', cond: `__use:${a.raw}`, then: job.steps }]
@@ -5387,7 +5394,10 @@ const caught = (g: Game, uid: number) => g.pursuit === 0 && /X is the pursuit va
 export function questPoints(g: Game, uid: number): number | null {
 	const v = sideDef(g, uid).qp
 	const k = v === 'X' ? R.xOf(g, uid) || (caught(g, uid) || emptied(g, uid) ? 0 : null) : typeof v === 'number' ? v : null
-	return k == null ? null : Math.max(0, k + R.statBonus(g, uid, 'qp'))
+	if (k == null) return null
+	const all = Math.max(0, k + R.statBonus(g, uid, 'qp'))
+	// Woodmen's Path
+	return all > 1 && g.inst[uid].zone === 'active' && attachments(g, uid).some((a) => !R.isBlank(g, a) && /While attached location is the active location, reduce its quest point value to 1/i.test(plain(card(a.id).text))) ? 1 : all
 }
 /** Explored locations leave play; a completed quest stage moves on. */
 function settle(g: Game) {
@@ -6555,14 +6565,14 @@ export function attachTargetOk(g: Game, id: string, target: number, p?: number):
 	const where = line ? readAttach(line) : null
 	const what = line?.replace(/^Attach (?:to )?/i, '').replace(/\.$/, '') ?? 'a character'
 	if (where) {
-		const ok = where.some((w) => (w.quest ? target === g.quest || target === g.current : w.active ? actives(g).includes(target) : w.holds ? attachments(g, target).some((a) => bareName(nameOf(g, a.uid)) === bareName(w.holds!)) : matches(g, target, w.f!, you)))
+		const ok = where.some((w) => (w.quest ? target === g.quest || target === g.current || (!!w.side && isSideQuest(g, target)) : w.active ? actives(g).includes(target) : w.holds ? attachments(g, target).some((a) => bareName(nameOf(g, a.uid)) === bareName(w.holds!)) : matches(g, target, w.f!, you)))
 		if (!ok) return `${c.name} attaches to ${what}.`
 	} else {
 		const kind = /hero|character|ally/i.test(what) ? isCharacter(g, target) : /enemy/i.test(what) ? isEnemy(g, target) : /location/i.test(what) ? isLocation(g, target) : true
 		if (!kind) return `${c.name} attaches to ${what}.`
 	}
 	const same = attachments(g, target).filter((a) => a.id === id || nameOf(g, a.uid) === c.name).length
-	const lim = /limit (\d+) per (hero|character|location|enemy|ally)/i.exec(plain(c.text))
+	const lim = /limit (\d+) per (hero|character|location|enemy|ally|quest)\b/i.exec(plain(c.text))
 	if (lim && same >= Number(lim[1])) return `Only ${lim[1]} ${c.name} per ${lim[2]}.`
 	// "Cannot have non-Morgul attachments."
 	const only = /Cannot have non-(\w+) attachments/i.exec(plain(sideDef(g, target).text))
@@ -7145,6 +7155,8 @@ const beatenCopies = (g: Game, job: Job) => {
 /** Athelas: characters with damage or a Condition attachment. */
 const conditions = (g: Game, u: number) => attachments(g, u).filter((x) => traitsOf(g, x.uid).includes('Condition')).map((x) => x.uid)
 const ailing = (g: Game) => Object.values(g.inst).filter((x) => isCharacter(g, x.uid) && (x.damage > 0 || conditions(g, x.uid).length)).map((x) => x.uid)
+/** Characters a player can heal. */
+const mendable = (g: Game, p: number) => characters(g, p).filter((c) => c.damage > 0 && !R.forbidden(g, 'heal', c.uid)).map((c) => c.uid)
 function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -7308,6 +7320,29 @@ function allyStep(g: Game, what: Extract<Step, { s: 'ally' }>['do'], job: Job, k
 			job.had = card(id).type === types[Number(a.hunch)] ? [{ id, owner: p }] : []
 			if (job.had.length) job.steps.splice(job.i + 1, 0, { s: 'recover' })
 			g.queue.push({ kind: 'peek', player: p, title: job.title, cards: [id], mayBottom: false, what: `${card(id).name}: ${job.had.length ? 'it is' : 'not'} the named type (${types[Number(a.hunch)]})${job.had.length ? ' and goes to your hand' : ', so it stays discarded'}.` })
+			return 'ok'
+		}
+		// The Long Defeat: up to 5 damage, split as the player likes (one character after the other)
+		case 'mend': {
+			const left = job.picks.mend?.[0] ?? 5
+			const done = job.picks.mended ?? []
+			const hurt = mendable(g, p).filter((u) => !done.includes(u))
+			if (!left || !hurt.length) return 'ok'
+			if (hurt.reduce((t, u) => t + g.inst[u].damage, 0) <= left) {
+				for (const u of hurt) heal(g, u, 'all')
+				return 'ok'
+			}
+			const k2 = `mend${done.length}`
+			const got = chooseCards(g, job, k2, hurt, 1, p, `${job.title}: choose a character to heal (${left} damage left to heal).`)
+			if (!got) return 'wait'
+			const u = got[0]
+			const was = g.inst[u].damage
+			const ks = Array.from({ length: Math.min(left, was) }, (_, k) => Math.min(left, was) - k)
+			if (hurt.length > 1 && !chooseCards(g, job, `${k2}:n`, ks.map(() => u), 1, p, `${job.title}: tap how much damage to heal.`, false, ks.map((k) => `-${k} [damage]`))) return 'wait'
+			heal(g, u, ks[Number(a[`${k2}:n:at`] ?? 0)] ?? ks[0])
+			job.picks.mend = [left - (was - g.inst[u].damage)]
+			job.picks.mended = [...done, u]
+			job.steps.splice(job.i + 1, 0, { s: 'ally', do: 'mend' })
 			return 'ok'
 		}
 		case 'almanac': {

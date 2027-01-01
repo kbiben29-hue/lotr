@@ -208,6 +208,8 @@ const T: [RegExp, Make][] = [
 	[/^~ is defeated$/, () => [{ k: 'stageDone', who: 'self' }, { k: 'destroyed', who: 'self' }]],
 	[/^(.+?) is discarded by the mire keyword$/, (m) => [{ k: 'mired', who: W(m[1]) }]],
 	[new RegExp(`^${PLAYER} declares? any number of attackers against (.+)$`), (m) => [{ k: 'attacked', p: playerOf(m[1]), who: W(m[2]) }]],
+	// The Long Defeat, The Road Goes Ever On
+	[/^attached quest(?: card| stage)? is (?:defeated|completed)$/, () => [{ k: 'stageDone', who: 'attached' }]],
 	[/^(~|this stage|this quest|this quest card|this side quest) is (?:defeated|completed)$|^(?:the players defeat|you defeat|defeating) (this stage|this quest)$/, () => [{ k: 'stageDone', who: 'self' }]],
 	[/^(?:quest )?stage (\d+)[ab]? is revealed$|^(?:the )?players advance to (?:quest )?stage (\d+)[ab]?$/, (m) => [{ k: 'stageNew', n: Number(m[1] ?? m[2]) }]],
 	[/^(?:this stage is revealed|(~|this quest|this stage) (?:becomes|is chosen as) the current quest)$/, () => [{ k: 'stageNew', who: 'self' }]],
@@ -341,7 +343,7 @@ function read(a: Pick<Ability, 'timing' | 'body' | 'kind'>, name: string): Trig[
 		if (a.kind === 'response' && /^cancel X damage just dealt to a hero/i.test(b)) return [{ k: 'damaged', who: W('a hero') }]
 		if (a.kind === 'response' && /^cancel up to 2 points of damage just dealt to a Gondor character/i.test(b)) return [{ k: 'damaged', who: W('a Gondor character') }]
 		if (a.kind === 'response' && /^cancel X damage just dealt to attached hero/i.test(b)) return [{ k: 'damaged', who: W('attached hero') }]
-		if (a.kind === 'response' && /^prevent 1 point of damage just dealt to attached character/i.test(b)) return [{ k: 'damaged', who: W('attached character') }]
+		if (a.kind === 'response' && /^(?:prevent|cancel) 1 point of damage just dealt to attached character/i.test(b)) return [{ k: 'damaged', who: W('attached character') }]
 		return null
 	}
 	const first = bare(name).split(/[ ,]/)[0]

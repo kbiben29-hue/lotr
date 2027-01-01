@@ -799,3 +799,127 @@ test('Ambush belongs to whoever is engaged, not to who played it', () => {
 	assert.ok(cantUse(g, 0, trap, line))
 	assert.equal(cantUse(g, 1, trap, line), null)
 })
+
+// ───────── Lore attachments L-Z, first part ─────────
+test('Woodmen\'s Path: 1 quest point, only while its location is active', () => {
+	const g = table('planning', ['Beravor'])
+	const road = put(g, ROAD, 'staging')
+	const qp = questPoints(g, road)!
+	assert.ok(qp > 1)
+	assert.equal(attachTargetOk(g, att("Woodmen's Path"), road, 0), null)
+	wear(g, "Woodmen's Path", road)
+	assert.equal(questPoints(g, road), qp)
+	g.inst[road].zone = 'active'
+	g.active = road
+	assert.equal(questPoints(g, road), 1)
+})
+
+test('Ranger Spear: +1 attack, +2 against an enemy with an attachment', () => {
+	for (const trapped of [false, true]) {
+		const g = table('combat', ['Beravor'])
+		const h = heroOf(g)
+		const was = stat(g, h, 'atk')
+		wear(g, 'Ranger Spear', h)
+		assert.equal(stat(g, h, 'atk'), was + 1)
+		const foe = put(g, find('Hill Troll', 'Enemy'), 'engaged', { ctl: 0 })
+		if (trapped) wear(g, 'Poisoned Stakes', foe)
+		const def = stat(g, foe, 'def')
+		g.queue = [{ kind: 'attack', player: 0, options: [foe] } as Game['queue'][number]]
+		const r = act(g, { t: 'attack', enemy: foe, attackers: [h] } as Intent)
+		assert.equal(r.inst[foe].damage, Math.max(0, was + (trapped ? 2 : 1) - def))
+	}
+})
+
+test('Poisoned Stakes: springs on the next enemy, then 2 damage at the end of each round', () => {
+	let g = playIt(table('planning', ['Beravor']), att('Poisoned Stakes'))
+	const trap = Object.values(g.inst).find((i) => i.id === att('Poisoned Stakes'))!.uid
+	assert.deepEqual([g.inst[trap].zone, g.inst[trap].attachedTo], ['staging', null])
+	const troll = find('Hill Troll', 'Enemy')
+	g = reveal(g, troll)
+	const foe = Object.values(g.inst).find((i) => i.id === troll)!.uid
+	assert.equal(g.inst[trap].attachedTo, foe)
+	g.queue = []
+	g.phase = 'refresh'
+	const r = sysJob(g, { k: 'phase', to: 'resource' })
+	assert.equal(r.inst[foe].damage, 2)
+})
+
+test('Weather-stained Cloak cancels 1 damage, only while its character is committed', () => {
+	for (const on of [true, false]) {
+		const g = table('staging', ['Beravor'])
+		const h = heroOf(g)
+		g.inst[h].committed = on
+		const cloak = wear(g, 'Weather-stained Cloak', h)
+		for (const n of [1, 2]) {
+			const at = structuredClone(g)
+			at.jobs = [{ title: '', src: null, steps: parseEffect(`Deal ${n} damage to a hero.`, { name: '', players: 1 }), i: 0, player: 0, picks: {}, that: [] }]
+			const r = act(at, null)
+			assert.deepEqual([r.inst[h].damage, r.inst[cloak].exhausted], on ? [n - 1, true] : [n, false])
+		}
+		// the last hit point
+		const at = structuredClone(g)
+		at.inst[h].damage = stat(g, h, 'hp') - 1
+		at.jobs = [{ title: '', src: null, steps: parseEffect('Deal 1 damage to a hero.', { name: '', players: 1 }), i: 0, player: 0, picks: {}, that: [] }]
+		assert.equal(!!act(at, null).inst[h], on)
+	}
+})
+
+const SIDE = Object.values(CARDS).find((c) => c.type === 'Side Quest' && c.back === 'player' && typeof c.qp === 'number' && !/this stage is defeated/i.test(c.text ?? ''))!
+const settled = (g: Game, want = {}) => sysJob(g, { k: 'stageDone' }, want)
+/** A side quest about to be completed, with this attachment on it. */
+function finishing(name: string): Game {
+	const g = table('planning', ['Beravor', 'Denethor'])
+	const q = put(g, SIDE.id, 'staging', { ctl: null })
+	assert.equal(attachTargetOk(g, att(name), q, 0), null)
+	assert.equal(attachTargetOk(g, att(name), g.quest!, 0), null)
+	wear(g, name, q)
+	if (name === 'The Long Defeat') assert.ok(attachTargetOk(g, att(name), q, 0), 'limit 1 per quest')
+	g.inst[q].progress = Number(SIDE.qp)
+	return g
+}
+test('The Long Defeat: draw 2 cards, or heal up to 5 damage split as you like', () => {
+	const g = finishing('The Long Defeat')
+	const [a, b] = Object.values(g.inst).filter((i) => card(i.id).type === 'Hero').map((i) => i.uid)
+	const hand = g.players[0].hand.length
+	// nobody is hurt: the cards
+	assert.equal(settled(structuredClone(g)).players[0].hand.length, hand + 2)
+	// 2 and 2: all healed at once
+	const few = structuredClone(g)
+	few.inst[a].damage = few.inst[b].damage = 2
+	const r1 = settled(few, { pick: 1 })
+	assert.deepEqual([r1.inst[a].damage, r1.inst[b].damage, r1.players[0].hand.length], [0, 0, hand])
+	// 4 and 4: 5 in all
+	for (const u of [a, b]) {
+		g.inst[u].mods.push({ stat: 'hp', n: 9, until: 'game' })
+		g.inst[u].damage = 4
+	}
+	const r2 = settled(g, { pick: 1 })
+	assert.deepEqual([r2.inst[a].damage, r2.inst[b].damage], [0, 3])
+})
+
+test('The Long Defeat also answers the main quest stage', () => {
+	const a = abilities(card(att('The Long Defeat')).text).find((x) => x.kind === 'response')!
+	assert.deepEqual(triggersOf(a, 'The Long Defeat'), [{ k: 'stageDone', who: 'attached' }])
+	const g = table('planning', ['Beravor'])
+	wear(g, 'The Long Defeat', g.quest!)
+	const [hand, was] = [g.players[0].hand.length, g.stage]
+	g.inst[g.quest!].progress = questPoints(g, g.quest!)!
+	const r = settled(g)
+	assert.notEqual(r.stage, was)
+	assert.equal(r.players[0].hand.length, hand + 2)
+})
+
+test('The Road Goes Ever On: a side quest from the deck to the hand', () => {
+	const g = finishing('The Road Goes Ever On')
+	g.players[0].deck.push(SIDE.id)
+	const r = settled(g)
+	assert.ok(r.players[0].hand.includes(SIDE.id) && !r.players[0].deck.includes(SIDE.id))
+	const none = finishing('The Road Goes Ever On')
+	none.players[0].deck = none.players[0].deck.filter((id) => card(id).type !== 'Side Quest')
+	assert.equal(settled(none).players[0].hand.length, none.players[0].hand.length)
+})
+
+test('Wingfoot: both printings are read', () => {
+	for (const c of Object.values(CARDS).filter((x) => x.name === 'Wingfoot'))
+		assert.ok(abilities(c.text).some((a) => a.kind === 'response' && !parseEffect(a.body, { name: c.name, players: 1 }).some((s) => s.s === 'manual')), c.pack)
+})

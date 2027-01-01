@@ -37,6 +37,8 @@ export const plain = (t?: string) =>
 		.replace(/\s+/g, ' ')
 		// misprints in the card database (The Ring Goes South)
 		.replace(/\bdestoys\b/g, 'destroys')
+		.replace(/\beligble\b/g, 'eligible')
+		.replace(/\bcommited\b/g, 'committed')
 		.replace(/"when revealed' effect/gi, "'when revealed' effect")
 		.replace(/^Cannot have attachments or be optionally engaged, While (.+?) is in the staging area it gains, "Forced" AFter a player plays an ally, he must /, 'Cannot have attachments. Cannot be optionally engaged. While $1 is in the staging area, it gains: "Forced: After a player plays an ally, that player must ')
 		// Glamdring, Wild Stallion: no full stop after the first line

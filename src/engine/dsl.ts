@@ -43,7 +43,7 @@ export interface Filter {
 	/** Without an attachment like this. */
 	without?: { trait?: string; name?: string }
 	/** With an attachment like this. */
-	with?: { trait: string }
+	with?: { /** '' = any attachment. */ trait: string }
 	/** "excluding Gandalf". */
 	not?: string
 	/** Not committed to the quest. */
@@ -458,7 +458,7 @@ export type Step =
 	| { s: 'offerLess'; id: string }
 	| { s: 'whoPays'; id: string; less: number; top: boolean }
 	/** Leadership allies with their own steps (Rosie Cotton, Messenger Raven, Wiglaf). */
-	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' | 'robin' | 'isengard' | 'mablung' | 'woodSentry' | 'athelas' | 'pipeUnder' | 'longbowPay' | 'longbow' | 'hunch' | 'almanac' | 'ambush' }
+	| { s: 'ally'; do: 'lindir' | 'scout' | 'rosie' | 'raven' | 'wiglaf' | 'wiglafPay' | 'maggot' | 'beechbone' | 'azain' | 'guardian' | 'emissary' | 'hunter' | 'windlord' | 'bear' | 'elfhelm' | 'knight' | 'nest' | 'honour' | 'honour5' | 'skin' | 'sentry' | 'nori' | 'soldier' | 'landroval' | 'smith' | 'bofur' | 'emery' | 'jeweler' | 'arrive' | 'anyCtl' | 'bury1' | 'gaze' | 'weave' | 'trade' | 'path' | 'tinker' | 'jubayr' | 'derufin' | 'fisher' | 'linhir' | 'lamp' | 'mount' | 'settler' | 'gaffer' | 'firyal' | 'lamedon' | 'tracker' | 'gildor' | 'messenger' | 'ghan' | 'faramir' | 'trader' | 'ravenhill' | 'explorer' | 'master' | 'hound' | 'robin' | 'isengard' | 'mablung' | 'woodSentry' | 'athelas' | 'pipeUnder' | 'longbowPay' | 'longbow' | 'hunch' | 'almanac' | 'ambush' | 'mend' }
 	| { s: 'rohan'; do: 'arrow' | 'hirgon' | 'wait' | 'oath' | 'lothiriel' | 'home' | 'muster' | 'leave' | 'swap' | 'forth' | 'outrider' | 'spill' | 'charge' | 'spent' | 'bury' }
 
 export interface Ctx {
@@ -997,6 +997,10 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^heal all damage on a character\. You may discard a Condition attachment from that character\.?$/i, () => [{ s: 'ally', do: 'athelas' }]],
 	[/^deal 1 damage to that enemy for each card discarded this way\.?$/i, () => [{ s: 'ally', do: 'longbow' }]],
 	[/^name a card type and discard the top card of your deck\. If the discarded card is the named type, take it into your hand\.?$/i, () => [{ s: 'ally', do: 'hunch' }]],
+	// The Long Defeat
+	[/^each player either draws 2 cards or heals up to 5 damage from among characters he controls\.?$/i, () => [{ s: 'perPlayer', who: 'each', steps: [{ s: 'options', labels: ['Draw 2 cards', 'Heal up to 5 damage among your characters'], opts: [[{ s: 'draw', who: 'you', n: 2 }], [{ s: 'ally', do: 'mend' }]] }] }]],
+	// The Road Goes Ever On
+	[/^the first player chooses a player\. That player searches his deck for a side quest, adds it to his hand, and shuffles his deck\.?$/i, () => [{ s: 'perPlayer', who: 'first', steps: [{ s: 'perPlayer', who: 'choose', steps: [{ s: 'searchDeck', top: null, n: 1, what: 'side quest', to: 'hand', who: 'you' }] }] }]],
 	[/^The engaged player discards .+? to declare an attack against the attached enemy\.?$/i, () => [{ s: 'ally', do: 'ambush' }]],
 	// Lore allies A-K (allyStep() in engine.ts)
 	[/^cancel the .when revealed. effects? of an enemy just revealed from the encounter deck\.?$/i, () => [{ s: 'cancel', what: 'wr' }]],
@@ -1024,7 +1028,7 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	// Spirit allies L-Z, second part (allyStep() in engine.ts)
 	[/^name a number\. Then, search the top 5 cards of your deck for a card whose printed cost is equal to that number and add it to your hand\. Shuffle your deck\.?$/i, () => [{ s: 'ally', do: 'fisher' }]],
 	[/^if you paid all of its resour?ce cost from a single hero's resource pool, both that hero and .+? do not exhaust to quest this round\.?$/i, () => [{ s: 'ally', do: 'linhir' }]],
-	[/^(?:discard .+? to )?name enemy, location, or treachery\. If the next encounter card revealed is the named type, discard it without resolving its effects\.?$/i, () => [{ s: 'ally', do: 'lamp' }]],
+	[/^(?:discard .+? to )?name enemy, location,? or treachery\. If the next encounter card revealed is the named type, discard it without resolving its effects\.?$/i, () => [{ s: 'ally', do: 'lamp' }]],
 	[/^Attach Wild Stallion to an ally you control\.(?: \(Counts as .+\)\.?)?$/i, () => [{ s: 'ally', do: 'mount' }]],
 	// Spirit allies A-K, second part (allyStep() in engine.ts)
 	[/^choose a player\. That player looks at the top 5 cards of his deck and then returns them to the top of his deck in any order\.?$/i, () => [{ s: 'pickPlayer', who: 'choose' }, { s: 'ally', do: 'gaze' }]],
@@ -1104,7 +1108,7 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^deal 1 damage to another enemy that shares a Trait with the enemy just destroyed\.?$/i, () => [{ s: 'gear', do: 'prowess' }]],
 	[/^choose another hero\. Until the end of the phase, attached hero takes all damage assigned to the chosen hero\.?$/i, () => [{ s: 'gear', do: 'mock' }]],
 	[/^choose an Eagle ally\. Until the end of the phase, attached hero adds that ally's \[attack\] or \[defense\] \(choose 1\) to its own\.?$/i, () => [{ s: 'gear', do: 'eagle' }]],
-	[/^prevent 1 point of damage just dealt to attached character\.?$/i, () => [{ s: 'ally', do: 'honour' }]],
+	[/^(?:prevent|cancel) 1 point of damage just dealt to attached character\.?$/i, () => [{ s: 'ally', do: 'honour' }]],
 	[/^reduce each player's threat by the attached enemy's printed \[threat\]\.?$/i, () => [{ s: 'gear', do: 'vigil' }]],
 	[/^place 1 of that damage on attached character instead\.?$/i, () => [{ s: 'gear', do: 'guard' }]],
 	[/^double attached hero's printed \[attack\] for this attack\.?$/i, () => [{ s: 'gear', do: 'double' }]],
@@ -1184,7 +1188,7 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Search the top 5 cards of your deck for a Silvan ally\. Put that ally into play and shuffle the other cards back into your deck\. You can only play 1 copy of .+ each phase\.?$/i, () => [{ s: 'lorien', do: 'tree' }]],
 	[/^If you have not engaged an enemy this round, exhaust .+ to declare him as an attacker \(and resolve his attack\) against an enemy not engaged with you\.?$/i, () => [{ s: 'quickStrike', self: true, where: 'away' }]],
 	[/^Lower the cost of the next Silvan ally played this phase by 1 \(to a minimum of 1\)\.?$/i, () => [{ s: 'lorien', do: 'discount' }]],
-	[/^name enemy, location, or treachery\. If a card of the named type is revealed during this quest phase, exhaust .+ to ready attached hero\.?$/i, () => [{ s: 'lorien', do: 'wingfoot' }]],
+	[/^name enemy, location,? or treachery\. If a card of the named type is revealed during this quest phase, exhaust .+ to ready attached hero\.?$/i, () => [{ s: 'lorien', do: 'wingfoot' }]],
 	[/^return a Silvan ally from your discard pile to your hand\.?$/i, () => [{ s: 'fromPile', f: { type: 'ally', trait: 'Silvan' }, to: 'hand' }]],
 	[/^Add her \[willpower\] to another character's \[willpower\] until the end of the phase\.?$/i, () => [{ s: 'lorien', do: 'nenya' }]],
 	[/^Reveal the top card of your deck\. You can immediately play or put into play the revealed card for no cost, if able\. Otherwise, move the revealed card to the bottom of your deck\.?$/i, () => [{ s: 'lorien', do: 'vilya' }]],

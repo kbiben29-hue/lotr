@@ -210,7 +210,7 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/^while making a burgle attempt, the first player may spend 2 \[baggins\] resources to take the revealed card into hand/i, () => true],
 	[/^while there is at least 1 card stacked underneath .+, the players cannot advance to stage \d\.?$/i, () => true],
 	[/^when answering a riddle, spend 1 \[baggins\] resource to discard an additional player card from the top of your deck\.?$/i, () => true],
-	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy|ally))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
+	[/^limit \d+ (copies in play|per player|per (hero|character|location|enemy|ally|quest))\.?$/i, (_c, s) => /Attachment|Ally/.test(s.type)],
 	[/^limit 1 cop(y|ies) of .+ in play\.?$/i, () => true],
 	[/(?:use|spend) resources from (\d|three|two) different heroes/i, () => true],
 	[/^(if |when )?(the players (have )?(defeat|defeated) this stage|this stage is defeated),? .*(win|won) the game\.?$/i, (_c, s) => s.type === 'Quest'],
@@ -292,6 +292,8 @@ for (const re of [
 	/^lower the cost to play \w+ and \w+ attachments on .+ by \d+\.?$/i,
 	/^play .+ into the staging area unattached\.?$/i,
 	/^if unattached, attach .+ to the next eligible enemy that enters the staging area\.?$/i,
+	// Woodmen's Path: questPoints()
+	/^while attached location is the active location, reduce its quest point value to 1\.?$/i,
 	// Explorer's Almanac: almanacs() / onQuest()
 	/^progress from questing successfully may be placed on the attached location before it is placed on the current quest\.?$/i,
 	/^any character may choose attached enemy as the target of an attack\.?$/i,
@@ -470,6 +472,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				const later = /^(Explorer's Almanac|Expert Treasure-hunter|Ambush)$/
 				add('P-lore-attachments-a-k', 'P', 'Lore attachments A-K, first part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
 				add('P-lore-attachments-a-k-2', 'P', 'Lore attachments A-K, second part (Explorer\'s Almanac, Expert Treasure-hunter, Ambush)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
+				continue
+			}
+			// split in two: these two need rules of their own
+			if (sp === 'Lore' && t === 'Attachment' && s === 'L-Z') {
+				const later = /^(Put Off Pursuit|Scroll of Isildur)$/
+				add('P-lore-attachments-l-z', 'P', 'Lore attachments L-Z, first part', player.filter((c) => c.sphere === sp && c.type === t && within(s)(c) && !later.test(c.name)))
+				add('P-lore-attachments-l-z-2', 'P', 'Lore attachments L-Z, second part (Put Off Pursuit, Scroll of Isildur)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
 				continue
 			}
 			// split in two: the Actions, then the Responses
