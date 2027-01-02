@@ -183,7 +183,7 @@ export type Step =
 	/** Spirit events (spiritEvent() in engine.ts). */
 	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' | 'backPay' | 'back' | 'path' | 'pathReady' | 'lend' | 'lendBack' | 'elven' | 'elwing' | 'heirs' | 'late' | 'lords' | 'ride' | 'shadows' | 'think' | 'rings' | 'warned' | 'muster' | 'mustered' | 'peace' | 'tale' | 'tides' | 'untroubled' | 'awake' | 'south' | 'friend' | 'small' }
 	/** Lore events A-K (loreEvent() in engine.ts). */
-	| { s: 'lev'; do: 'ancestral' | 'unseen' | 'song' | 'entmoot' | 'star' | 'trackers' | 'familiar' | 'patrol' | 'infight' | 'shadows' }
+	| { s: 'lev'; do: 'ancestral' | 'unseen' | 'song' | 'entmoot' | 'star' | 'trackers' | 'familiar' | 'patrol' | 'infight' | 'shadows' | 'counsel' | 'hidden' | 'mischief' | 'farStars' | 'question' }
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
 	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
@@ -955,6 +955,12 @@ const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
 	[/^Deal 3 damage to an enemy with at least 1 Trap card attached to it\.?$/i, () => [{ s: 'lev', do: 'patrol' }]],
 	[/^Move any number of damage from one enemy to another\.?$/i, () => [{ s: 'lev', do: 'infight' }]],
 	[/^Each enemy engaged with you with engagement cost higher than your threat gets -1 \[attack\] and -1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'lev', do: 'shadows' }]],
+	// Lore events A-K, second part
+	[/^Reveal 1 less card from the encounter deck this phase\. \(To a minimum of 1\.?\)\.?$/i, () => [{ s: 'lev', do: 'counsel' }]],
+	[/^search the top 5 cards of the encounter deck for a location and make it the active location, returning any previous active location to the staging area\. Then, reveal 1 less encounter card this phase \(to a minimum of 0\)\. Shuffle the encounter deck\.?$/i, () => [{ s: 'lev', do: 'hidden' }]],
+	[/^Deal 2 damage to the first enemy revealed from the encounter deck this phase\.?$/i, () => [{ s: 'lev', do: 'mischief' }]],
+	[/^Discard a non-unique active location\. Then, search the encounter deck and discard pile for a non-unique location and make it the active location\. Shuffle the encounter deck\.?$/i, () => [{ s: 'lev', do: 'farStars' }, { s: 'fetchEnc', f: { common: true, type: 'location' }, discardToo: true, to: 'active' }]],
+	[/^Choose an enemy with an attached Trap card\. Look at the top X cards of the encounter deck, where X is that enemy['’]s printed \[threat\]\. You may discard 1 of those cards\. Return the rest to the top of the deck, in the same order\.?$/i, () => [{ s: 'lev', do: 'question' }]],
 	// Spirit events A-K, first part
 	[/^Until the end of the phase, \[spirit\] characters use their \[willpower\] instead of \[defense\]\.?$/i, () => [{ s: 'spe', do: 'shadow' }]],
 	[/^reduce your threat by an equal amount\.?$/i, () => [{ s: 'spe', do: 'free' }]],

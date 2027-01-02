@@ -414,8 +414,12 @@ export interface Game {
 	waiting?: { on: string; id: string }[]
 	/** Encounter cards the first player reveals on top of the usual ones this round (Drums in the Deep). */
 	moreReveals?: number
-	/** Wait no Longer: encounter cards not revealed this round. */
+	/** Wait no Longer, The Hidden Way: encounter cards not revealed this round. */
 	fewer?: { round: number; n: number }
+	/** Gildor's Counsel: cards not revealed this phase, though never the last one. */
+	counsel?: { at: string; n: number }
+	/** Expecting Mischief: the events waiting for the first enemy revealed this phase. */
+	mischief?: { at: string; by: string[] }
 	/** Oath of Eorl: who attacks before the enemies do this round. */
 	oath?: { round: number; players: number[] }
 	/** Forth Eorlingas!: the phase in which Rohan heroes reach the staging area. */

@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**105 of 287 jobs done. 2287 of 5221 cards (44%) need nothing more.**
+**106 of 288 jobs done. 2293 of 5221 cards (44%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (33/39)
+## 6. Allies, attachments and events (34/40)
 
 The cards you build decks with, by sphere.
 
@@ -152,7 +152,8 @@ The cards you build decks with, by sphere.
 - [x] **P-lore-attachments-l-z** ~~Lore attachments L-Z, first part~~
 - [x] **P-lore-attachments-l-z-2** ~~Lore attachments L-Z, second part (Put Off Pursuit, Scroll of Isildur)~~
 - [x] **P-lore-events-a-k** ~~Lore events A-K, first part~~
-- [ ] **P-lore-events-a-k-2** Lore events A-K, second part (Arrows from the Trees, Bartering, Distant Stars, Don't be Hasty!, The Door is Closed!, Expecting Mischief, Gildor's Counsel, Heed the Dream, The Hidden Way, The Houses of Healing, Interrogation) · 23
+- [x] **P-lore-events-a-k-2** ~~Lore events A-K, second part (Distant Stars, Expecting Mischief, Gildor's Counsel, The Hidden Way, Interrogation)~~
+- [ ] **P-lore-events-a-k-3** Lore events A-K, third part (Arrows from the Trees, Bartering, Don't be Hasty!, The Door is Closed!, Heed the Dream, The Houses of Healing) · 11
 - [ ] **P-lore-events-l-z** Lore events L-Z · 28
 - [ ] **P-neutral-allies-a-z** Neutral allies · 18
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 36

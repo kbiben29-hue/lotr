@@ -189,3 +189,115 @@ test('Far-sighted shows 5 cards and leaves the deck as it was', () => {
 	g = tryApply(g, { t: 'peek', bottom: false } as never).g
 	assert.deepEqual([g.encounter, g.players[0].threat], [deck, 31])
 })
+
+// ── second part ──
+const active1 = (g: Game, name: string) => (g.active = place(g, name, { zone: 'active' }))
+/** From the quest phase to the end of staging; the quest cards turned up. */
+function stage(g: Game): { g: Game; seen: number } {
+	g.queue = [{ kind: 'commit', player: 0 }]
+	let r = tryApply(g, { t: 'commit', player: 0, uids: [] } as never)
+	assert.equal(r.err, null)
+	for (let k = 0; k < 30 && r.g.queue.length && ['quest', 'staging'].includes(r.g.phase); k++) r = tryApply(r.g, botMove(r.g)!)
+	return { g: r.g, seen: r.g.revealed ?? 0 }
+}
+const dull = (c: (typeof CARDS)[string]) => c.back !== 'player' && !c.unique && !c.kw && !/When Revealed|Forced|While|Surge|Doomed|Immune|Travel/i.test(c.text ?? '')
+const calm = () => any((c) => c.type === 'Location' && dull(c))
+
+test('Second part: every printing is read', () => {
+	let k = 0
+	for (const c of Object.values(CARDS))
+		if (c.type === 'Event' && /^(Distant Stars|Expecting Mischief|Gildor.s Counsel|The Hidden Way|Interrogation)$/.test(c.name)) {
+			k++
+			assert.ok(!parseEffect(eventAbility(c.id)!.body, { name: c.name, players: 1, player: true }).some((s) => s.s === 'manual'), `${c.name} ${c.pack}`)
+		}
+	assert.ok(k >= 6)
+})
+
+test("Gildor's Counsel: one card less, never the last, before committing", () => {
+	let g = start()
+	const e = hero(g, 'Elrond')
+	assert.match(why(g, "Gildor's Counsel")!, /1 card/)
+	g.moreReveals = 2
+	g.inst[e].committed = true
+	assert.match(why(g, "Gildor's Counsel")!, /before characters commit/)
+	g.inst[e].committed = false
+	g.encounter = Array(12).fill(calm())
+	const plain = stage(structuredClone(g)).seen
+	assert.equal(plain, 3)
+	g = play(g, "Gildor's Counsel")
+	assert.equal(stage(structuredClone(g)).seen, 2)
+	g.counsel!.n = 9
+	assert.equal(stage(g).seen, 1)
+})
+
+test('The Hidden Way: a location from the top 5 becomes active, one card less', () => {
+	let g = start()
+	hero(g, 'Elrond')
+	const old = active1(g, 'Banks of the Anduin')
+	const foeId = find('Dol Guldur Orcs', 'Enemy')
+	g.encounter = [foeId, calm(), ...Array(8).fill(foeId)]
+	const c = find('The Hidden Way', 'Event')
+	g.players[0].hand = [c]
+	g.jobs = [{ title: 'The Hidden Way', steps: parseEffect(eventAbility(c)!.body, { name: 'The Hidden Way', players: 1, player: true }), i: 0, src: null, srcId: c, player: 0, that: [], picks: {} }]
+	g.queue = [{ kind: 'ask', title: '', text: '', player: 0, key: 'x', yes: '', no: '' } as never]
+	g = tryApply(g, { t: 'answer', yes: true } as never).g
+	assert.equal(g.queue[0]?.kind, 'search')
+	g = settle(g)
+	assert.equal(g.inst[old].zone, 'staging')
+	assert.equal(g.inst[g.active!].id, calm())
+	assert.equal(g.encounter.length, 9)
+	assert.equal(stage(g).seen, 0)
+})
+
+test('The Hidden Way is offered at the beginning of the quest phase', () => {
+	let g = start()
+	hero(g, 'Elrond')
+	g.phase = 'planning'
+	g.players[0].hand = [find('The Hidden Way', 'Event')]
+	g.queue = [{ kind: 'action', why: '', next: '' }]
+	g.jobs = [{ title: '', steps: [], i: 0, src: null, player: 0, that: [], picks: {}, sys: { k: 'phase', to: 'quest' } } as never]
+	g.queue = [{ kind: 'ask', title: '', text: '', player: 0, key: 'x', yes: '', no: '' } as never]
+	g = tryApply(g, { t: 'answer', yes: true } as never).g
+	assert.equal(g.queue[0]?.kind, 'offer')
+})
+
+test('Expecting Mischief: 2 damage to the first enemy revealed, not the second', () => {
+	let g = start()
+	hero(g, 'Elrond')
+	const tough = any((c) => c.type === 'Enemy' && dull(c) && Number(c.hp) > 3)
+	g.encounter = [calm(), tough, tough, ...Array(5).fill(calm())]
+	g.moreReveals = 2
+	g = play(g, 'Expecting Mischief')
+	g = stage(g).g
+	const out = Object.values(g.inst).filter((i) => i.id === tough)
+	assert.deepEqual(out.map((i) => i.damage).sort(), [0, 2])
+	g.phase = 'staging'
+	assert.ok(why(g, 'Expecting Mischief'))
+})
+
+test('Distant Stars swaps the active location', () => {
+	let g = start()
+	const r = hero(g, 'Aragorn')
+	hero(g, 'Elrond')
+	assert.match(why(g, 'Distant Stars')!, /active location/)
+	const old = active1(g, 'Banks of the Anduin')
+	g.encounter = [find('Dol Guldur Orcs', 'Enemy'), calm()]
+	g = play(g, 'Distant Stars')
+	assert.ok(g.inst[r].exhausted)
+	assert.ok(!g.inst[old] || g.inst[old].zone !== 'active')
+	assert.equal(g.inst[g.active!].id, calm())
+})
+
+test('Interrogation: see X cards, discard one, the rest stay in order', () => {
+	let g = start()
+	hero(g, 'Elrond')
+	const f = foe(g, 'Dol Guldur Orcs')
+	assert.match(why(g, 'Interrogation')!, /Trap/)
+	put(g, any((c) => c.type === 'Attachment' && /\bTrap\b/.test(c.traits ?? '')), { zone: 'attached', attachedTo: f })
+	const x = Number(CARDS[g.inst[f].id].threat)
+	const ids = Object.values(CARDS).filter((c) => c.type === 'Location' && dull(c)).slice(0, x + 2).map((c) => c.id)
+	g.encounter = [...ids]
+	g = play(g, 'Interrogation')
+	assert.deepEqual(g.encounter, ids.slice(1))
+	assert.equal(g.encDiscard.at(-1), ids[0])
+})

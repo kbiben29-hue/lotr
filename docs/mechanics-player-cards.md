@@ -133,6 +133,10 @@ Put Off Pursuit: `until` + `found`, then `gear` step `pursuit` (no location foun
 
 `lev` steps (`loreEvent()`). Advance Warning: `g.unwary`, offered before engagement checks; In the Shadows is offered before the attacks, Familiar Lands when staging is over (the game doesn't pause there). Expert Trackers: the engaged enemy is kept in `job.asked.foe`, since paying replaces `that`.
 
+## Lore events A-K, second part (`lore-events.test.ts`)
+
+Also `lev` steps. `toReveal()`: who reveals what in the staging step; `g.fewer` (The Hidden Way, Wait no Longer) and `g.counsel` (Gildor's Counsel, never the last card) take from all of it, extra reveals included. Expecting Mischief: `g.mischief`, spent in `reveal()` beside Thalin (a destroyed enemy's "When Revealed" doesn't happen). Distant Stars: `farStars`, then `fetchEnc` to active.
+
 ## Lore allies A-K (`lore-allies.test.ts`)
 
 `ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Barliman Butterbur: effect `soak`, read where undefended damage is assigned. Ghân-buri-Ghân: `resume` drops the travel question once there is an active location.

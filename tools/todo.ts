@@ -114,6 +114,8 @@ const LIVE_TEXT: [RegExp, (c: CardDef, s: Side) => boolean][] = [
 	[/counts as 2 restricted attachments\.?$/i, () => true],
 	[/^if attached character has the printed ranged keyword, it gets \+1 \[attack\] during a ranged attack\.?$/i, () => true],
 	[/^if unattached, attach to the next eligible enemy that engages you\.?$/i, () => true],
+	// Gildor's Counsel, Expecting Mischief: cantPlay()
+	[/^play during the quest phase, before (characters are committed to the quest|the staging step)\.?$/i, (c) => /^(Gildor.s Counsel|Expecting Mischief)$/.test(c.name)],
 	// Dawn Take You All: cantPlay()
 	[/^play after shadow cards have been dealt, before any attacks have resolved\.?$/i, () => true],
 	// Tireless Hunters: cantPlay(); Skyward Volley: eventAbility()
@@ -504,11 +506,13 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				continue
 			}
 			if (sp === 'Lore' && t === 'Event' && s === 'A-K') {
-				const later = /^(Arrows from the Trees|Bartering|Distant Stars|Don't be Hasty!|The Door is Closed!|Expecting Mischief|Gildor's Counsel|Heed the Dream|The Hidden Way|The Houses of Healing|Interrogation)$/
+				const third = /^(Arrows from the Trees|Bartering|Don't be Hasty!|The Door is Closed!|Heed the Dream|The Houses of Healing)$/
+				const second = /^(Distant Stars|Expecting Mischief|Gildor's Counsel|The Hidden Way|Interrogation)$/
 				const mine = player.filter((c) => c.sphere === sp && c.type === t && within(s)(c))
-				const late = (c: CardDef) => later.test(c.name.replace(/’/g, "'"))
-				add('P-lore-events-a-k', 'P', 'Lore events A-K, first part', mine.filter((c) => !late(c)))
-				add('P-lore-events-a-k-2', 'P', 'Lore events A-K, second part (Arrows from the Trees, Bartering, Distant Stars, Don\'t be Hasty!, The Door is Closed!, Expecting Mischief, Gildor\'s Counsel, Heed the Dream, The Hidden Way, The Houses of Healing, Interrogation)', mine.filter(late))
+				const on = (re: RegExp) => mine.filter((c) => re.test(c.name.replace(/’/g, "'")))
+				add('P-lore-events-a-k', 'P', 'Lore events A-K, first part', mine.filter((c) => !on(second).includes(c) && !on(third).includes(c)))
+				add('P-lore-events-a-k-2', 'P', 'Lore events A-K, second part (Distant Stars, Expecting Mischief, Gildor\'s Counsel, The Hidden Way, Interrogation)', on(second))
+				add('P-lore-events-a-k-3', 'P', 'Lore events A-K, third part (Arrows from the Trees, Bartering, Don\'t be Hasty!, The Door is Closed!, Heed the Dream, The Houses of Healing)', on(third))
 				continue
 			}
 			if (sp === 'Spirit' && t === 'Event' && s === 'A-K') {

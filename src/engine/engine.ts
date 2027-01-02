@@ -500,6 +500,8 @@ const hurtFoes = (g: Game, id: string) => foesOut(g, byEvent(id)).filter((u) => 
 const slowFoes = (g: Game, p: number, id: string) => foesOut(g, byEvent(id)).filter((u) => g.inst[u].zone === 'engaged' && facing(g, u, p) && stat(g, u, 'eng') > g.players[p].threat)
 /** Advance Warning: this enemy makes no engagement checks this phase. */
 const unwary = (g: Game, uid: number) => g.unwary?.at === phaseKey(g) && !immuneTo(g, uid, byEvent(g.unwary.by))
+/** Distant Stars, The Hidden Way: active locations the event can move. */
+const openActive = (g: Game, id: string) => openPlaces(g, id).filter((u) => g.inst[u].zone === 'active')
 function loreEvent(g: Game, what: Extract<Step, { s: 'lev' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -553,6 +555,46 @@ function loreEvent(g: Game, what: Extract<Step, { s: 'lev' }>['do'], job: Job, k
 		if (!us) return 'wait'
 		for (const u of us) dealDamage(g, u, 3, job.title)
 		checkDeaths(g)
+	} else if (what === 'counsel') {
+		g.counsel = { at: phaseKey(g), n: (g.counsel?.at === phaseKey(g) ? g.counsel.n : 0) + 1 }
+		log(g, '1 encounter card less is revealed this phase (to a minimum of 1).')
+	} else if (what === 'hidden') {
+		const can = g.encounter.slice(0, 5).filter((x) => card(x).type === 'Location')
+		if (can.length && !job.picks[key]) {
+			g.queue.push({ kind: 'search', player: p, title: job.title, cards: can, from: 'encounter', pick: 1, to: 'name', key, rest: 'keep', must: 'make the active location' })
+			return 'wait'
+		}
+		const got = can.length ? can[g.picked?.[0] ?? 0] : undefined
+		if (got) {
+			g.encounter.splice(g.encounter.indexOf(got), 1)
+			g.fewer = { round: g.round, n: (g.fewer?.round === g.round ? g.fewer.n : 0) + 1 }
+		} else log(g, `${job.title}: no location among the top 5 cards.`)
+		g.encounter = shuffle(g.encounter, g.rng)
+		if (got) comeIn(g, got, 'active', p)
+	} else if (what === 'mischief') {
+		g.mischief = { at: phaseKey(g), by: [...(g.mischief?.at === phaseKey(g) ? g.mischief.by : []), id] }
+		log(g, 'The first enemy revealed this phase will take 2 damage.')
+	} else if (what === 'farStars') {
+		const us = chooseCards(g, job, key, openActive(g, id).filter((u) => !sideDef(g, u).unique), 1, p, `${job.title}: discard which active location?`)
+		if (!us) return 'wait'
+		for (const u of us) {
+			log(g, `${nameOf(g, u)} is discarded.`)
+			removeInst(g, u, 'discard', true)
+		}
+	} else if (what === 'question') {
+		const us = chooseCards(g, job, `${key}:foe`, snared(g, id), 1, p, `${job.title}: which enemy with a Trap?`)
+		if (!us) return 'wait'
+		const top = us.length ? g.encounter.slice(0, n(sideDef(g, us[0]).threat)) : []
+		if (!top.length) return 'ok'
+		if (!job.picks[key]) {
+			g.queue.push({ kind: 'search', player: p, title: job.title, cards: top, from: 'encounter', pick: 1, to: 'name', key, rest: 'keep', note: `The top ${top.length === 1 ? 'card' : `${top.length} cards`} of the encounter deck, the next one first. Tap a card to discard it, or take nothing to leave them all.` })
+			return 'wait'
+		}
+		if (g.picked?.length) {
+			const gone = g.encounter.splice(g.picked[0], 1)[0]
+			log(g, `${job.title}: ${card(gone).name} is discarded from the encounter deck.`)
+			milled(g, gone)
+		}
 	} else if (what === 'infight') {
 		const from = chooseCards(g, job, `${key}:from`, hurtFoes(g, id), 1, p, `${job.title}: move damage from which enemy?`)
 		if (!from) return 'wait'
@@ -5298,6 +5340,17 @@ function reveal(g: Game, p: number, engages = false) {
 			checkDeaths(g, [i.uid])
 			shot = !g.inst[uid]
 		}
+	// Expecting Mischief: 2 damage to the first enemy revealed this phase, at the same moment
+	if (g.mischief && c.type === 'Enemy') {
+		const due = g.mischief
+		delete g.mischief
+		for (const by of due.at === phaseKey(g) ? due.by : []) {
+			if (uid == null || !g.inst[uid] || immuneTo(g, uid, byEvent(by))) continue
+			dealDamage(g, uid, 2, card(by).name)
+			checkDeaths(g)
+			shot = !g.inst[uid]
+		}
+	}
 	if (shot) uid = null
 	const doom = uid != null ? kwNum(g, uid, 'Doomed') : Number(kws.find((k) => /^Doomed \d+/i.test(k))?.split(' ')[1] ?? (kws.includes('Doomed X') ? active(g).length : 0))
 	if (doom) for (const q of active(g)) raiseThreat(g, q, doom, `Doomed: ${c.name}`)
@@ -5917,20 +5970,7 @@ function phaseBody(g: Game, p: Phase) {
 				g.jobs.push(sys({ k: 'questResolve' }))
 				return
 			}
-			const order = active(g)
-			const fi = order.indexOf(g.first)
-			let skip = g.fewer?.round === g.round ? g.fewer.n : 0
-			const show = (q: number) => (skip > 0 ? void skip-- : void g.jobs.push(sys({ k: 'reveal', player: q }, q)))
-			for (let k = 0; k < order.length; k++) {
-				const q = order[(fi + k) % order.length]
-				// The Battle of the Morannon: "the first player … reveals 1 encounter card for each resource on The Black Gate"
-				const times = q === g.first && questSays(g, /the first player does not reveal an encounter card as normal\. Instead, he reveals 1 encounter card for each resource on The Black Gate/i) ? blackGate(g) : 1
-				for (let t = 0; t < times; t++) show(q)
-			}
-			const lead = order.includes(g.first) ? g.first : order[0]
-			for (let k = R.extra(g, 'reveal', lead) + (g.moreReveals ?? 0); k > 0; k--) show(lead)
-			// "During the quest phase, reveal 1 additional encounter card for each player in the game."
-			if (questSays(g, /reveal 1 additional encounter card for each player in the game/i)) for (let k = 0; k < alive(g).length; k++) show(lead)
+			for (const q of toReveal(g)) g.jobs.push(sys({ k: 'reveal', player: q }, q))
 			g.jobs.push(sys({ k: 'questResolve' }))
 			return
 		}
@@ -5979,6 +6019,28 @@ function phaseBody(g: Game, p: Phase) {
 			g.jobs.push(sys({ k: 'refresh' }))
 			return
 	}
+}
+/** Who reveals the encounter cards of the staging step, in order. */
+function toReveal(g: Game): number[] {
+	// Rouse the Ents
+	if (questSays(g, /Do not commit characters to the quest or reveal encounter cards during the quest phase/i)) return []
+	const order = active(g)
+	const fi = order.indexOf(g.first)
+	const who: number[] = []
+	for (let k = 0; k < order.length; k++) {
+		const q = order[(fi + k) % order.length]
+		// The Battle of the Morannon: "the first player … reveals 1 encounter card for each resource on The Black Gate"
+		const times = q === g.first && questSays(g, /the first player does not reveal an encounter card as normal\. Instead, he reveals 1 encounter card for each resource on The Black Gate/i) ? blackGate(g) : 1
+		for (let t = 0; t < times; t++) who.push(q)
+	}
+	const lead = order.includes(g.first) ? g.first : order[0]
+	for (let k = R.extra(g, 'reveal', lead) + (g.moreReveals ?? 0); k > 0; k--) who.push(lead)
+	// "During the quest phase, reveal 1 additional encounter card for each player in the game."
+	if (questSays(g, /reveal 1 additional encounter card for each player in the game/i)) for (let k = 0; k < alive(g).length; k++) who.push(lead)
+	if (g.fewer?.round === g.round) who.splice(0, g.fewer.n)
+	// Gildor's Counsel: never the last one
+	if (g.counsel?.at === phaseKey(g)) who.splice(0, Math.min(g.counsel.n, who.length - 1))
+	return who
 }
 /** Players in turn order starting with the first player. */
 export const turnOrder = (g: Game) => {
@@ -6838,8 +6900,16 @@ export function cantPlay(g: Game, p: number, index: number, free = false, pile =
 			if (!engaged(g, p).some((e) => !card(e.id).unique && !hasKw(g, e.uid, 'Immune to player card effects'))) return 'No non-unique enemy is engaged with you.'
 		}
 		if (c.name === 'Well Warned' && !nobleScout(g, p)) return 'You need a unique Noble character and another unique Scout.'
-		if (c.name === 'Ancestral Knowledge' && !openPlaces(g, id).some((u) => g.inst[u].zone === 'active')) return 'There is no active location.'
+		if (c.name === 'Ancestral Knowledge' && !openActive(g, id).length) return 'There is no active location.'
 		if (c.name === 'The Evening Star' && !openPlaces(g, id).length) return 'There is no location in play.'
+		if (/^Gildor.s Counsel$/.test(c.name)) {
+			if (g.phase !== 'quest' || active(g).some((q) => characters(g, q).some((x) => x.committed))) return 'Play it in the quest phase, before characters commit.'
+			if (toReveal(g).length < 2) return 'No more than 1 card will be revealed, and it can’t go below 1.'
+		}
+		if (c.name === 'Expecting Mischief' && g.phase !== 'quest') return 'Play it in the quest phase, before staging.'
+		if (c.name === 'The Hidden Way' && actives(g).length && !openActive(g, id).length) return 'The active location is immune to player card effects.'
+		if (c.name === 'Distant Stars' && !openActive(g, id).some((u) => !sideDef(g, u).unique)) return 'There is no non-unique active location.'
+		if (c.name === 'Interrogation' && !snared(g, id).length) return 'No enemy has a Trap attached.'
 		if (c.name === 'Familiar Lands' && !openPlaces(g, id).some((u) => attachments(g, u).length)) return 'No location has an attachment.'
 		if (c.name === 'Forest Patrol' && !snared(g, id).length) return 'No enemy has a Trap attached.'
 		if (c.name === 'Infighting' && !(hurtFoes(g, id).length && foesOut(g, byEvent(id)).length > 1)) return 'You need a damaged enemy and another enemy.'
