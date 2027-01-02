@@ -261,7 +261,7 @@ export type SysJob =
 	| { k: 'questResolve'; done?: boolean; offered?: boolean; /** Explorer's Almanac has been asked about. */ mapped?: boolean }
 	| { k: 'attacksOver' }
 	| { k: 'afterStaging' }
-	| { k: 'engageChecks' }
+	| { k: 'engageChecks'; /** Advance Warning has been asked about. */ offered?: boolean }
 	/** Threat for questing unsuccessfully, after the responses to it. */
 	| { k: 'failThreat'; n: number }
 	| { k: 'combat' }
@@ -390,6 +390,8 @@ export interface Game {
 	/** Lords of the Eldar: the bonus Noldor characters have this round. */
 	/** We Do Not Sleep: the phase Rohan characters commit without exhausting. */
 	awake?: string
+	/** Advance Warning: the phase without engagement checks, and the card that did it. */
+	unwary?: { at: string; by: string }
 	/** The attacker's [attack] before the shadow effect being resolved. */
 	shadowWas?: number
 	lords?: { round: number; n: number }

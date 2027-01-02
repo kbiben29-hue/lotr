@@ -182,6 +182,8 @@ export type Step =
 	/** Dawn Take You All, Grave Cairn, Hold the Line, The Gathering Storm, Doom Hangs Still, Anchor Watch. */
 	/** Spirit events (spiritEvent() in engine.ts). */
 	| { s: 'spe'; do: 'shadow' | 'free' | 'islandPay' | 'island' | 'elevenses' | 'wind' | 'fair' | 'elbereth' | 'children' | 'home' | 'inspire' | 'backPay' | 'back' | 'path' | 'pathReady' | 'lend' | 'lendBack' | 'elven' | 'elwing' | 'heirs' | 'late' | 'lords' | 'ride' | 'shadows' | 'think' | 'rings' | 'warned' | 'muster' | 'mustered' | 'peace' | 'tale' | 'tides' | 'untroubled' | 'awake' | 'south' | 'friend' | 'small' }
+	/** Lore events A-K (loreEvent() in engine.ts). */
+	| { s: 'lev'; do: 'ancestral' | 'unseen' | 'song' | 'entmoot' | 'star' | 'trackers' | 'familiar' | 'patrol' | 'infight' | 'shadows' }
 	| { s: 'lead2'; do: 'dawn' | 'cairn' | 'hold' | 'storm' | 'doom' | 'calm' | 'skip' | 'anchor' }
 	| { s: 'holdReady'; before: Record<number, number> }
 	/** Second Breakfast, To me! O my kinsfolk!, Men of the West, Parting Gifts, Swift and Silent, Traffic from Dale. */
@@ -940,6 +942,19 @@ export function parseSentence(t0: string, ctx: Ctx): Step[] | null {
 const ICON = ['Leadership', 'Lore', 'Tactics', 'Spirit']
 /** Effects read as a whole (their sentences lean on each other): Dwarves of Durin. */
 const WHOLE: [RegExp, (m: RegExpExecArray) => Step[]][] = [
+	// Lore events A-K, first part
+	[/^Place 2 progress tokens on the active location\.? \(4 progress tokens instead if it is an Underground or Mountain location\.?\)\.?$/i, () => [{ s: 'lev', do: 'ancestral' }]],
+	[/^Until the end of the phase, enemies do not make engagement checks\.?$/i, () => [{ s: 'lev', do: 'unseen' }]],
+	[/^Draw 2 cards\. Then, discard 1 card for your hand\.?$/i, () => [{ s: 'draw', who: 'you', n: 2 }, { s: 'discardHand', who: 'you', n: 1 }]],
+	[/^Count the number of cards in your hand and shuffle your hand into your deck\. Then, draw an equal number of cards\. Draw 1 additional card if you control a unique Hobbit character\.?$/i, () => [{ s: 'lev', do: 'song' }]],
+	[/^Search the top 5 cards of your deck for any number of Ent cards and add them to your hand\. Shuffle the other cards back into your deck\.?$/i, () => [{ s: 'lev', do: 'entmoot' }]],
+	[/^Place 2 progress on any location\. Resolve that effect again for each copy of The Evening Star currently in your discard pile.*$/i, () => [{ s: 'lev', do: 'star' }]],
+	[/^Place X progress tokens on a location\. X is the engaged enemy['’]s printed \[threat\]\.?$/i, () => [{ s: 'lev', do: 'trackers' }]],
+	[/^Each location with an attachment gets -2 \[threat\] until the end of the phase\.?$/i, () => [{ s: 'lev', do: 'familiar' }]],
+	[/^Look at the top 5 cards of the encounter deck\. Put them back in the same order\.?$/i, () => [{ s: 'peekEnc', n: 5, mayBottom: false }]],
+	[/^Deal 3 damage to an enemy with at least 1 Trap card attached to it\.?$/i, () => [{ s: 'lev', do: 'patrol' }]],
+	[/^Move any number of damage from one enemy to another\.?$/i, () => [{ s: 'lev', do: 'infight' }]],
+	[/^Each enemy engaged with you with engagement cost higher than your threat gets -1 \[attack\] and -1 \[defense\] until the end of the phase\.?$/i, () => [{ s: 'lev', do: 'shadows' }]],
 	// Spirit events A-K, first part
 	[/^Until the end of the phase, \[spirit\] characters use their \[willpower\] instead of \[defense\]\.?$/i, () => [{ s: 'spe', do: 'shadow' }]],
 	[/^reduce your threat by an equal amount\.?$/i, () => [{ s: 'spe', do: 'free' }]],

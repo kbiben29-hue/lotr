@@ -492,6 +492,91 @@ const taleKin = (g: Game, u: number) => [...new Set(traitsOf(g, u).map((t) => t.
 const taleTo = (g: Game, u: number) => active(g).flatMap((q) => characters(g, q)).filter((x) => x.uid !== u && x.exhausted && taleKin(g, u).some((t) => taleKin(g, x.uid).some((o) => o !== t))).map((x) => x.uid)
 const taleFrom = (g: Game, p: number) => characters(g, p).filter((x) => !x.exhausted && !x.ko && taleTo(g, x.uid).length).map((x) => x.uid)
 /** Spirit events. */
+/** Lore events A-K: what each can be aimed at (`id`: the event, for cards immune to it). */
+const byEvent = (id: string) => ({ srcId: id }) as Job
+const openPlaces = (g: Game, id: string) => locationsOut(g).filter((u) => !immuneTo(g, u, byEvent(id)))
+const snared = (g: Game, id: string) => foesOut(g, byEvent(id)).filter((u) => attachments(g, u).some((a) => /\bTrap\b/.test(card(a.id).traits ?? '')))
+const hurtFoes = (g: Game, id: string) => foesOut(g, byEvent(id)).filter((u) => g.inst[u].damage > 0)
+const slowFoes = (g: Game, p: number, id: string) => foesOut(g, byEvent(id)).filter((u) => g.inst[u].zone === 'engaged' && facing(g, u, p) && stat(g, u, 'eng') > g.players[p].threat)
+/** Advance Warning: this enemy makes no engagement checks this phase. */
+const unwary = (g: Game, uid: number) => g.unwary?.at === phaseKey(g) && !immuneTo(g, uid, byEvent(g.unwary.by))
+function loreEvent(g: Game, what: Extract<Step, { s: 'lev' }>['do'], job: Job, key: string): 'ok' | 'wait' {
+	const p = job.player
+	const P = g.players[p]
+	const id = job.srcId ?? ''
+	const a = (job.asked ??= {})
+	if (what === 'ancestral') {
+		const us = chooseCards(g, job, key, openPlaces(g, id).filter((u) => g.inst[u].zone === 'active'), 1, p, `${job.title}: which active location?`)
+		if (!us) return 'wait'
+		for (const u of us) addProgress(g, u, traitsOf(g, u).some((t) => t === 'Underground' || t === 'Mountain') ? 4 : 2)
+	} else if (what === 'unseen') {
+		g.unwary = { at: phaseKey(g), by: id }
+		log(g, 'Enemies do not make engagement checks until the end of the phase.')
+	} else if (what === 'song') {
+		const k = P.hand.length
+		P.deck = shuffle([...P.deck, ...P.hand.splice(0)], g.rng)
+		log(g, `${P.name} shuffles ${k} card${k === 1 ? '' : 's'} into the deck.`)
+		draw(g, p, k + (unique(g, p, /\bHobbit\b/).length ? 1 : 0))
+	} else if (what === 'entmoot') {
+		const ents = P.deck.slice(0, 5).filter((x) => handFits(x, 'Ent')).length
+		if (ents) job.steps.splice(job.i + 1, 0, { s: 'searchDeck', top: 5, n: ents, what: 'Ent card', to: 'hand', who: 'you' })
+		else {
+			P.deck = shuffle(P.deck, g.rng)
+			log(g, `${P.name} finds no Ent card.`)
+		}
+	} else if (what === 'star') {
+		// this copy is already in the discard pile
+		const times = Math.max(1, P.discard.filter((x) => card(x).name === card(id).name).length)
+		for (let k = 0; k < times; k++) {
+			if (a[`${key}:${k}:did`]) continue
+			const all = openPlaces(g, id)
+			const open = all.filter((u) => g.inst[u].progress < (questPoints(g, u) ?? Infinity))
+			const us = chooseCards(g, job, `${key}:${k}`, open.length ? open : all, 1, p, `${job.title}: 2 progress on which location? (${k + 1} of ${times})`)
+			if (!us) return 'wait'
+			a[`${key}:${k}:did`] = true
+			for (const u of us) addProgress(g, u, 2)
+		}
+	} else if (what === 'trackers') {
+		const foe = Number(a.foe ?? -1)
+		const x = g.inst[foe] ? n(sideDef(g, foe).threat) : 0
+		const us = chooseCards(g, job, key, x > 0 ? openPlaces(g, id) : [], 1, p, `${job.title}: ${x} progress on which location?`)
+		if (!us) return 'wait'
+		for (const u of us) addProgress(g, u, x)
+	} else if (what === 'familiar') {
+		for (const u of openPlaces(g, id))
+			if (attachments(g, u).length) {
+				g.inst[u].mods.push({ stat: 'threat', n: -2, until: 'phase' })
+				log(g, `${nameOf(g, u)} gets -2 [threat] until the end of the phase.`)
+			}
+	} else if (what === 'patrol') {
+		const us = chooseCards(g, job, key, snared(g, id), 1, p, `${job.title}: 3 damage to which enemy with a Trap?`)
+		if (!us) return 'wait'
+		for (const u of us) dealDamage(g, u, 3, job.title)
+		checkDeaths(g)
+	} else if (what === 'infight') {
+		const from = chooseCards(g, job, `${key}:from`, hurtFoes(g, id), 1, p, `${job.title}: move damage from which enemy?`)
+		if (!from) return 'wait'
+		if (!from.length) return 'ok'
+		const to = chooseCards(g, job, key, foesOut(g, job).filter((u) => u !== from[0]), 1, p, `${job.title}: move it to which enemy?`)
+		if (!to) return 'wait'
+		if (!to.length) return 'ok'
+		const most = g.inst[from[0]].damage
+		if (most > 1 && a[`${key}:n`] == null) {
+			g.queue.push({ kind: 'ask', title: job.title, text: 'Move how much damage?', player: p, key: `${key}:n`, options: Array.from({ length: most }, (_, x) => `${x + 1}`) })
+			return 'wait'
+		}
+		const k = Math.min(most, Number(a[`${key}:n`] ?? 0) + 1)
+		g.inst[from[0]].damage -= k
+		g.inst[to[0]].damage += k
+		log(g, `${k} damage moves from ${nameOf(g, from[0])} to ${nameOf(g, to[0])}.`)
+		checkDeaths(g)
+	} else
+		for (const u of slowFoes(g, p, id)) {
+			g.inst[u].mods.push({ stat: 'atk', n: -1, until: 'phase' }, { stat: 'def', n: -1, until: 'phase' })
+			log(g, `${nameOf(g, u)} gets -1 [attack] and -1 [defense] until the end of the phase.`)
+		}
+	return 'ok'
+}
 function spiritEvent(g: Game, what: Extract<Step, { s: 'spe' }>['do'], job: Job, key: string): 'ok' | 'wait' {
 	const p = job.player
 	const P = g.players[p]
@@ -4122,6 +4207,8 @@ function runStep(g: Game, s0: Step, job: Job): 'ok' | 'wait' {
 		}
 		case 'tev':
 			return tactics(g, s.do, job, key)
+		case 'lev':
+			return loreEvent(g, s.do, job, key)
 		case 'spe':
 			return spiritEvent(g, s.do, job, key)
 		case 'gear': {
@@ -4931,6 +5018,7 @@ function collect(g: Game, ev: Ev): Job[] {
 			if (!partners(g, p, id)) return false
 			// Well Warned's two characters; Small Target's shadow card and second enemy; Tides of Fate's defender
 			if (c.name === 'Well Warned' && !nobleScout(g, p)) return false
+			if (c.name === 'Expert Trackers' && !(ev.k === 'engaged' && n(sideDef(g, ev.uid).threat) > 0 && openPlaces(g, c.id).length)) return false
 			if (c.name === 'Small Target' && !(ev.k === 'defender' && g.inst[ev.foe]?.shadows.length && smallTargets(g, p, ev.foe).length)) return false
 			if (c.name === 'Tides of Fate' && !(ev.k === 'atkRaised' && ev.defender != null)) return false
 			if (c.name === 'Renewed Friendship' && ev.k !== 'attached') return false
@@ -5097,7 +5185,7 @@ function arrived(g: Game, uid: number) {
 	// Ambush: an engagement check against this enemy right away
 	if (isEnemy(g, uid) && hasKw(g, uid, 'Ambush'))
 		for (const q of turnOrder(g))
-			if (g.inst[uid].zone === 'staging' && stat(g, uid, 'eng') <= g.players[q].threat && typeof sideDef(g, uid).eng !== 'undefined' && !R.forbidden(g, 'check', uid) && g.inst[uid].unchecked?.[q] !== g.round) {
+			if (g.inst[uid].zone === 'staging' && stat(g, uid, 'eng') <= g.players[q].threat && typeof sideDef(g, uid).eng !== 'undefined' && !unwary(g, uid) && !R.forbidden(g, 'check', uid) && g.inst[uid].unchecked?.[q] !== g.round) {
 				log(g, `${nameOf(g, uid)}: ambush!`)
 				engage(g, uid, q)
 			}
@@ -5945,7 +6033,7 @@ function sysJob(g: Game, k: SysJob) {
 		}
 		case 'questResolve': {
 			if (!k.done && !k.offered) {
-				const offers = ['Charge into Battle', 'Elwing’s Flight', "Elwing's Flight", 'Late Adventurer', 'Ride Them Down'].flatMap((name) => stagingOffers(g, name, 'Staging is over: play an event?'))
+				const offers = ['Charge into Battle', 'Elwing’s Flight', "Elwing's Flight", 'Late Adventurer', 'Ride Them Down', 'Familiar Lands'].flatMap((name) => stagingOffers(g, name, 'Staging is over: play an event?'))
 				if (offers.length) return void g.jobs.unshift(...offers, sys({ k: 'questResolve', offered: true }))
 			}
 			if (!k.done) return fireThen(g, [{ k: 'time', at: 'end', of: 'staging' }], { k: 'questResolve', done: true })
@@ -5998,6 +6086,8 @@ function sysJob(g: Game, k: SysJob) {
 			delete g.spared
 			return
 		case 'engageChecks': {
+			const offers = k.offered || !staging(g).some((i) => isEnemy(g, i.uid)) ? [] : stagingOffers(g, 'Advance Warning', 'Before engagement checks: play an event?')
+			if (offers.length) return void g.jobs.unshift(...offers, sys({ k: 'engageChecks', offered: true }))
 			for (const i of staging(g)) if (isEnemy(g, i.uid) && R.selfEff(g, i.uid, 'engageFirst') && canEngage(g, i.uid)) engage(g, i.uid, g.first)
 			let guard = 0
 			for (;;) {
@@ -6005,7 +6095,7 @@ function sysJob(g: Game, k: SysJob) {
 				for (const q of turnOrder(g)) {
 					const en = staging(g)
 						.filter((i) => isEnemyType(typeOf(g, i.uid)) && stat(g, i.uid, 'threat') >= 0)
-						.filter((i) => ['number', 'string'].includes(typeof sideDef(g, i.uid).eng) && sideDef(g, i.uid).eng !== '-' && stat(g, i.uid, 'eng') <= g.players[q].threat && canEngage(g, i.uid) && i.unchecked?.[q] !== g.round && !R.forbidden(g, 'check', i.uid))
+						.filter((i) => ['number', 'string'].includes(typeof sideDef(g, i.uid).eng) && sideDef(g, i.uid).eng !== '-' && stat(g, i.uid, 'eng') <= g.players[q].threat && canEngage(g, i.uid) && i.unchecked?.[q] !== g.round && !unwary(g, i.uid) && !R.forbidden(g, 'check', i.uid))
 						.sort((a, b) => stat(g, b.uid, 'eng') - stat(g, a.uid, 'eng'))
 					if (en.length) {
 						engage(g, en[0].uid, q)
@@ -6041,6 +6131,8 @@ function sysJob(g: Game, k: SysJob) {
 				if (opts.length) g.queue.push({ kind: 'assign', player: g.first, n: arch, title: `Archery: assign ${arch} damage among characters${allies.length ? ' (allies first)' : ''}`, options: opts, ...(allies.length ? { first: allies } : {}) })
 			}
 			const jobs: Job[] = []
+			// (the attacks follow at once)
+			jobs.push(...stagingOffers(g, 'In the Shadows', 'Before the attacks: play an event?'))
 			const early = g.oath?.round === g.round ? turnOrder(g).filter((q) => g.oath!.players.includes(q)) : []
 			for (const q of early) jobs.push(sys({ k: 'playerAttacks', player: q }, q))
 			for (const q of turnOrder(g)) for (const e of engaged(g, q).sort((a, b) => stat(g, b.uid, 'eng') - stat(g, a.uid, 'eng'))) jobs.push(sys({ k: 'enemyAttack', enemy: e.uid, player: q }, q))
@@ -6625,7 +6717,7 @@ export function eventAbility(id: string): Ability | undefined {
 const spentUp = (g: Game, p: number, id: string) => (oncePhase(id) && !!g.players[p].once?.includes(`${card(id).name}:${phaseKey(g)}`)) || (/no other copies of .+ have been played this round/i.test(plain(card(id).text)) && !!g.players[p].played?.some((x) => card(x).name === card(id).name))
 /** Events that need to know which character: only from the offer. */
 /** Responses that mean nothing outside their moment: only from the offer. */
-const MOMENT = /^(Raise the Shire|Last Stand|Sterner than Steel|To the Eyrie|Proud Hunters|Valour of the North|Swift and Strong|Free to Choose|A Elbereth! Gilthonial!)$/
+const MOMENT = /^(Raise the Shire|Last Stand|Sterner than Steel|To the Eyrie|Proud Hunters|Valour of the North|Swift and Strong|Expert Trackers|Free to Choose|A Elbereth! Gilthonial!)$/
 /** "Play only if you control a … and another …": each "and another" needs its own card. */
 function controlsAll(g: Game, p: number, list: Filter[]): boolean {
 	const used = new Set<number>()
@@ -6746,6 +6838,12 @@ export function cantPlay(g: Game, p: number, index: number, free = false, pile =
 			if (!engaged(g, p).some((e) => !card(e.id).unique && !hasKw(g, e.uid, 'Immune to player card effects'))) return 'No non-unique enemy is engaged with you.'
 		}
 		if (c.name === 'Well Warned' && !nobleScout(g, p)) return 'You need a unique Noble character and another unique Scout.'
+		if (c.name === 'Ancestral Knowledge' && !openPlaces(g, id).some((u) => g.inst[u].zone === 'active')) return 'There is no active location.'
+		if (c.name === 'The Evening Star' && !openPlaces(g, id).length) return 'There is no location in play.'
+		if (c.name === 'Familiar Lands' && !openPlaces(g, id).some((u) => attachments(g, u).length)) return 'No location has an attachment.'
+		if (c.name === 'Forest Patrol' && !snared(g, id).length) return 'No enemy has a Trap attached.'
+		if (c.name === 'Infighting' && !(hurtFoes(g, id).length && foesOut(g, byEvent(id)).length > 1)) return 'You need a damaged enemy and another enemy.'
+		if (c.name === 'In the Shadows' && !slowFoes(g, p, id).length) return 'No enemy engaged with you has an engagement cost above your threat.'
 		if (c.name === 'South Away!' && !gifted(g).length) return 'No location in the staging area has a player card attached.'
 		if (c.name === 'Tale of Tinúviel' && !taleFrom(g, p).length) return 'You need a ready Noldor and a Dúnedain to ready, or the reverse.'
 		if (c.name === 'Late Adventurer' && !lateOnes(g, p).length) return 'You have no ready character off the quest.'
@@ -8573,6 +8671,8 @@ function step(g: Game, it: Intent): string | null {
 			log(g, `${pname(g, h.player)} plays ${c.name}${k === 'X' ? (paysX(it.id) ? '' : ' (X cost: pay it by hand)') : k ? ` (${k})` : ''}.`)
 			const a = abilities(c.text).find((x) => x.kind === 'response') ?? eventAbility(it.id)!
 			const eff = { ...effJob(g, c.name, a.body, null, h.player, { srcId: it.id, that: step.that }), attack: job.attack, who: job.who, fallen: job.fallen, runaway: job.runaway, by: job.by, gone: job.gone, placed: job.placed, ...(job.hurt != null ? { hurt: job.hurt } : {}) }
+			// (paying exhausts a character, which replaces `that`)
+			if (c.name === 'Expert Trackers') eff.asked = { foe: step.that[0] ?? -1 }
 			if (paysX(it.id)) eff.steps.unshift({ s: 'payX' })
 			eff.steps.unshift(...costSteps(g, a.cost, null, h.player, c.name).steps)
 			g.jobs.splice(1, 0, eff)

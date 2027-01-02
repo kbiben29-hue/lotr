@@ -129,6 +129,10 @@ Trigger "attached quest is defeated" = `stageDone` on `attached`; "a quest card 
 
 Put Off Pursuit: `until` + `found`, then `gear` step `pursuit` (no location found: no enemy goes). Scroll of Isildur: `tome` with Lore (Response events are not offered).
 
+## Lore events A-K, first part (`lore-events.test.ts`)
+
+`lev` steps (`loreEvent()`). Advance Warning: `g.unwary`, offered before engagement checks; In the Shadows is offered before the attacks, Familiar Lands when staging is over (the game doesn't pause there). Expert Trackers: the engaged enemy is kept in `job.asked.foe`, since paying replaces `that`.
+
 ## Lore allies A-K (`lore-allies.test.ts`)
 
 `ally` steps: Eryn Galen Settler, Gaffer Gamgee (`g.kept`, the round), Firyal, Hunter of Lamedon, Ithilien Tracker (`g.tracked`, `track()`), Gildor, Dale Messenger, Ghân-buri-Ghân, Faramir. Count `onActive`, condition `sideNow`. Barliman Butterbur: effect `soak`, read where undefended damage is assigned. Ghân-buri-Ghân: `resume` drops the travel question once there is an active location.

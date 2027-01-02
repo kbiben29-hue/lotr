@@ -503,6 +503,14 @@ for (const sp of ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral'])
 				add('P-spirit-allies-l-z-2', 'P', 'Spirit allies L-Z, second part (Long Lake Fisherman, Minas Tirith Lampwright, Wild Stallion, Prince Imrahil, Linhir Sea-captain)', player.filter((c) => c.sphere === sp && c.type === t && later.test(c.name)))
 				continue
 			}
+			if (sp === 'Lore' && t === 'Event' && s === 'A-K') {
+				const later = /^(Arrows from the Trees|Bartering|Distant Stars|Don't be Hasty!|The Door is Closed!|Expecting Mischief|Gildor's Counsel|Heed the Dream|The Hidden Way|The Houses of Healing|Interrogation)$/
+				const mine = player.filter((c) => c.sphere === sp && c.type === t && within(s)(c))
+				const late = (c: CardDef) => later.test(c.name.replace(/’/g, "'"))
+				add('P-lore-events-a-k', 'P', 'Lore events A-K, first part', mine.filter((c) => !late(c)))
+				add('P-lore-events-a-k-2', 'P', 'Lore events A-K, second part (Arrows from the Trees, Bartering, Distant Stars, Don\'t be Hasty!, The Door is Closed!, Expecting Mischief, Gildor\'s Counsel, Heed the Dream, The Hidden Way, The Houses of Healing, Interrogation)', mine.filter(late))
+				continue
+			}
 			if (sp === 'Spirit' && t === 'Event' && s === 'A-K') {
 				const later = /^(Desperate Alliance|Backtrack|Elven-light|A Desperate Path|Elwing's Flight|Heirs of E[aä]rendil|Helm! Helm!)$/
 				const plainName = (c: CardDef) => c.name.replace(/’/g, "'")

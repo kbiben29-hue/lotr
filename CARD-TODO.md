@@ -4,7 +4,7 @@ Tell Claude: **"go down the LotR to-do list"**. It does the next open job, cross
 
 The game features come first, then the cards. The numbers are how many lines of card text are left in that job.
 
-**104 of 286 jobs done. 2280 of 5227 cards (44%) need nothing more.**
+**105 of 287 jobs done. 2287 of 5221 cards (44%) need nothing more.**
 
 For Claude, each time:
 
@@ -115,7 +115,7 @@ Best known first.
 - [x] **H-other-a-k** ~~Every other hero A-K~~
 - [x] **H-other-l-z** ~~Every other hero L-Z~~
 
-## 6. Allies, attachments and events (32/38)
+## 6. Allies, attachments and events (33/39)
 
 The cards you build decks with, by sphere.
 
@@ -151,11 +151,12 @@ The cards you build decks with, by sphere.
 - [x] **P-lore-attachments-a-k-2** ~~Lore attachments A-K, second part (Explorer's Almanac, Expert Treasure-hunter, Ambush)~~
 - [x] **P-lore-attachments-l-z** ~~Lore attachments L-Z, first part~~
 - [x] **P-lore-attachments-l-z-2** ~~Lore attachments L-Z, second part (Put Off Pursuit, Scroll of Isildur)~~
-- [ ] **P-lore-events-a-k** Lore events A-K · 37
+- [x] **P-lore-events-a-k** ~~Lore events A-K, first part~~
+- [ ] **P-lore-events-a-k-2** Lore events A-K, second part (Arrows from the Trees, Bartering, Distant Stars, Don't be Hasty!, The Door is Closed!, Expecting Mischief, Gildor's Counsel, Heed the Dream, The Hidden Way, The Houses of Healing, Interrogation) · 23
 - [ ] **P-lore-events-l-z** Lore events L-Z · 28
 - [ ] **P-neutral-allies-a-z** Neutral allies · 18
 - [ ] **P-neutral-attachments-a-z** Neutral attachments · 36
-- [ ] **P-neutral-events-a-z** Neutral events · 26
+- [ ] **P-neutral-events-a-z** Neutral events · 25
 - [ ] **P-rest** Baggins, Fellowship, player side quests and the rest · 38
 
 ## 7. The other quests (0/100)
@@ -274,14 +275,14 @@ The game has no contracts or campaign mode yet: the first job of each kind inclu
 - [ ] **C-dark_of_mirkwood** Campaign cards, boons and burdens: Dark of Mirkwood · 26
 - [ ] **C-dreamchaser_campaign_expansion** Campaign cards, boons and burdens: Dream-chaser Campaign Expansion · 248
 - [ ] **C-ered_mithrin_campaign_expansion** Campaign cards, boons and burdens: Ered Mithrin Campaign Expansion · 114
-- [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 9
+- [ ] **C-fog_on_the_barrowdowns** Campaign cards, boons and burdens: Fog on the Barrow-downs · 8
 - [ ] **C-revised_core_set** Campaign cards, boons and burdens: Revised Core Set · 27
 - [ ] **C-the_black_riders** Campaign cards, boons and burdens: The Black Riders · 18
 - [ ] **C-the_flame_of_the_west** Campaign cards, boons and burdens: The Flame of the West · 13
 - [ ] **C-the_hobbit_on_the_doorstep** Campaign cards, boons and burdens: The Hobbit - On the Doorstep · 11
 - [ ] **C-the_hobbit_over_hill_and_under_hill** Campaign cards, boons and burdens: The Hobbit - Over Hill and Under Hill · 4
 - [ ] **C-the_hunt_for_the_dreadnaught** Campaign cards, boons and burdens: The Hunt for the Dreadnaught · 10
-- [ ] **C-the_land_of_shadow** Campaign cards, boons and burdens: The Land of Shadow · 15
+- [ ] **C-the_land_of_shadow** Campaign cards, boons and burdens: The Land of Shadow · 14
 - [ ] **C-the_mountain_of_fire** Campaign cards, boons and burdens: The Mountain of Fire · 23
 - [ ] **C-the_old_forest** Campaign cards, boons and burdens: The Old Forest · 3
 - [ ] **C-the_road_darkens** Campaign cards, boons and burdens: The Road Darkens · 22
@@ -311,7 +312,7 @@ Unofficial cards by A Long-extended Party. Kris wants these last, after every of
 - [ ] **A-leadership** ALeP Leadership allies, attachments and events · 48
 - [ ] **A-tactics** ALeP Tactics allies, attachments and events · 54
 - [ ] **A-spirit** ALeP Spirit allies, attachments and events · 42
-- [ ] **A-lore** ALeP Lore allies, attachments and events · 52
+- [ ] **A-lore** ALeP Lore allies, attachments and events · 51
 - [ ] **A-neutral** ALeP Neutral allies, attachments and events · 51
 - [ ] **A-rest** ALeP player side quests and the rest · 2
 - [ ] **A-contracts** ALeP contracts · 144

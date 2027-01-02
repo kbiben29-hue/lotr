@@ -73,7 +73,9 @@ function unmixed(s: Side) {
 	const moved = parts.filter((x) => RULE.test(x) || (/ /.test(bareTitle(x).slice(s.name.length)) && bareTitle(x).startsWith(bareTitle(s.name) + ' ')))
 	if (!moved.length) return
 	s.kw = parts.filter((x) => !moved.includes(x)).join(' ') || undefined
-	const add = moved.map((x) => (/[.!"]$/.test(x) ? x : x + '.')).filter((x) => !(s.text ?? '').includes(x))
+	// (the same line with bold or italic words in it is not a second one)
+	const printed = (s.text ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
+	const add = moved.map((x) => (/[.!"]$/.test(x) ? x : x + '.')).filter((x) => !printed.includes(x))
 	s.text = [...add, ...(s.text ? [s.text] : [])].join(' ')
 }
 /** Cards the database has wrong, by what is printed on them (effects in our own words). */
